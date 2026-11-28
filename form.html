@@ -356,7 +356,7 @@
   html.fit body { background: #05070b; }
   html.fit body::before { z-index: 1; background: radial-gradient(60% 50% at 50% 100%, rgba(var(--dac-rgb), .18), transparent 70%), radial-gradient(70% 60% at 50% 45%, rgba(5, 7, 11, .55), rgba(5, 7, 11, .97) 85%), linear-gradient(180deg, rgba(5, 7, 11, .6), transparent 30%, transparent 70%, rgba(5, 7, 11, .8)); }
   /* portadas de fondo: columnas inclinadas que suben y bajan muy despacio (cada una a su ritmo), desenfocadas y oscuras: de verdad al fondo */
-  .dz-mosaic { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
+  .dz-mosaic { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
   .dz-mosaic.on { opacity: 1; }
   .dz-cols { position: absolute; inset: -35% -15%; display: grid; grid-template-columns: repeat(9, 1fr); gap: 22px; transform: rotate(-12deg); opacity: var(--dz-op, .22); filter: blur(var(--dz-blur, 9px)) saturate(.9); }
   .dz-col { display: flex; flex-direction: column; gap: 22px; animation: dz-up var(--d, 140s) linear infinite; will-change: transform; }
@@ -631,13 +631,15 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       for (let i = mixed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mixed[i], mixed[j]] = [mixed[j], mixed[i]]; }
       const pics = mixed.map(r => `<img src="/assets/${encodeURIComponent(r.image)}" alt="" decoding="async" fetchpriority="low">`);
       const cols = Array.from({ length: 9 }, (_, c) => { const set = Array.from({ length: 6 }, (_, k) => pics[(c * 6 + k) % pics.length]).join(''); return `<div class="dz-col" style="--d:${130 + (c * 37) % 70}s">${set}${set}</div>`; }).join('');
+      // el fondo se monta escondido y aparece de golpe cuando TODAS sus portadas ya están listas (antes salían una a una)
       const add = () => {
         if (document.querySelector('.dz-mosaic')) return;
         document.body.insertAdjacentHTML('afterbegin', `<div class="dz-mosaic" aria-hidden="true"><div class="dz-cols">${cols}</div></div>`);
-        requestAnimationFrame(() => document.querySelector('.dz-mosaic')?.classList.add('on'));
+        const m = document.querySelector('.dz-mosaic'), imgs = [...new Set([...m.querySelectorAll('img')])];
+        const ready = Promise.allSettled(imgs.map(i => i.decode ? i.decode() : new Promise(r => { i.onload = i.onerror = r; })));
+        Promise.race([ready, new Promise(r => setTimeout(r, 4000))]).then(() => requestAnimationFrame(() => m.classList.add('on')));
       };
-      const later = () => (window.requestIdleCallback || setTimeout)(add, { timeout: 600 });
-      if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
+      if (document.readyState === 'complete') add(); else addEventListener('load', add, { once: true });
     }).catch(() => {});
     fitScreen();
   }

@@ -625,9 +625,9 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       }
       if (!list.length || document.querySelector('.dz-mosaic')) return;
       // 9 columnas de 6 portadas (repetidas para que el movimiento no tenga corte), cada una a su velocidad
-      // (va tan difuminado que bastan 14 portadas repetidas; se piden cuando el formulario ya está, sin quitarle velocidad)
-      const pics = list.slice(0, 14).map(r => `<img src="/assets/${encodeURIComponent(r.image)}" alt="" decoding="async" fetchpriority="low">`);
-      const cols = Array.from({ length: 9 }, (_, c) => { const set = Array.from({ length: 6 }, (_, k) => pics[(c * 5 + k) % pics.length]).join(''); return `<div class="dz-col" style="--d:${130 + (c * 37) % 70}s">${set}${set}</div>`; }).join('');
+      // todas las portadas, repartidas sin repetir entre columnas (9 × 6 huecos); se piden cuando el formulario ya está, sin quitarle velocidad
+      const pics = list.map(r => `<img src="/assets/${encodeURIComponent(r.image)}" alt="" decoding="async" fetchpriority="low">`);
+      const cols = Array.from({ length: 9 }, (_, c) => { const set = Array.from({ length: 6 }, (_, k) => pics[(c * 6 + k) % pics.length]).join(''); return `<div class="dz-col" style="--d:${130 + (c * 37) % 70}s">${set}${set}</div>`; }).join('');
       const add = () => {
         if (document.querySelector('.dz-mosaic')) return;
         document.body.insertAdjacentHTML('afterbegin', `<div class="dz-mosaic" aria-hidden="true"><div class="dz-cols">${cols}</div></div>`);

@@ -275,6 +275,9 @@ html.light .hm-sc { border-left: 1px solid rgba(0, 0, 0, 0.07); }
 html.light a.hm-sc:hover { background: rgba(0, 0, 0, 0.03); }
 html.light .hm-sc.all .tab-i { color: var(--nav, #000000); }
 html.light .hm-sn b { color: #000000; }
+html.light .sn-btn:hover { border-color: #aaaaaa; }
+html.light .sn-btn i { background: #aaaaaa; }
+html.light .sn-btn b { background: rgba(0, 0, 0, 0.06); }
 html.light .hm-av { background: #eeeeee; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.18), 0 0 0 4px var(--c), 0 0 26px -4px var(--c); }
 html.light .hm-me { background: linear-gradient(100deg, #000000 10%, var(--c) 60%, color-mix(in srgb, var(--c) 60%, #000000)); }
 html.light .hm-spin { border: 2px solid rgba(0, 0, 0, 0.15); border-top-color: #000000; }

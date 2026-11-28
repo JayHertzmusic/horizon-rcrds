@@ -796,6 +796,42 @@
     const cells = (list, col) => list.map((h, i) => `<div class="hm-cell" style="grid-column:${col};grid-row:${i + 1}${i === list.length - 1 && list.length < n ? ' / ' + (n + 1) : ''}">${h}</div>`).join('');
     return cells(L, 1) + cells(R, 2);
   }
+  /* ---------------- Aviso de arriba de la web (solo owners) ---------------- */
+  let siteNote = null, siteNoteLoading = false;
+  function siteNoteBtn() {
+    if (!siteNote && !siteNoteLoading) {
+      siteNoteLoading = true;
+      fetch('/api/public/notice', { cache: 'no-store' }).then(r => r.json()).then(v => { siteNote = v; if (view === 'home') render(); }).catch(() => {}).finally(() => { siteNoteLoading = false; });
+    }
+    const on = !!siteNote?.on;
+    return `<button type="button" class="sn-btn${on ? ' on' : ''}" data-act="site-note" title="The message shown at the top of horizonrcrds.com"><i aria-hidden="true"></i>Site message<b>${on ? 'On' : 'Off'}</b></button>`;
+  }
+  function siteNoteSheet() {
+    const v = siteNote || { on: false, title: '', text: '' };
+    sheet(`<form id="sn-form">
+      <div class="sheet-head"><h2>Site message</h2><button type="button" class="btn ghost sm" data-sn-x>Close</button></div>
+      <p class="info sm-txt">A thin bar at the top of horizonrcrds.com. Visitors can close it; if you change it, it shows again.</p>
+      <label class="sn-on"><input type="checkbox" name="on"${v.on ? ' checked' : ''}> Show it on the site</label>
+      <div class="field"><label for="sn-t">Title</label><input id="sn-t" name="title" maxlength="80" value="${esc(v.title || '')}" placeholder="HORIZON RCRDS is taking a break"></div>
+      <div class="field"><label for="sn-x">Message</label><input id="sn-x" name="text" maxlength="220" value="${esc(v.text || '')}" placeholder="Happy holidays! Demos are still open — see you in 2027."></div>
+      <p class="ed-error" role="alert" hidden></p>
+      <div class="confirm-actions"><button type="submit" class="btn primary">Save</button></div>
+    </form>`);
+  }
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-act="site-note"]')) { if (isOwnerNow()) siteNoteSheet(); return; }
+    if (e.target.closest('[data-sn-x]')) closeSheet();
+  });
+  document.addEventListener('submit', async e => {
+    const f = e.target.closest('#sn-form'); if (!f) return;
+    e.preventDefault();
+    const box = f.querySelector('.ed-error'), btn = f.querySelector('[type=submit]');
+    btn.disabled = true; box.hidden = true;
+    try {
+      siteNote = await api('POST', '/api/notice', { on: f.elements.on.checked, title: f.elements.title.value, text: f.elements.text.value });
+      closeSheet(); toast(siteNote.on ? 'The message is now on the site' : 'The message is off'); if (view === 'home') render();
+    } catch (err) { box.textContent = err.message; box.hidden = false; btn.disabled = false; }
+  });
   function homeView() {
     const u = preview?.who ? { ...auth.user, ...preview.who } : auth.user, h = new Date().getHours();
     const hi = h < 6 ? 'Good night' : h < 13 ? 'Good morning' : h < 20 ? 'Good afternoon' : 'Good evening';
@@ -875,6 +911,7 @@
       <div class="head hm-head" style="--c:${esc(u.color || '#ffffff')}">
         <span class="hm-av">${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<b>${esc(who.slice(0, 1).toUpperCase())}</b>`}</span>
         <div><p class="eyebrow">${esc(today)}</p><h1 class="hm-hi">${hi}, <span class="hm-me">${esc(who)}</span></h1></div>
+        ${isOwnerNow() ? siteNoteBtn() : ''}
       </div>
       <div class="hm">${homeGrid(
         [hero, `<section class="hm-box hm-social" aria-label="HORIZON RCRDS in numbers">${social || '<p class="hm-empty">Loading numbers…</p>'}</section>`, next,

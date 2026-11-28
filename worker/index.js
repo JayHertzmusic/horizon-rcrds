@@ -217,6 +217,13 @@ async function verifyGithubSync(token, env) {
   return { hash: 'sync', area: 'sync', email: 'sync@github', name: 'Sync SoundCloud', picture: '', owner: true, sync: true, role: { id: 'sync', name: 'Sync' }, perms: fullPerms() };
 }
 
+/* aviso de arriba de la web (Home → Site message, owners) */
+async function siteNotice(env) {
+  const row = await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'site_notice'").first().catch(() => null);
+  try { const v = JSON.parse(row?.value || 'null'); if (v && typeof v === 'object') return { on: !!v.on, title: String(v.title || ''), text: String(v.text || ''), v: Number(v.v) || 0 }; } catch { /* nada */ }
+  return { on: false, title: '', text: '', v: 0 };
+}
+
 /* ---------------- Sesiones ---------------- */
 async function startSession(env, g, area) {
   const who = await resolve(env, g.email);
@@ -765,8 +772,21 @@ async function api(req, env, p, ctx) {
   // portada de un pre-save (la misma que ya es pública en too.fm): sin sesión, porque el <img> del panel no lleva la sesión
   if (p.startsWith('/api/calendar/cover/') && req.method === 'GET') return calendarCover(env, p.slice(20));
   if (p === '/api/hooks/discord-presave' && req.method === 'POST') return json(await presaveHook(req, env));   // pre-save publicado por el bot → portada en Calendar
+  if (p === '/api/public/notice' && req.method === 'GET') return json(await siteNotice(env));   // aviso de arriba de la web (sin sesión)
   if (p.startsWith('/api/public/')) return json(await publicFormsApi(req, env, url));   // formularios públicos (sin sesión)
   const s = await session(req, env);
+  // aviso de arriba de la web: solo los owners lo cambian
+  if (p === '/api/notice' && req.method === 'POST') {
+    if (!s.owner || s.sync) throw new HttpError(403, 'Only owners can change the site message.');
+    const b = await req.json().catch(() => ({}));
+    const one = (v, n) => String(v || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+    const v = { on: !!b.on, title: one(b.title, 80), text: one(b.text, 220) };
+    if (v.on && !v.title && !v.text) throw new HttpError(400, 'Write the message first.');
+    v.v = Date.now();   // (cada cambio vuelve a salir aunque alguien hubiera cerrado el anterior)
+    await env.DB.prepare("INSERT INTO panel_settings (key, value) VALUES ('site_notice', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(v)).run();
+    await audit(env, s, v.on ? 'Site message on' : 'Site message off', [v.title, v.text].filter(Boolean).join(' — ').slice(0, 200));
+    return json(v);
+  }
   if (p === '/api/auth/me' && req.method === 'GET') return json({ user: { ...userOut(s), formsCount: await formsCount(env, s) }, sections: await sections(env) });
   if (p === '/api/auth/logout' && req.method === 'POST') {
     if (!s.sync) await env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(s.hash).run();

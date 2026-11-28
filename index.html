@@ -1057,7 +1057,7 @@
       /* sin barras de scroll visibles (se sigue pudiendo desplazar) */
     html, body, * { scrollbar-width: none; }
     ::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    /* ---------- portada: más ambiente (bolitas de luz, chispas, halo en la portada y cinta de artistas) ---------- */
+    /* ---------- portada: más ambiente (bolitas de luz, chispas y halo en la portada) ---------- */
     .hfx-bokeh, .hfx-spark { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
     .hfx-bokeh i { position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.9), rgba(var(--accent-color-rgb), .55) 40%, rgba(var(--accent-color-rgb), 0) 70%); filter: blur(var(--b)); opacity: var(--o); mix-blend-mode: screen; animation: hfx-float var(--d) ease-in-out infinite alternate; animation-delay: var(--dl); will-change: transform; }
     @keyframes hfx-float { from { transform: translate(0, 0) scale(1); } to { transform: translate(var(--x), var(--y)) scale(1.15); } }
@@ -1068,14 +1068,7 @@
     #hero-cover.hfx-rim { box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 0 60px -10px rgba(var(--accent-color-rgb), .85), 0 40px 100px -30px rgba(var(--accent-color-rgb), .7); }
     #hero-cover.hfx-rim::after { content: ''; position: absolute; inset: 0; z-index: 5; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.22) 45%, transparent 60%); background-size: 250% 100%; mix-blend-mode: overlay; animation: hfx-sheen 7s ease-in-out infinite; }
     @keyframes hfx-sheen { 0%, 60% { background-position: 120% 0; } 100% { background-position: -120% 0; } }
-    #home.hfx-on { padding-bottom: 6.5rem; }
-    .hfx-band { position: absolute; left: 0; right: 0; bottom: 18px; z-index: 2; overflow: hidden; padding: 14px 0; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent); }
-    .hfx-band > div { display: flex; width: max-content; animation: hfx-run 90s linear infinite; }
-    .hfx-band span { display: inline-flex; align-items: center; gap: 26px; padding-right: 26px; font: 400 30px/1 'Bebas Neue', sans-serif; letter-spacing: .08em; color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,.22); white-space: nowrap; }
-    .hfx-band span i { width: 5px; height: 5px; border-radius: 50%; background: rgba(var(--accent-color-rgb), .9); box-shadow: 0 0 10px var(--accent-color); }
-    @keyframes hfx-run { to { transform: translateX(-50%); } }
-    @media (max-width: 767px) { .hfx-band span { font-size: 22px; gap: 18px; padding-right: 18px; } #home.hfx-on { padding-bottom: 5rem; } }
-    @media (prefers-reduced-motion: reduce) { .hfx-bokeh i, .hfx-spark i, .hfx-rays, #hero-cover.hfx-rim::after, .hfx-band > div { animation: none; } .hfx-spark i { opacity: .6; } }
+    @media (prefers-reduced-motion: reduce) { .hfx-bokeh i, .hfx-spark i, .hfx-rays, #hero-cover.hfx-rim::after { animation: none; } .hfx-spark i { opacity: .6; } }
 </style>
   <!-- Smooth scroll (Lenis, MIT: assets/vendor/LENIS-LICENSE.txt). Desktop mouse/trackpad only. -->
   <link rel="stylesheet" href="./assets/smooth-scroll.css?v=1"/>
@@ -2016,7 +2009,7 @@ function populateGrid(releases) {
      ...
    ]
 ════════════════════════════════════════════════ */
-/* Portada: bolitas de luz y chispas en el fondo, halo en la portada flotante y la cinta con los artistas de Horizon */
+/* Portada: bolitas de luz y chispas en el fondo y halo en la portada flotante */
 function heroFx(list) {
   const home = document.getElementById('home'), stage = document.getElementById('hero-stage'), cover = document.getElementById('hero-cover');
   if (!home || home.classList.contains('hfx-on')) return;
@@ -2027,9 +2020,6 @@ function heroFx(list) {
   (home.querySelector('.bg-anim') || home).insertAdjacentHTML('beforeend', `<div class="hfx-bokeh" aria-hidden="true">${orbs}</div><div class="hfx-spark" aria-hidden="true">${sparks}</div>`);
   if (stage) stage.insertAdjacentHTML('afterbegin', '<div class="hfx-rays" aria-hidden="true"></div>');
   if (cover) cover.classList.add('hfx-rim');
-  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const names = [...new Set(list.flatMap(r => String(r.artist || '').split(/\s*(?:,|&|\bfeat\.?|\bft\.?|\bx\b|\band\b)\s*/i)).map(n => n.trim()).filter(n => n.length > 1))];
-  if (names.length > 2) { const row = names.map(n => `<span>${esc(n)}<i></i></span>`).join(''); home.insertAdjacentHTML('beforeend', `<div class="hfx-band" aria-hidden="true"><div>${row}${row}</div></div>`); }
 }
 async function loadReleases() {
   try {

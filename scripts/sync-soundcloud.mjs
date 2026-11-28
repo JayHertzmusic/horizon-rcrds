@@ -343,7 +343,22 @@ try {
   }
 } catch (e) { log('youtube skipped:', e.message); }
 
-const changed = addedRel.length + addedMix.length + filled.length + ytRel.length + ytMix.length > 0;
+/* small copy of every release cover (t-<cover>.jpg, 200 px) for the blurred background of the demo form:
+   ~8 KB each instead of ~170 KB. Made for the covers that still don't have one (new releases). */
+const thumbs = [];
+try {
+  for (const r of releases) {
+    if (!r.image || !/^[\w-][\w.-]{0,70}$/.test(r.image)) continue;
+    const name = 't-' + r.image.replace(/\.[a-z0-9]+$/i, '') + '.jpg', src = path.join(ROOT, 'assets', r.image), dst = path.join(ROOT, 'assets', name);
+    if (fs.existsSync(dst) || !fs.existsSync(src)) continue;
+    if (!DRY) fs.writeFileSync(dst, await sharp(fs.readFileSync(src)).resize(200, 200, { fit: 'cover' }).flatten({ background: '#000' }).jpeg({ quality: 70, mozjpeg: true }).toBuffer());
+    thumbs.push(name);
+    if (thumbs.length >= 20) break;   // (safety: a few per run)
+  }
+  if (thumbs.length) log(`thumbnails: ${thumbs.join(', ')}`);
+} catch (e) { log('thumbnails skipped:', e.message); }
+
+const changed = addedRel.length + addedMix.length + filled.length + ytRel.length + ytMix.length + thumbs.length > 0;
 if (changed && !DRY) {
   if (addedRel.length || filled.length || ytRel.length) fs.writeFileSync(path.join(ROOT, 'releases.json'), JSON.stringify(releases, null, 2) + '\n');
   if (addedMix.length || ytMix.length) fs.writeFileSync(path.join(ROOT, 'mixtapes.json'), JSON.stringify(mixtapes, null, 2) + '\n');
@@ -354,6 +369,7 @@ const lines = [
   ...filled.filter(r => !addedRel.includes(r)).map(r => `Add Spotify link to ${r.catalog} — ${r.title}`),
   ...ytRel.map(r => `Add YouTube link to ${r.catalog} — ${r.title}`),
   ...ytMix.map(m => `Add YouTube link to mixtape ${m.number}`),
+  ...(thumbs.length ? [`Add background thumbnail${thumbs.length === 1 ? '' : 's'} (${thumbs.length})`] : []),
 ];
 const message = lines.length === 1 ? lines[0] : `Sync from SoundCloud\n\n${lines.join('\n')}`;
 if (process.env.SYNC_MESSAGE_FILE) fs.writeFileSync(process.env.SYNC_MESSAGE_FILE, message + '\n');

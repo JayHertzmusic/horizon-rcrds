@@ -629,15 +629,22 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       // se piden cuando el formulario ya está, sin quitarle velocidad
       const mixed = list.slice();
       for (let i = mixed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mixed[i], mixed[j]] = [mixed[j], mixed[i]]; }
-      const pics = mixed.map(r => `<img src="/assets/${encodeURIComponent(r.image)}" alt="" decoding="async" fetchpriority="low">`);
+      // miniatura de 200 px (t-<portada>.jpg, ~8 KB en vez de ~170 KB: con tanto difuminado se ve igual); si aún no existe, la portada normal
+      const thumb = f => 't-' + String(f).replace(/\.[a-z0-9]+$/i, '') + '.jpg';
+      const pics = mixed.map(r => `<img src="/assets/${encodeURIComponent(thumb(r.image))}" data-full="/assets/${encodeURIComponent(r.image)}" alt="" decoding="async">`);
       const cols = Array.from({ length: 9 }, (_, c) => { const set = Array.from({ length: 6 }, (_, k) => pics[(c * 6 + k) % pics.length]).join(''); return `<div class="dz-col" style="--d:${130 + (c * 37) % 70}s">${set}${set}</div>`; }).join('');
       // el fondo se monta escondido y aparece de golpe cuando TODAS sus portadas ya están listas (antes salían una a una)
       const add = () => {
         if (document.querySelector('.dz-mosaic')) return;
         document.body.insertAdjacentHTML('afterbegin', `<div class="dz-mosaic" aria-hidden="true"><div class="dz-cols">${cols}</div></div>`);
         const m = document.querySelector('.dz-mosaic'), imgs = [...new Set([...m.querySelectorAll('img')])];
-        const ready = Promise.allSettled(imgs.map(i => i.decode ? i.decode() : new Promise(r => { i.onload = i.onerror = r; })));
-        Promise.race([ready, new Promise(r => setTimeout(r, 4000))]).then(() => requestAnimationFrame(() => m.classList.add('on')));
+        // cada foto cuenta como lista al cargar; si su miniatura aún no existe, se pide la portada normal y se espera a esa
+        const ready = Promise.all(imgs.map(i => new Promise(done => {
+          if (i.complete && i.naturalWidth) return done();
+          i.addEventListener('load', done);
+          i.addEventListener('error', () => { if (i.dataset.full && i.getAttribute('src') !== i.dataset.full) i.src = i.dataset.full; else done(); });
+        })));
+        Promise.race([ready, new Promise(r => setTimeout(r, 4000))]).then(() => { m.getBoundingClientRect(); m.classList.add('on'); });
       };
       if (document.readyState === 'complete') add(); else addEventListener('load', add, { once: true });
     }).catch(() => {});

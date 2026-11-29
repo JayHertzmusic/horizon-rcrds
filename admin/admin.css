@@ -592,6 +592,13 @@ img.av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; displ
   .role-line { grid-template-columns: minmax(0, 1fr) auto; } .role-line .sm-txt { grid-column: 1 / -1; grid-row: 2; }
 }
 .sheet { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; }
+/* Mail: vista previa de un adjunto (PDF / imagen) */
+.sheet.mp-sheet { width: min(900px, calc(100vw - 32px)); height: calc(100vh - 48px); }
+.mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-btns { display: flex; gap: 8px; flex: none; }
+.mp-info { margin: -4px 0 14px; }
+.mp-body { padding: 14px; border-radius: 10px; background: #1a1a1a; min-height: 200px; }
+.mp-img { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; }
 .sheet-head h2 { margin: 0; font: 400 28px/1 'Bebas Neue', sans-serif; letter-spacing: .05em; color: #fff; }
 .sheet .confirm-actions { margin-top: 18px; }

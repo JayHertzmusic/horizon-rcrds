@@ -4371,7 +4371,7 @@
         const b = mailParsed(m), mine = m.labels.includes('SENT') || m.labels.includes('DRAFT');
         // todos abiertos (se pueden plegar con un clic en la cabecera, sin recargar nada)
         const open = !m.closedUi;
-        const files = b.files.map((f, j) => mailInline(b, f) ? '' : `<button type="button" class="m-file" data-mail="file" data-mfile="${i}:${j}">⤓ ${esc(f.name)} <span class="muted">${fmtSize(f.size)}</span></button>`).join('')
+        const files = b.files.map((f, j) => mailInline(b, f) ? '' : `<button type="button" class="m-file" data-mail="file" data-mfile="${i}:${j}"${mailPreviewable(f) ? ' title="Preview (nothing is downloaded)"' : ''}>${mailPreviewable(f) ? '👁' : '⤓'} ${esc(f.name)} <span class="muted">${fmtSize(f.size)}</span></button>`).join('')
           + b.links.map(l => `<a class="m-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="Opens the QQ Mail download page${l.exp ? ' (available until ' + esc(l.exp) + ')' : ''}">⤓ ${esc(l.name)} <span class="muted">${esc(l.size)}</span> ↗</a>`).join('');
         return `<article class="m-msg${open ? ' open' : ''}${mine ? ' mine' : ''}${m.labels.includes('DRAFT') ? ' draft' : ''}" data-mmsg="${i}">
           <header data-mail="toggle"><span class="m-who"><b>${m.labels.includes('DRAFT') ? '<em>Draft</em> ' : ''}${esc(mailWho(hd(m, 'from')))}</b>${mine ? '<span class="m-me">You</span>' : ''} <span class="muted">&lt;${esc(mailAddr(hd(m, 'from')))}&gt;</span></span><time>${esc(mailDate(m.at, true))}</time>
@@ -4492,6 +4492,28 @@
     });
   }
   // barra de adjuntos: «N images» (las fotos de dentro del correo, en un .zip) y «Download all»
+  /* Vista previa de adjuntos: el PDF se dibuja como imagen con pdf.js (sin ejecutar nada del archivo) y las imágenes tal cual */
+  const mailKind = f => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name || '') ? 'pdf' : /^image\/(png|jpe?g|gif|webp|bmp)$/i.test(f.type || '') || /\.(png|jpe?g|gif|webp|bmp)$/i.test(f.name || '') ? 'img' : '';
+  const mailPreviewable = f => !!mailKind(f) && (mailKind(f) !== 'pdf' || !!window.HZPDF);
+  function saveBytes(bytes, name, type) {
+    const url = URL.createObjectURL(new Blob([bytes], { type: type || 'application/octet-stream' }));
+    const a = document.createElement('a'); a.href = url; a.download = name || 'file'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30e3);
+  }
+  async function mailPreview(t, m, f) {
+    const d = sheet(`<div class="sheet-head"><h2 class="mp-name">${esc(f.name)}</h2><span class="mp-btns"><button type="button" class="btn ghost sm" data-mp-dl disabled>⤓ Download</button><button type="button" class="btn ghost sm" data-mp-x>Close</button></span></div>
+      <p class="muted sm-txt mp-info">${mailKind(f) === 'pdf' ? 'PDF' : 'Image'} · ${fmtSize(f.size)} · preview only, nothing is downloaded</p><div class="mp-body"><p class="muted">Loading…</p></div>`);
+    d.classList.add('mp-sheet');
+    d.addEventListener('close', () => d.classList.remove('mp-sheet'), { once: true });
+    const bytes = b64uBytes(f.data || (await api('GET', `/api/mail/attachment/${t.id}/${m.id}/${f.id}`)).data);
+    const body = d.querySelector('.mp-body'), dl = d.querySelector('[data-mp-dl]');
+    if (!body) return;
+    dl.disabled = false; dl.onclick = () => saveBytes(bytes, f.name, f.type);
+    d.querySelector('[data-mp-x]').onclick = () => d.close();
+    try {
+      if (mailKind(f) === 'pdf') await window.HZPDF.render(body, bytes, { noNumbers: true, maxWidth: 820 });
+      else { const url = URL.createObjectURL(new Blob([bytes], { type: f.type || 'image/png' })); body.innerHTML = `<img class="mp-img" src="${url}" alt="">`; d.addEventListener('close', () => URL.revokeObjectURL(url), { once: true }); }
+    } catch (er) { body.innerHTML = `<p class="login-error">This file can’t be previewed (${esc(er.message || 'unknown format')}). You can still download it.</p>`; }
+  }
   function mailImgBar(t, art, imgs, m) {
     const bar = art?.querySelector('.m-files'); if (!bar) return;
     bar.querySelectorAll('[data-mzip]').forEach(x => x.remove());
@@ -4910,9 +4932,10 @@
     if (act === 'file') {
       const [i, j] = b.dataset.mfile.split(':').map(Number), m = visMsgs(t)[i], f = m.parsed.files[j];
       try {
+        // PDF e imágenes: vista previa dentro del panel (nada se descarga); lo demás, se descarga como siempre
+        if (mailPreviewable(f)) { await mailPreview(t, m, f); return; }
         const data = f.data || (await api('GET', `/api/mail/attachment/${t.id}/${m.id}/${f.id}`)).data;
-        const url = URL.createObjectURL(new Blob([b64uBytes(data)], { type: f.type || 'application/octet-stream' }));
-        const a = document.createElement('a'); a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30e3);
+        saveBytes(b64uBytes(data), f.name, f.type);
       } catch (er) { toast(er.message); }
       return;
     }

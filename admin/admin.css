@@ -596,7 +596,9 @@ img.av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; displ
 .sheet.mp-sheet { width: min(900px, calc(100vw - 32px)); height: calc(100vh - 48px); }
 .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-btns { display: flex; gap: 8px; flex: none; }
-.mp-info { margin: -4px 0 14px; }
+/* (la barra de arriba se queda fija al bajar por un contrato largo: Download y Close siempre a mano) */
+.sheet.mp-sheet .sheet-head { position: sticky; top: -26px; z-index: 2; margin: -26px -26px 0; padding: 20px 26px 14px; background: var(--panel); border-bottom: 1px solid var(--line-2); }
+.mp-info { margin: 12px 0 14px; }
 .mp-body { padding: 14px; border-radius: 10px; background: #1a1a1a; min-height: 200px; }
 .mp-img { display: block; max-width: 100%; margin: 0 auto; border-radius: 6px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; }

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send your track — HORIZON RCRDS</title>
+<meta name="description" content="Send your track to HORIZON RCRDS for the next live stream.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="/assets/favicon_icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+  /* Mismo aspecto que el formulario de demos (form.html) */
+  :root { --bg: #050505; --card: #0c0c0c; --card-2: #111; --line: #1d1d1d; --line-2: #2c2c2c; --text: #e8e8e8; --muted: #8d8d8d; --faint: #5f5f5f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { min-height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 400 16px/1.6 'Barlow', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(900px 480px at 50% -12%, rgba(255, 255, 255, .07), transparent 70%); }
+  header.top { position: relative; display: flex; justify-content: center; padding: 28px 16px 0; }
+  .home { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
+  .home img { height: 30px; }
+  .home span { font: 400 21px/1 'Bebas Neue', sans-serif; letter-spacing: .16em; }
+  main { position: relative; flex: 1; display: grid; place-items: center; width: min(720px, 100%); margin: 0 auto; padding: 34px 16px 40px; }
+  .wrap { width: 100%; animation: in .6s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes in { from { opacity: 0; transform: translateY(14px); } }
+  .eyebrow { display: flex; align-items: center; justify-content: center; gap: 9px; margin: 0 0 14px; font-size: 11px; font-weight: 700; letter-spacing: .32em; text-transform: uppercase; color: var(--muted); }
+  .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: #ff5a5f; box-shadow: 0 0 10px #ff5a5f; animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  h1 { margin: 0 0 16px; font: 400 clamp(46px, 9vw, 84px)/.92 'Bebas Neue', sans-serif; letter-spacing: .02em; color: #fff; text-align: center; }
+  .desc { margin: 0 auto 34px; max-width: 560px; color: #b9b9b9; text-align: center; font-size: 16.5px; }
+  .q { margin: 0 0 14px; padding: 22px 26px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, var(--card-2), var(--card)); transition: border-color .2s; }
+  .q:focus-within { border-color: #3a3a3a; }
+  .q.bad { border-color: rgba(255, 107, 107, .7); }
+  .q > label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 17px; color: #fff; }
+  .req { color: var(--muted); margin-left: 4px; }
+  .help { margin: 0; font-size: 14.5px; color: var(--muted); }
+  input[type=text], input[type=url], textarea { width: 100%; min-height: 50px; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line-2); border-radius: 0; background: transparent; color: #fff; font: inherit; font-size: 16px; outline: none; transition: border-color .2s; }
+  textarea { min-height: 92px; margin-top: 10px; resize: vertical; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 8px; }
+  input:focus, textarea:focus { border-color: #fff; }
+  ::placeholder { color: var(--faint); }
+  .err { margin: 14px 0 0; color: #ffb3b3; font-size: 14.5px; text-align: center; }
+  .err:empty { display: none; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 22px; }
+  .foot small { color: var(--faint); font-size: 13px; }
+  .send { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 46px; border: 1px solid #fff; border-radius: 2px; background: #fff; color: #000; font: 700 13px/1 'Barlow', sans-serif; letter-spacing: .24em; text-indent: .24em; text-transform: uppercase; cursor: pointer; transition: background .2s, color .2s; }
+  .send:hover { background: transparent; color: #fff; }
+  .send:disabled { opacity: .5; cursor: default; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .done { padding: 70px 28px; border: 1px solid var(--line-2); border-radius: 16px; text-align: center; background: linear-gradient(180deg, var(--card-2), var(--card)); }
+  .done h2 { margin: 0 0 10px; font: 400 60px/1 'Bebas Neue', sans-serif; color: #fff; letter-spacing: .03em; }
+  .done p { margin: 0; color: var(--muted); }
+  .done a { display: inline-block; margin-top: 30px; padding: 14px 30px; border: 1px solid #fff; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; text-decoration: none; }
+  .done a:hover { background: #fff; color: #000; }
+  .msg { color: var(--muted); text-align: center; letter-spacing: .2em; text-transform: uppercase; font-size: 12px; font-weight: 600; }
+  footer.sig { position: relative; padding: 0 16px 30px; text-align: center; color: var(--faint); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; }
+  [hidden] { display: none !important; }
+  @media (max-width: 560px) { .q { padding: 20px 18px; } .send { width: 100%; } }
+  html, body, * { scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; width: 0; height: 0; }
+</style>
+</head>
+<body>
+<header class="top"><a class="home" href="/"><img src="/assets/logo.png" alt=""><span>HORIZON RCRDS</span></a></header>
+<main>
+  <p class="msg" id="loading">Checking…</p>
+  <div class="wrap" id="wrap" hidden>
+    <p class="eyebrow"><i></i>Live stream</p>
+    <h1>Send your track</h1>
+    <p class="desc">Got something for the stream? Drop it below — every track gets a listen, live.</p>
+    <form id="f" novalidate>
+      <div class="hp" aria-hidden="true"><label for="f-website">Website</label><input type="text" id="f-website" name="website" tabindex="-1" autocomplete="off"></div>
+      <div class="q"><label for="f-name">Artist name<span class="req">*</span></label><input type="text" id="f-name" maxlength="150" autocomplete="off" required></div>
+      <div class="q"><label for="f-link">Link to the track<span class="req">*</span></label><p class="help">SoundCloud, YouTube, Spotify, Google Drive or Dropbox — wherever it can be played.</p><input type="url" id="f-link" placeholder="https://soundcloud.com/…" autocomplete="off" spellcheck="false" required></div>
+      <div class="q"><label for="f-note">Anything else? <span class="req">(optional)</span></label><textarea id="f-note" maxlength="500"></textarea></div>
+      <p class="err" id="err" role="alert"></p>
+      <div class="foot"><small>One track at a time, please.</small><button type="submit" class="send" id="send">Send track</button></div>
+    </form>
+    <div class="done" id="done" hidden>
+      <h2>Got it — thank you</h2>
+      <p>Your track is in the queue. Stay on the stream to hear it.</p>
+      <a href="/">HORIZON RCRDS</a>
+    </div>
+  </div>
+</main>
+<footer class="sig">© HORIZON RCRDS</footer>
+<script>
+  'use strict';
+  (async () => {
+    const $ = id => document.getElementById(id);
+    // solo se ve mientras los envíos están abiertos en el panel (Stream); si no, a la portada
+    try {
+      const r = await fetch('/api/public/stream', { cache: 'no-store' });
+      const j = await r.json();
+      if (!r.ok || !j.open) { location.replace('/'); return; }
+    } catch { location.replace('/'); return; }
+    $('loading').hidden = true; $('wrap').hidden = false;
+    fit(); addEventListener('resize', fit);
+    $('f').addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = $('f-name').value.trim(), link = $('f-link').value.trim();
+      $('err').textContent = '';
+      document.querySelectorAll('.q.bad').forEach(q => q.classList.remove('bad'));
+      if (!name) { $('f-name').closest('.q').classList.add('bad'); $('err').textContent = 'Write your artist name.'; $('f-name').focus(); return; }
+      if (!link) { $('f-link').closest('.q').classList.add('bad'); $('err').textContent = 'Paste the link to your track.'; $('f-link').focus(); return; }
+      $('send').disabled = true; $('send').textContent = 'Sending…';
+      try {
+        const r = await fetch('/api/public/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, link, note: $('f-note').value.trim(), website: $('f-website').value }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.message || 'Something went wrong — try again in a moment.');
+        $('f').hidden = true; $('done').hidden = false; fit();
+      } catch (err) {
+        $('err').textContent = err.message || 'Something went wrong — try again in a moment.';
+        if (/link/i.test(err.message)) $('f-link').closest('.q').classList.add('bad');
+        $('send').disabled = false; $('send').textContent = 'Send track';
+      }
+    });
+    // ordenador: si no cabe en la pantalla, se escala entero (mismo aspecto) en vez de hacer bajar
+    function fit() {
+      const m = document.querySelector('main'), w = $('wrap');
+      w.style.zoom = '';
+      if (innerWidth <= 760 || matchMedia('(pointer: coarse)').matches) return;
+      const room = innerHeight - document.querySelector('header.top').offsetHeight - document.querySelector('footer.sig').offsetHeight - 90;
+      const z = Math.min(1, room / w.scrollHeight);
+      if (z < 1) w.style.zoom = Math.max(.6, z).toFixed(3);
+    }
+  })();
+</script>
+</body>
+</html>

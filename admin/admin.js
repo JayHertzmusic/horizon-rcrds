@@ -384,7 +384,7 @@
 
   const VIEWS = ['releases', 'radio', 'playlists', 'player'];
   // secciones en el orden que eligen los owners
-  const ORDER = () => (auth?.sections || []).map(x => x.id).concat(['releases', 'radio', 'playlists', 'player', 'forms', 'contracts', 'calendar']).filter((v, i, a) => a.indexOf(v) === i);
+  const ORDER = () => (auth?.sections || []).map(x => x.id).concat(['releases', 'radio', 'playlists', 'player', 'forms', 'contracts', 'calendar', 'stream']).filter((v, i, a) => a.indexOf(v) === i);
   const canTab = v => v === 'forms' ? showForms() : can(v);
   // (alguien con solo Mail entra directo a Mail)
   const hasHome = () => VIEWS.some(v => can(v));
@@ -460,7 +460,7 @@
     });
   }
   // menú: grupos e iconos
-  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'contracts']], ['Label', ['calendar', 'chain']], ['Admin', ['team', 'log']]];
+  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log']]];
   const NAV_ICONS = {
     home: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
     releases: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
@@ -473,12 +473,13 @@
     calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     chain: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.5v2.5"/>',
     team: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.3" r="2.5"/><path d="M15.8 14.6c2.3.1 4 1.7 4.6 4.6"/>',
+    stream: '<circle cx="12" cy="12" r="2.2"/><path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.2 18.8a9.6 9.6 0 0 1 0-13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/>',
     log: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/>',
   };
   const navIcon = id => `<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[id] || '<circle cx="12" cy="12" r="3"/>'}</svg>`;
   function shell(inner) {
     const tab = (id, label) => `<button type="button" class="tab${view === id || (editing && editing.view === id) ? ' is-on' : ''}" data-view="${id}">${navIcon(id)}<span class="tab-l">${label}</span>${id === 'forms' ? (() => { const n = badgeCount(); return `<span class="nbadge" id="forms-badge" ${n ? '' : 'hidden'}><span class="nb-n${n === 1 ? ' one' : ''}">${n > 99 ? '99+' : n}</span></span>`; })() : ''}${id === 'contracts' ? (() => { if (!ctPolled) { ctPolled = true; setTimeout(checkContracts, 0); } const n = ctBadgeCount(); return `<span class="nbadge" id="ct-badge" ${n ? '' : 'hidden'}><span class="nb-n${n === 1 ? ' one' : ''}">${n > 99 ? '99+' : n}</span></span>`; })() : ''}</button>`;
-    const u = preview?.who ? { ...auth.user, ...preview.who } : auth.user, names = { releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates' };
+    const u = preview?.who ? { ...auth.user, ...preview.who } : auth.user, names = { releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream' };
     const initials = (u.name || u.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('');
     return `
       <header class="top">
@@ -1685,7 +1686,25 @@
       savePlace();
     }
   }
+  /* ---------------- Stream (cola de los directos): pantalla completa, en admin/stream.js ---------------- */
+  let streamBack = '', streamShown = true;   // (al volver a Panel desde el modo stream se queda cerrado hasta pulsar Open)
+  function streamPage() {
+    return `<div class="head"><div><p class="eyebrow">Live</p><h1>STREAM</h1></div>
+      <div class="head-btns"><button type="button" class="btn primary" data-act="stream-open">Open stream mode</button></div></div>
+      <p class="info lead">The queue for live streams: people send their track at <a href="${SITE}stream" target="_blank" rel="noopener">horizonrcrds.com/stream</a> while submissions are open.</p>`;
+  }
+  function streamSync() {
+    if (!window.HZStream) return;
+    if (view !== 'stream' || !streamShown) { HZStream.leave(); return; }
+    HZStream.enter({
+      api, confirm: confirmBox,
+      canEdit: () => !preview && can('stream', 'edit'),
+      exit: () => { streamShown = false; HZStream.leave(); const to = streamBack && streamBack !== 'stream' ? streamBack : firstView(); if (to !== 'stream') go(to); },
+    });
+  }
   function go(v, ed = null) {
+    if (v !== 'stream' && view !== 'stream') streamBack = view;
+    if (v === 'stream') streamShown = true;
     formOpen = null; ctOpen = null; calOpen = null;
     view = v; editing = ed; setDirtyBase(null);
     render();
@@ -1717,6 +1736,7 @@
     else if (view === 'contracts') inner = contractsPage();
     else if (view === 'calendar') inner = calendarPage();
     else if (view === 'home') inner = homeView();
+    else if (view === 'stream') inner = streamPage();
     else if (editing?.view === 'releases') inner = releaseEditor();
     else if (editing?.view === 'playlists') inner = playlistEditor();
     else if (editing?.view === 'radio') inner = mixtapeEditor();
@@ -1729,8 +1749,9 @@
     { const nv = $('.top .tabs'); if (nv && navTop) nv.scrollTop = navTop; }
     magKeep();
     if (view === 'mail') { sizeMail(); fitMail(); fillFrames(); }
+    streamSync();
     chatStart();
-    const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', mail: 'Mail', none: 'Team' };
+    const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream', mail: 'Mail', none: 'Team' };
     document.title = `${unseen.total && !preview ? `(${unseen.total > 99 ? '99+' : unseen.total}) ` : ''}${editing ? (editing.orig?.title || 'New') + ' · ' : ''}${names[view] || ''} — Panel HORIZON RCRDS`;
   }
   function busyOn(scope, btn, label) {
@@ -1852,6 +1873,7 @@
     const t = e.target.closest('[data-act], [data-view]');
     if (!t || busy) return;
     if (t.dataset.view) {
+      if (t.dataset.view === 'stream' && view === 'stream') { streamShown = true; streamSync(); return; }
       if (t.dataset.view === view && !editing && !formOpen && !ctOpen && !calOpen) return;
       if (!await leaveOk()) return;
       filter = ''; go(t.dataset.view);
@@ -1866,6 +1888,7 @@
       case 'team-retry': teamErr = ''; render(); break;
       case 'log-more': loadLog(true); break;
       case 'theme': toggleTheme(t); break;
+      case 'stream-open': streamShown = true; streamSync(); break;
       case 'preview-person': {
         const e = t.closest('[data-email]')?.dataset.email, td = teamData;
         if (!e || !td) return;

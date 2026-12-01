@@ -506,7 +506,10 @@ async function publish(req, env, s) {
 
   const t = now(), version = old.version + 1, who = s.sync ? 'sync' : s.email, message = clean(meta.message, 300) || 'Changed the site';
   for (const u of uploads) await env.FILES.put('f/' + u.name, u.data, { metadata: { type: u.type, at: t } });
-  const q = [env.DB.prepare(`UPDATE site_meta SET v = ? WHERE k = 'version'`).bind(version)];
+  // la versión sube SOLO si nadie ha publicado desde que se leyó; si no, el INSERT de detrás choca (la clave ya existe)
+  // y se deshace todo el lote: dos publicaciones a la vez ya no se pisan (antes la segunda borraba la primera)
+  const q = [env.DB.prepare(`UPDATE site_meta SET v = ? WHERE k = 'version' AND v = ?`).bind(version, old.version),
+    env.DB.prepare(`INSERT INTO site_meta (k, v) SELECT 'version', 0 WHERE changes() = 0`)];
   for (const k of changed) {
     const body = JSON.stringify(next[k], null, 2) + '\n';
     q.push(env.DB.prepare('INSERT INTO site_data (name, json, version, updated_at, updated_by) VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET json = excluded.json, version = excluded.version, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(k, body, version, t, who));
@@ -523,7 +526,8 @@ async function publish(req, env, s) {
     for (const tb of ['sc_gates', 'sc_unlocks', 'sc_actions', 'sc_downloads']) q.push(env.DB.prepare(`UPDATE ${tb} SET release_id = ? WHERE release_id = ?`).bind(to, from));
   }
   q.push(env.DB.prepare('INSERT INTO panel_audit (at, email, name, action, detail) VALUES (?, ?, ?, ?, ?)').bind(t, s.email, s.name || '', message, `v${version}`));
-  await env.DB.batch(q);
+  try { await env.DB.batch(q); }
+  catch (e) { if (/UNIQUE|constraint/i.test(e.message)) throw new HttpError(409, 'Someone published at the same time. Try again.'); throw e; }
   for (const n of removes) await env.FILES.delete('f/' + n);
   return json({ version });
 }

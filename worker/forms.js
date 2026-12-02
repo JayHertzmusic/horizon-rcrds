@@ -10,13 +10,16 @@ export class FormError extends Error { constructor(status, message) { super(mess
 const parse = s => { try { return JSON.parse(s); } catch { return null; } };
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
 const now = () => Date.now();
-import { demoReplyMail } from './contract-mail.js';
+import { demoReplyMail, sendHtml } from './contract-mail.js';
+import { renderReleaseFormMail } from './release-mails.js';
 
 export const FORM_SCHEMA = [
   // respuestas por correo a una respuesta del formulario (demos: aceptada / rechazada)
   `CREATE TABLE IF NOT EXISTS form_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, response_id INTEGER NOT NULL, form_id TEXT NOT NULL, kind TEXT NOT NULL,
      to_email TEXT, subject TEXT, body TEXT, at INTEGER NOT NULL, by TEXT, by_name TEXT)`,
   `CREATE INDEX IF NOT EXISTS form_replies_resp ON form_replies (response_id, id)`,
+  // demo aceptada: cuándo y quién les mandó el Release Form (un correo por artista con su enlace)
+  `CREATE TABLE IF NOT EXISTS demo_rf_sent (response_id INTEGER PRIMARY KEY, at INTEGER NOT NULL, by TEXT, by_name TEXT, to_email TEXT)`,
   `CREATE TABLE IF NOT EXISTS forms (id TEXT PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT, fields TEXT NOT NULL DEFAULT '[]', position INTEGER NOT NULL DEFAULT 0, public INTEGER NOT NULL DEFAULT 0, on_site INTEGER NOT NULL DEFAULT 0, button TEXT, access TEXT NOT NULL DEFAULT '{}', created_at INTEGER, updated_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS form_responses (id INTEGER PRIMARY KEY AUTOINCREMENT, form_id TEXT NOT NULL, at INTEGER NOT NULL, data TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0, ip TEXT)`,
   `CREATE INDEX IF NOT EXISTS form_responses_form ON form_responses (form_id, id)`,
@@ -321,7 +324,7 @@ async function pruneDeletedDemos(env) {
     if (PRUNE_DRY) { out.push(`prune ${f.slug}: would delete ${gone.map(r => r.id).join(', ')} (${seen.length}/${rows.length} found, ${got.length} in Google)`); continue; }
     for (const r of gone) {
       const name = await respName(DB, f, r.id);
-      await DB.batch([DB.prepare('DELETE FROM form_responses WHERE id = ? AND form_id = ?').bind(r.id, f.id), DB.prepare('DELETE FROM form_seen WHERE response_id = ?').bind(r.id), DB.prepare('DELETE FROM form_replies WHERE response_id = ?').bind(r.id)]);
+      await DB.batch([DB.prepare('DELETE FROM form_responses WHERE id = ? AND form_id = ?').bind(r.id, f.id), DB.prepare('DELETE FROM form_seen WHERE response_id = ?').bind(r.id), DB.prepare('DELETE FROM form_replies WHERE response_id = ?').bind(r.id), DB.prepare('DELETE FROM demo_rf_sent WHERE response_id = ?').bind(r.id)]);
       await DB.prepare('INSERT INTO panel_audit (at, email, name, action, detail) VALUES (?, ?, ?, ?, ?)').bind(now(), 'google', 'Google Forms', `Deleted the response ${name} from the form “${f.title}”: it was deleted in the Google Form`, '').run();
       out.push(`prune ${f.slug}: deleted ${r.id}`);
     }
@@ -491,7 +494,7 @@ export async function formsApi(req, env, s, url, audit) {
     await DB.batch(ids.slice(0, 200).map((id, i) => DB.prepare('UPDATE forms SET position = ? WHERE id = ?').bind(i + 1, String(id))));
     return { ok: true };
   }
-  const mm = p.match(/^\/api\/forms\/([\w-]+)(?:\/(responses|csv|seen|links|replies|reply))?(?:\/(\d+))?$/);
+  const mm = p.match(/^\/api\/forms\/([\w-]+)(?:\/(responses|csv|seen|links|replies|reply|rfsend))?(?:\/(\d+))?$/);
   if (!mm) throw new FormError(404, 'Not found.');
   const f = await getForm(env, mm[1]);
   if (!canSeeForm(s, f)) throw new FormError(403, 'You don’t have access to this form.');
@@ -603,6 +606,46 @@ export async function formsApi(req, env, s, url, audit) {
     await audit(`${kind === 'accept' ? 'Accepted' : 'Rejected'} the response ${await respName(DB, f, rid)} in “${f.title}” (email sent to ${to.join(', ')}${made ? `, with ${made.length} Release Form link${made.length > 1 ? 's' : ''}` : ''})`);
     return { ok: true, reply: { kind, at: now(), by_name: who }, links: made };
   }
+  /* demo aceptada → Release Form: un correo por artista (a su email de la demo) con SU enlace personal, aparte del de aceptación.
+     Los nombres los manda el panel (salen de la demo, se pueden retocar); los emails salen siempre de la demo. Solo una vez. */
+  if (mm[2] === 'rfsend' && mm[3] && m === 'POST') {
+    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'Your role can’t send the Release Form from here.');
+    const rf = await DB.prepare("SELECT * FROM forms WHERE slug = 'release-form'").first();
+    if (!rf) throw new FormError(404, 'The Release Form was not found.');
+    if (formLevel(s, rf) !== 'edit') throw new FormError(403, 'Your role can’t create Release Form links.');
+    const rid = Number(mm[3]), b = parse(await req.text()) || {};
+    const row = await DB.prepare('SELECT data FROM form_responses WHERE id = ? AND form_id = ?').bind(rid, f.id).first();
+    if (!row) throw new FormError(404, 'That response no longer exists.');
+    if ((await DB.prepare('SELECT kind FROM form_replies WHERE response_id = ? ORDER BY id DESC LIMIT 1').bind(rid).first())?.kind !== 'accept') throw new FormError(409, 'Accept the demo first.');
+    const rd = parse(row.data) || {}, EM = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
+    const emails = [emailOf(f, rd), ...(Array.isArray(rd._artists) ? rd._artists.map(x => String(x?.email || '').trim()) : [])].slice(0, 3);
+    const names = (Array.isArray(b.names) ? b.names : []).map(x => clean(x, 120));
+    if (names.length !== emails.length || names.some(x => !x)) throw new FormError(400, 'Write the name of every artist.');
+    if (emails.some(e => !EM.test(e))) throw new FormError(400, 'An artist of this demo has no valid email address.');
+    const qs = (parse(f.fields) || []).filter(x => x.type !== 'section');
+    const tq = qs.find(x => /track|song|title/i.test(x.label || '') && x.type !== 'email');
+    const track = clean(tq ? rd[tq.id] : '', 160);
+    // se reserva ANTES de enviar: dos clics o dos personas a la vez no lo mandan dos veces
+    const who = clean(s.name, 120) || String(s.email || '').split('@')[0];
+    const claim = await DB.prepare('INSERT OR IGNORE INTO demo_rf_sent (response_id, at, by, by_name, to_email) VALUES (?, ?, ?, ?, ?)').bind(rid, now(), s.email || '', who, emails.join(', ')).run();
+    if (!claim.meta.changes) throw new FormError(409, 'The Release Form was already sent for this demo.');
+    let made, sent = 0;
+    try {
+      made = await makeLinks(DB, rf, names, s.email, siteOrigin(url));
+      for (let i = 0; i < names.length; i++) {
+        const mail = renderReleaseFormMail(names[i], track || 'Your track', made.links[i].url, names.filter((_, j) => j !== i));
+        await sendHtml(env, { to: [emails[i]], from: env.DEMO_FROM || 'demos@horizonrcrds.com', subject: mail.subject, html: mail.html });
+        sent++;
+      }
+    } catch (e) {
+      // no salió ninguno: se deshace todo (para poder repetirlo limpio). Si ya salió alguno, queda enviado y se dice a quién faltó
+      if (!sent) { await DB.batch([DB.prepare('DELETE FROM demo_rf_sent WHERE response_id = ?').bind(rid), ...(made?.hashes || []).map(h => DB.prepare('DELETE FROM form_links WHERE hash = ?').bind(h))]).catch(() => {}); throw new FormError(502, e.message); }
+      await audit(`Sent the Release Form for ${await respName(DB, f, rid)} to ${names.slice(0, sent).join(' & ')} (failed for ${names.slice(sent).join(' & ')})`);
+      throw new FormError(502, `Sent to ${names.slice(0, sent).join(' & ')}, but not to ${names.slice(sent).join(' & ')}: ${e.message} Copy their link from Release Form → Generate link.`);
+    }
+    await audit(`Sent the Release Form for ${await respName(DB, f, rid)} to ${names.map((n, i) => `${n} (${emails[i]})`).join(', ')}`);
+    return { ok: true, rf: { at: now(), by_name: who } };
+  }
   if (!mm[2] && m === 'DELETE') {
     if (!s.owner || s.sync) throw new FormError(403, 'Only owners can delete a form.');
     const n = (await DB.prepare('SELECT COUNT(*) AS n FROM form_responses WHERE form_id = ?').bind(f.id).first()).n;
@@ -630,6 +673,8 @@ export async function formsApi(req, env, s, url, audit) {
     const list = rows.slice(0, 100), by = await seenBy(DB, list.map(r => r.id));
     const rep = {};
     if (list.length) for (const x of (await DB.prepare(`SELECT response_id, kind, at, by_name FROM form_replies WHERE response_id IN (${list.map(() => '?').join(',')}) ORDER BY id`).bind(...list.map(r => r.id)).all()).results) rep[x.response_id] = { kind: x.kind, at: x.at, by_name: x.by_name };
+    // Release Form ya enviado (demos aceptadas)
+    if (list.length && /demo/i.test(f.slug)) for (const x of (await DB.prepare(`SELECT response_id, at, by_name FROM demo_rf_sent WHERE response_id IN (${list.map(() => '?').join(',')})`).bind(...list.map(r => r.id)).all()).results) if (rep[x.response_id]) rep[x.response_id].rf = { at: x.at, by_name: x.by_name };
     // contadores de las pestañas (solo los formularios de demos las tienen, y solo hacen falta en la primera página)
     const cnt = { pending: 0, accept: 0, reject: 0 };
     if (/demo/i.test(f.slug) && !url.searchParams.get('from') && !url.searchParams.get('before')) for (const c of (await DB.prepare('SELECT rk, COUNT(*) AS n FROM (SELECT (SELECT x.kind FROM form_replies x WHERE x.response_id = r.id ORDER BY x.id DESC LIMIT 1) AS rk FROM form_responses r WHERE r.form_id = ?) GROUP BY rk').bind(f.id).all()).results) cnt[c.rk || 'pending'] = c.n;

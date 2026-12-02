@@ -90,6 +90,15 @@ export function renderMail(kind, it, link, left) {
     'Our doors are always open for you. Hope to work together again soon!', SIGN], { href: link, label: 'Listen now' }) };
 }
 
+// Release Form de una demo aceptada: un correo por artista, con SU enlace personal (others = los demás artistas del release)
+export function renderReleaseFormMail(name, track, link, others = []) {
+  const T = esc(String(track || '').toUpperCase());
+  return { subject: `“${String(track || '').toUpperCase()}” RELEASE FORM`, html: layout(`“${T}” RELEASE FORM`, [`Hey ${esc(name)},`,
+    'To get everything ready for the release, please fill in the Release Form with your details.',
+    `This link is personal: it only works for you, once, and for 30 days.${others.length ? ` ${esc(hello(others.join(' & ')))} will get their own link.` : ''}`,
+    'Let us know if you have any questions.', SIGN], { href: link, label: 'Fill in the form' }) };
+}
+
 /* ---------- datos: Release Forms, pre-saves, releases de la web ---------- */
 async function formResponses(DB) {
   const f = await DB.prepare("SELECT id, fields FROM forms WHERE id = 'f_releaseform' OR slug = 'release-form' ORDER BY id = 'f_releaseform' DESC LIMIT 1").first();

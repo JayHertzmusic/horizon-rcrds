@@ -1898,3 +1898,19 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .ts-re:hover { color: #fff; }
 @media (max-width: 1100px) { .ts-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .ts-grid { grid-template-columns: 1fr; } .ts-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Calendar → Release emails: estado de los correos a los artistas en cada release */
+.cal-mail { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
+.cal-mail .cm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 11.5px; color: var(--muted); }
+.cal-mail .cm-k { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--line-2); border-radius: 999px; white-space: nowrap; color: var(--text); }
+.cal-mail .cm-k i { font-style: normal; font-weight: 700; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); }
+.cal-mail .cm-k.ok { border-color: rgba(34, 197, 94, .4); color: #9ff0bd; }
+.cal-mail .cm-k.warn { border-color: rgba(233, 196, 106, .45); color: #e9c46a; }
+.cal-mail .cm-k.bad { border-color: rgba(239, 68, 68, .5); color: #ff8a8a; }
+.cal-mail .cm-k.dim { opacity: .5; }
+.cal-mail .cm-to { white-space: normal; }
+.cal-mail .cm-to.bad { color: #ff8a8a; }
+.cal-mail .cm-link, .cal-mail .cm-x { padding: 0 2px; border: 0; background: none; color: var(--faint); font: inherit; text-decoration: underline; cursor: pointer; }
+.cal-mail .cm-x { text-decoration: none; font-size: 13px; line-height: 1; }
+.cal-mail .cm-link:hover, .cal-mail .cm-x:hover { color: #fff; }
+.cal-mail .cm-pick { max-width: 340px; min-height: 30px; padding: 0 30px 0 10px; font-size: 11.5px; color: var(--text); }

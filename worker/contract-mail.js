@@ -66,6 +66,9 @@ async function send(env, msg) {
   throw new Error(`The email could not be sent (Resend: ${m || r.status}).`);
 }
 
+// correo ya maquetado (release emails): mismo envío por Resend, el remitente lo elige quien llama
+export const sendHtml = (env, msg) => send(env, msg);
+
 // respuesta a una demo (aceptada / rechazada): sale de demos@, y si el artista contesta llega al correo de Horizon
 export function demoReplyMail(env, to, subject, text) {
   const body = esc(text).replace(/https?:\/\/[^\s<>&"]+/g, u => `<a href="${u}" style="color:#111111;word-break:break-all">${u}</a>`).replace(/\r?\n/g, '<br>');

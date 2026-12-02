@@ -3985,12 +3985,16 @@
 
   /* ---------------- Calendar: releases y mixtapes con su fecha ---------------- */
   let calData = null, calErr = '', calLoading = false, calOpen = null;
+  // Release emails: estado de los correos a los artistas de cada release (Content / Pre-save / Release day)
+  let calMail = null;
+  const calMailEdit = new Set();
+  const loadCalMail = async () => { calMail = calData && !calData.mixOnly ? await api('GET', '/api/calendar/mails').catch(() => null) : null; };
   const calCanEdit = () => !!calData?.canEdit && can('calendar', 'edit');
   const calMixOnly = () => preview ? !!preview.perms?.calendar?.mixtapes : !!calData?.mixOnly;
   async function loadCalendar() {
     if (calLoading) return;
     calLoading = true;
-    try { calData = await api('GET', '/api/calendar'); calErr = ''; }
+    try { calData = await api('GET', '/api/calendar'); calErr = ''; await loadCalMail(); }
     catch (e) { calErr = e.message; if (e.status === 401) { calLoading = false; logout(e.message); return; } }
     calLoading = false;
     if (view === 'calendar' || view === 'home') render();
@@ -4001,8 +4005,9 @@
     if (document.activeElement?.matches?.('.cal-pick, input, select, textarea')) return;   // eligiendo una fecha: no se toca
     try {
       const r = await api('GET', '/api/calendar');
-      const key = x => JSON.stringify([x.items, x.unscheduled]);
-      if (key(r) !== key(calData)) { calData = r; if (view === 'calendar' && !calOpen) render(); }
+      const m = r.mixOnly ? null : await api('GET', '/api/calendar/mails').catch(() => calMail);
+      const key = (x, y) => JSON.stringify([x.items, x.unscheduled, y?.on, y?.items]);
+      if (key(r, m) !== key(calData, calMail)) { calData = r; calMail = m; if (view === 'calendar' && !calOpen) render(); }
       else { calData.discord = r.discord; const n = $('.cal-sync'); if (n) n.outerHTML = calSyncNote(); }
     } catch { /* sin aviso */ }
   }
@@ -4038,7 +4043,7 @@
         <li class="row cal${n === 0 ? ' is-today' : n > 0 && n <= 7 ? ' is-soon' : ''}${n < 0 ? ' is-past' : ''}" data-cal="${esc(x.id)}">
           <span class="cal-day"><small>${b.wd}</small><b>${b.day}</b><small>${b.mon}${b.yr !== new Date().getFullYear() ? ' ' + String(b.yr).slice(2) : ''}</small></span>
           <span class="meta"><span class="cal-kicker">${x.cat ? `<span class="cal-cat">${esc(x.cat)}</span>` : ''}${CAL_KIND[x.kind] || x.kind}${x.programmed ? ' · <span class="cal-prog">Programmed</span>' : ''}</span>
-            <b>${x.artist ? esc(x.artist) + ' - ' : ''}${esc(x.title)}</b>${x.note ? `<span>${esc(x.note)}</span>` : ''}</span>
+            <b>${x.artist ? esc(x.artist) + ' - ' : ''}${esc(x.title)}</b>${x.note ? `<span>${esc(x.note)}</span>` : ''}${calMailLine(x)}</span>
           <span class="cal-left">${calLeftTxt(n)}</span>
           <span class="row-btns">${ed ? '<button type="button" class="btn ghost sm" data-cal-act="edit">Edit</button>' : ''}</span>
         </li>`;
@@ -4069,7 +4074,7 @@
     const todo = ed && !mixOnly ? calData.unscheduled : [];
     return `
       <div class="head"><div><p class="eyebrow">Schedule</p><h1>CALENDAR</h1></div>
-        <div class="head-btns">${ed ? '<button type="button" class="btn primary" data-cal-act="new">+ Add date</button>' : ''}</div></div>
+        <div class="head-btns">${calMail && isOwnerNow() ? `<span class="demos-sw">Release emails <button type="button" class="pub-sw${calMail.on ? ' on' : ''}" data-cal-act="mails-on" aria-pressed="${!!calMail.on}" title="${calMail.on ? 'On: artists get their release emails automatically. Click to turn off.' : 'Off: no emails are sent to artists. Click to turn on.'}"><span class="pub-knob" aria-hidden="true"></span>${calMail.on ? 'On' : 'Off'}</button></span>` : ''}${ed ? '<button type="button" class="btn primary" data-cal-act="new">+ Add date</button>' : ''}</div></div>
       ${calSyncNote()}
       ${nextOf('release').length || nextOf('mixtape').length ? `<div class="cal-heros">${hero(nextOf('release'))}${hero(nextOf('mixtape'))}</div>` : ''}
       ${todo.length ? `<h2 class="ct-group-h">Signed contracts without a date <span>${todo.length}</span></h2>
@@ -4082,6 +4087,51 @@
       ${Object.keys(months).length ? Object.entries(months).map(([m, l]) => `<h2 class="ct-group-h">${esc(m)} <span>${l.length}</span></h2><ol class="list">${l.map(row).join('')}</ol>`).join('') : '<ol class="list"><li class="empty">Nothing scheduled yet.</li></ol>'}
       ${past.length ? `<details class="cal-past"><summary>Past · ${past.length}</summary><ol class="list">${past.map(row).join('')}</ol></details>` : ''}`;
   }
+  /* Release emails: una línea por release con el estado de sus 3 correos y a quién van; si no se encuentra su Release Form,
+     un desplegable para elegirlo (hasta entonces no se envía nada) */
+  const CM_LABEL = { content: 'Content', presave: 'Pre-save', day: 'Release day' };
+  function calMailState(k, st) {
+    const d = v => esc(calDay(v).slice(0, 5));
+    switch (st.s) {
+      case 'sent': return ['ok', 'Sent ' + esc(new Date(st.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))];
+      case 'sending': case 'due': return ['ok', 'Sending…'];
+      case 'retry': return ['warn', 'Retrying'];
+      case 'failed': return ['bad', 'Not sent'];
+      case 'scheduled': return ['', d(st.on)];
+      case 'blocked': return ['bad', 'Needs emails'];
+      case 'wait': return ['', k === 'presave' ? 'When the pre-save is posted' : 'When it’s on SoundCloud'];
+      case 'skip': return ['dim', 'Less than 14 days'];
+      default: return ['dim', '—'];
+    }
+  }
+  function calMailLine(x) {
+    if (!calMail?.on || x.kind !== 'release') return '';
+    const m = calMail.items.find(i => i.id === x.id);
+    if (!m) return '';
+    // releases que ya salieron: solo si se les envió algo
+    if (m.left < 0 && !Object.values(m.kinds).some(k => k.s === 'sent' || k.s === 'failed')) return '';
+    const ed = calCanEdit(), editing = calMailEdit.has(x.id) || (!m.to.length && ed);
+    const chips = Object.entries(CM_LABEL).map(([k, l]) => { const [c, t] = calMailState(k, m.kinds[k] || {}); const err = m.kinds[k]?.error; return `<span class="cm-k ${c}"${err ? ` title="${esc(err)}"` : ''}><i>${l}</i>${t}</span>`; }).join('');
+    const who = m.to.length
+      ? `<span class="cm-to">To ${m.to.map(t => `<span title="${esc(t.email)}">${esc(t.name || t.email)}${editing && m.picked ? ` <button type="button" class="cm-x" data-cal-act="mail-rm" data-resp="${t.resp}" aria-label="Remove">×</button>` : ''}</span>`).join(', ')}${ed && !editing ? ' <button type="button" class="cm-link" data-cal-act="mail-edit">Change</button>' : ''}${editing && m.picked ? ' <button type="button" class="cm-link" data-cal-act="mail-auto">Automatic</button>' : ''}${editing && calMailEdit.has(x.id) ? ' <button type="button" class="cm-link" data-cal-act="mail-done">Done</button>' : ''}</span>`
+      : `<span class="cm-to bad">No Release Form found for this release${ed ? ' — choose it:' : ''}</span>`;
+    const used = new Set(m.picked ? m.to.map(t => t.resp) : []);
+    const pick = editing && ed && calMail.forms?.length ? `<select class="cm-pick" data-cal-mail-pick aria-label="Choose the artist’s Release Form"><option value="">${m.picked || !m.to.length ? 'Add a Release Form…' : 'Choose their Release Form…'}</option>${calMail.forms.filter(r => !used.has(r.id)).map(r => `<option value="${r.id}">${esc(r.artist || '—')} — ${esc(r.track || '(no title)')}</option>`).join('')}</select>` : '';
+    return `<span class="cal-mail"><span class="cm-row">${chips}</span><span class="cm-row">${who}${pick}</span></span>`;
+  }
+  async function calMailSave(calId, ids) {
+    busy = true;
+    try { await api('POST', '/api/calendar/mails', { cal_id: calId, resp_ids: ids }); await loadCalMail(); render(); }
+    catch (e) { toast(e.message); } finally { busy = false; }
+  }
+  document.addEventListener('change', async e => {
+    const sel = e.target.closest?.('[data-cal-mail-pick]');
+    if (!sel || view !== 'calendar' || busy || !sel.value) return;
+    const id = sel.closest('[data-cal]')?.dataset.cal, m = calMail?.items.find(i => i.id === id);
+    if (!m) return;
+    const ids = (m.picked ? m.to.map(t => t.resp) : []).concat(Number(sel.value));
+    await calMailSave(id, ids);
+  });
   function calSyncNote() {
     const d = calData.discord;
     if (!d) return '<p class="info cal-sync">Dates come from the Discord channel #horizon-calendar (checked every 10 minutes).</p>';
@@ -4121,6 +4171,23 @@
     const t = e.target.closest('[data-cal-act]');
     if (!t || busy) return;
     const a = t.dataset.calAct, id = t.closest('[data-cal]')?.dataset.cal;
+    if (a === 'mails-on') {
+      if (!isOwnerNow()) return;
+      const on = !calMail.on;
+      if (!await confirmBox(on ? 'Turn on the release emails? Artists will get them automatically (2 weeks before, when the pre-save is posted and on release day).' : 'Turn off the release emails? Nothing will be sent to artists until you turn them on again.', on ? 'Turn on' : 'Turn off')) return;
+      busy = true;
+      try { await api('POST', '/api/calendar/mails', { on }); await loadCalMail(); toast(on ? 'Release emails on' : 'Release emails off'); render(); }
+      catch (err) { toast(err.message); } finally { busy = false; }
+      return;
+    }
+    if (a === 'mail-edit') { calMailEdit.add(id); render(); return; }
+    if (a === 'mail-done') { calMailEdit.delete(id); render(); return; }
+    if (a === 'mail-auto') { calMailEdit.delete(id); await calMailSave(id, []); return; }
+    if (a === 'mail-rm') {
+      const m = calMail?.items.find(i => i.id === id); if (!m) return;
+      await calMailSave(id, m.to.map(t => t.resp).filter(r => r !== Number(t.dataset.resp)));
+      return;
+    }
     if (a === 'new') { calOpen = { item: null }; render(); $('#cl-date')?.focus(); }
     else if (a === 'edit') { calOpen = { item: calData.items.find(x => x.id === id) }; render(); }
     else if (a === 'back') { calOpen = null; render(); }

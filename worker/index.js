@@ -17,6 +17,7 @@ import { MailError, mailApi } from './mail.js';
 import { refreshStats, statsApi } from './stats.js';
 import { TRACKS_SCHEMA, TracksError, tracksApi, refreshTracks } from './tracks.js';
 import { STREAM_SCHEMA, StreamError, streamApi, streamPublic, streamSweep } from './stream.js';
+import { RELMAIL_SCHEMA, RelMailError, releaseMailsApi, runReleaseMails } from './release-mails.js';
 
 // Secciones del panel y lo que se puede hacer en cada una. Una sección nueva (p. ej. eventos) se añade aquí.
 const SECTIONS = [
@@ -98,6 +99,7 @@ const BASE_SCHEMA = [
     ...CHAIN_SCHEMA,
     ...TRACKS_SCHEMA,
     ...STREAM_SCHEMA,
+    ...RELMAIL_SCHEMA,
 ];
 // columnas añadidas después: [ALTER, lo que hay que hacer solo la vez que se añade]
 const ALTERS = [
@@ -778,7 +780,11 @@ async function api(req, env, p, ctx) {
   }
   // portada de un pre-save (la misma que ya es pública en too.fm): sin sesión, porque el <img> del panel no lleva la sesión
   if (p.startsWith('/api/calendar/cover/') && req.method === 'GET') return calendarCover(env, p.slice(20));
-  if (p === '/api/hooks/discord-presave' && req.method === 'POST') return json(await presaveHook(req, env));   // pre-save publicado por el bot → portada en Calendar
+  if (p === '/api/hooks/discord-presave' && req.method === 'POST') {   // pre-save publicado por el bot → portada en Calendar y correo «releases next week» a los artistas
+    const r = await presaveHook(req, env);
+    await runReleaseMails(env).catch(e => console.error('release mails', e));
+    return json(r);
+  }   // pre-save publicado por el bot → portada en Calendar
   if (p === '/api/public/notice' && req.method === 'GET') return json(await siteNotice(env));   // aviso de arriba de la web (sin sesión)
   if (p === '/api/public/stream') return json(await streamPublic(req, env));   // página /stream: mandar un track a la cola del directo
   if (p.startsWith('/api/public/')) return json(await publicFormsApi(req, env, url));   // formularios públicos (sin sesión)
@@ -837,6 +843,7 @@ async function api(req, env, p, ctx) {
     return r instanceof Response ? r : json(r);
   }
   if (p.startsWith('/api/tracks/')) return json(await tracksApi(req, env, s, url, act => can(s, 'releases', act), ctx));   // estadísticas de cada release
+  if (p === '/api/calendar/mails') return json(await releaseMailsApi(req, env, s, act => can(s, 'calendar', act), action => audit(env, s, action)));
   if (p === '/api/calendar' || p.startsWith('/api/calendar/')) return json(await calendarApi(req, env, s, url, act => can(s, 'calendar', act), action => audit(env, s, action)));
   if (p === '/api/forms' || p.startsWith('/api/forms/')) {
     const r = await formsApi(req, env, s, url, action => audit(env, s, action));
@@ -860,6 +867,7 @@ export default {
     ctx.waitUntil(horizonToken(env, 35 * 60e3).catch(e => console.error('google token', e.message)).then(() => checkDriveFiles(env)).catch(e => console.error('drive check', e)));
     ctx.waitUntil(fillSpotify(env).catch(e => console.error('spotify fill', e)));
     ctx.waitUntil(streamSweep(env, true).catch(e => console.error('stream sweep', e)));   // Stream: Auto-clean y papelera vieja
+    ctx.waitUntil(ensureSchema(env).then(() => runReleaseMails(env)).catch(e => console.error('release mails', e)));   // correos a los artistas (Content / Pre-save / Release day)
     ctx.waitUntil(runChainActions(env, 12).catch(e => console.error('chain actions', e)));   // reposts/likes de la cadena que ya toquen (pocos por vuelta: orgánico y dentro del límite)
   },
   async fetch(req, env, ctx) {
@@ -883,7 +891,7 @@ export default {
       }
       return env.ASSETS.fetch(req);
     } catch (e) {
-      if (e instanceof HttpError || e instanceof FormError || e instanceof ContractError || e instanceof CalendarError || e instanceof ChainError || e instanceof MailError || e instanceof TracksError || e instanceof StreamError) return fail(e.status, e.message);
+      if (e instanceof HttpError || e instanceof FormError || e instanceof ContractError || e instanceof CalendarError || e instanceof ChainError || e instanceof MailError || e instanceof TracksError || e instanceof StreamError || e instanceof RelMailError) return fail(e.status, e.message);
       console.error(e);
       return fail(500, 'Server error. Please try again.');
     }

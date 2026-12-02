@@ -494,7 +494,7 @@
         <nav class="tabs" aria-label="Sections">
           ${(() => {
             const vs = ORDER().filter(canTab); if (canMail()) { const i = vs.indexOf('forms'); vs.splice(i < 0 ? vs.length : i, 0, 'mail'); }
-            if (vs.includes('forms')) { if (linksForm()) vs.splice(vs.indexOf('forms') + 1, 0, 'links'); else if (!formsData && !formsErr) setTimeout(loadForms, 0); }
+            if (vs.includes('forms')) { if (linksId()) vs.splice(vs.indexOf('forms') + 1, 0, 'links'); if (!formsData && !formsErr) setTimeout(loadForms, 0); }
             if (vs.includes('player')) vs.splice(vs.indexOf('player'), 1);   // Player: desde Home (solo owners)
             if (MODE === 'admin' && u.owner && !preview) vs.push('chain', 'team', 'log');
             const label = v => v === 'links' ? 'Links' : v === 'mail' ? 'Mail' : v === 'team' ? 'Team' : v === 'log' ? 'History' : names[v];
@@ -1880,9 +1880,9 @@
     if (t.dataset.view) {
       if (t.dataset.view === 'stream' && view === 'stream') { streamShown = true; streamSync(); return; }
       if (t.dataset.view === 'links') {
-        const lf = linksForm(); if (!lf || (view === 'forms' && formOpen?.mode === 'links' && formOpen.id === lf.id)) return;
+        const lid = linksId(); if (!lid || (view === 'forms' && formOpen?.mode === 'links' && formOpen.id === lid)) return;
         if (!await leaveOk()) return;
-        filter = ''; go('forms'); openLinks(lf.id); return;
+        filter = ''; go('forms'); openLinks(lid); return;
       }
       if (t.dataset.view === view && !editing && !formOpen && !ctOpen && !calOpen) return;
       if (!await leaveOk()) return;
@@ -2257,10 +2257,18 @@
     catch (e) { formsErr = e.message; if (e.status === 401) { formsLoading = false; logout(e.message); return; } }
     formsLoading = false;
     if (view === 'forms') render();
-    else if (linksForm()) { const tmp = document.createElement('div'); tmp.innerHTML = shell(''); const n = tmp.querySelector('.tabs'), cur = $('.top .tabs'); if (n && cur) cur.replaceWith(n); }   // solo el menú: no toca lo que se está editando
+    else { const tmp = document.createElement('div'); tmp.innerHTML = shell(''); const n = tmp.querySelector('.tabs'), cur = $('.top .tabs'); if (n && cur) cur.replaceWith(n); }   // solo el menú: no toca lo que se está editando
   }
   // Formulario privado (Release Form) cuyos personal links se abren desde la pestaña "Links" del menú
   const linksForm = () => visibleForms().find(f => f.invite && (!preview || roleFormLevel(preview, f))) || null;   // quien ve el form ve sus links (crear/editar: solo con Edit)
+  // La pestaña "Links" sale desde el primer momento: se recuerda si esta persona la tiene (hasta que carguen los forms)
+  function linksId() {
+    const k = 'hz-links:' + (auth?.user?.email || '');
+    if (!formsData) { if (preview) return ''; try { return localStorage.getItem(k) || ''; } catch { return ''; } }
+    const id = linksForm()?.id || '';
+    if (!preview) try { id ? localStorage.setItem(k, id) : localStorage.removeItem(k); } catch { /* nada */ }
+    return id;
+  }
   const publicUrl = f => `${location.origin}/forms/${f.slug}`;
   function formsPage() {
     if (!formsData) {

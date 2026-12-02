@@ -2631,11 +2631,12 @@
       <button type="button" class="back" data-act="form-resp-back">← ${esc(f.title)}</button>
       <div class="head"><div><p class="eyebrow">Private form</p><h1>PERSONAL LINKS <span class="count">${(all || []).length}</span></h1></div></div>
       <p class="info lead">Each link is for one artist: it only works on the first device that opens it, only to send <b>${esc(f.title)}</b> once, and for 30 days. A release with several artists: add each artist — each one gets their own link to fill in the whole form.</p>
-      ${ed ? `<form id="lk-new" class="lk-new" novalidate>
+      <div class="lk-bar">${ed ? `<form id="lk-new" class="lk-new" novalidate>
         <input name="note" maxlength="120" required placeholder="Artist name" aria-label="Artist name (required)" autocomplete="off">
         <button type="button" class="btn ghost" data-lk="co-add">Add artist</button>
         <button type="submit" class="btn primary">Generate link</button>
       </form>` : '<p class="info">Your role can view these links. To create or change them you need Edit on this form.</p>'}
+        <input class="lk-search" type="search" placeholder="Search by artist…" value="${esc(o.q)}" aria-label="Search links"></div>
       ${o.made ? (() => {
         // enlaces recién creados: una línea por artista (nombre · enlace · Copy), sin recuadros
         const ls = o.made.links?.length ? o.made.links : [{ note: o.made.note, url: o.made.url }], many = ls.length > 1;
@@ -2651,7 +2652,6 @@
         </div>`;
       })() : ''}
       <div class="lk-tools">
-        <input class="lk-search" type="search" placeholder="Search by artist…" value="${esc(o.q)}" aria-label="Search links">
         <div class="ct-tabs lk-tabs" role="tablist">${chips.map(([k, t]) => `<button type="button" role="tab" class="${o.filter === k ? 'on' : ''}" data-lk-filter="${k}">${t}<span>${count(k)}</span></button>`).join('')}</div>
       </div>
       ${!all ? '<p class="info">Loading…</p>' : list.length ? `${bulk}<div class="resps lk-list">${shown.map(card).join('')}</div>

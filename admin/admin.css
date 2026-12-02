@@ -1954,3 +1954,13 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .cal-mail .pub-sw.cm-sw.on .pub-knob::after { transform: translateX(10px); }
 @media (max-width: 1100px) { .cal-left-w { flex-wrap: wrap; } }
 .field label .rf-em { text-transform: none; letter-spacing: 0; font-weight: 400; }
+/* Personal links: nombre + botones a la izquierda y buscador a la derecha, en una sola línea */
+.lk-bar { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; margin: 0 0 18px; }
+.lk-bar > .lk-new { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; margin: 0; max-width: none; gap: 10px; }
+.lk-bar .lk-new > input { flex: 0 1 230px; min-width: 110px; }
+.lk-bar .lk-co { flex: 0 1 190px; min-width: 110px; }
+.lk-bar .lk-new input[name], .lk-bar > input.lk-search[type="search"] { min-height: 40px; padding-top: 0; padding-bottom: 0; font-size: 14px; }
+.lk-bar .lk-new > .btn { min-height: 40px; }
+.lk-bar > .info { margin: 0; flex: 1 1 auto; }
+.lk-bar > input.lk-search[type="search"] { flex: 0 1 220px; width: 220px; min-width: 140px; margin: 0 0 0 auto; }
+@media (max-width: 760px) { .lk-bar, .lk-bar > .lk-new { flex-wrap: wrap; } .lk-bar > input.lk-search[type="search"] { width: 100%; } }

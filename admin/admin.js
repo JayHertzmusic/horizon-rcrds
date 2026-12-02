@@ -2187,7 +2187,6 @@
       // aviso en pantalla, aunque estés en otra sección
       const names = grown.map(id => formsData?.forms.find(f => f.id === id)?.title).filter(Boolean);
       const demo = grown.includes('f_demosubmissi') && (r.latest || [])[0];
-      if (demo) liveNotify({ kind: 'demo', title: 'New demo', sub: [demo.track, demo.artist].filter(Boolean).join(' — '), color: '#a855f7', go: 'forms' });
       const rest = grown.filter(id => !(demo && id === 'f_demosubmissi')).map(id => formsData?.forms.find(f => f.id === id)?.title || 'a form');
       if (rest.length || !demo) liveNotify({ kind: 'forms', title: 'New response', sub: rest.length ? rest.join(', ') : names.join(', '), color: '#3b82f6', go: 'forms' });
       if (view === 'home') render();

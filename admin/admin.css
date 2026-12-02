@@ -1947,4 +1947,9 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .cal-mail .cm-who { display: inline-flex; align-items: center; gap: 2px; }
 .cal-mail .cm-who + .cm-who { margin-left: 6px; }
 .cal-mail .cm-link + .cm-link { margin-left: 4px; }
+/* interruptor de los correos de un release: el mismo de arriba, en pequeño */
+.cal-mail .pub-sw.cm-sw { height: 24px; min-width: 0; gap: 7px; padding: 0 10px 0 4px; margin-left: 4px; font-size: 9.5px; }
+.cal-mail .pub-sw.cm-sw .pub-knob { width: 26px; height: 16px; }
+.cal-mail .pub-sw.cm-sw .pub-knob::after { top: 2px; left: 2px; width: 12px; height: 12px; }
+.cal-mail .pub-sw.cm-sw.on .pub-knob::after { transform: translateX(10px); }
 @media (max-width: 1100px) { .cal-left-w { flex-wrap: wrap; } }

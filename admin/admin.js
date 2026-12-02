@@ -4145,7 +4145,9 @@
     const open = calMailEdit.has(x.id) || mod || (!m.off && (!m.to.length || m.missing?.length) && ed && m.left <= 45);
     if (!open) return '';
     // apagados solo para este release: una línea y el botón para encenderlos
-    if (m.off) return `<span class="cal-mail"><span class="cm-row"><span class="cm-to">Emails off for this release</span>${ed ? '<button type="button" class="cm-link" data-cal-act="mail-off">Turn on</button>' : ''}</span></span>`;
+    // el interruptor (como el de arriba, en pequeño): encender / apagar los correos solo de este release
+    const sw = on => ed ? `<button type="button" class="pub-sw cm-sw${on ? ' on' : ''}" data-cal-act="mail-off" aria-pressed="${on}" title="${on ? 'This release gets its emails. Click to turn them off for this release only.' : 'No emails for this release. Click to turn them on.'}"><span class="pub-knob" aria-hidden="true"></span>${on ? 'On' : 'Off'}</button>` : '';
+    if (m.off) return `<span class="cal-mail"><span class="cm-row"><span class="cm-to">Emails off for this release</span>${sw(false)}</span></span>`;
     const chips = Object.entries(CM_LABEL).map(([k, l]) => { const [c, t] = calMailState(k, m.kinds[k] || {}); const err = m.kinds[k]?.error; return `<span class="cm-k ${c}"${err ? ` title="${esc(err)}"` : ''}><i>${l}</i>${t}</span>`; }).join('');
     const HOW = { title: 'found automatically', artist: 'their newest Release Form (other title)', picked: 'chosen by hand' };
     // un Release Form con varios emails sale una vez (los emails, al pasar el ratón)
@@ -4156,7 +4158,7 @@
     const used = new Set(m.to.map(t => t.resp));
     // el desplegable: al editar, o si falta alguien
     const pick = ed && calMail.forms?.length && (mod || !m.to.length || miss) ? `<select class="cm-pick" data-cal-mail-pick aria-label="Choose the artist’s Release Form"><option value="">${m.to.length ? 'Add a Release Form…' : 'Choose their Release Form…'}</option>${calMail.forms.filter(r => !used.has(r.id)).map(r => `<option value="${r.id}">${esc(r.artist || '—')} — ${esc(r.track || '(no title)')}</option>`).join('')}</select>` : '';
-    const btns = !ed ? '' : mod ? `${m.picked ? '<button type="button" class="cm-link" data-cal-act="mail-auto">Back to automatic</button>' : ''}<button type="button" class="cm-link" data-cal-act="mail-done">Done</button>` : '<button type="button" class="cm-link" data-cal-act="mail-mod">Edit</button><button type="button" class="cm-link" data-cal-act="mail-off">Turn off</button>';
+    const btns = !ed ? '' : mod ? `${m.picked ? '<button type="button" class="cm-link" data-cal-act="mail-auto">Back to automatic</button>' : ''}<button type="button" class="cm-link" data-cal-act="mail-done">Done</button>` : '<button type="button" class="cm-link" data-cal-act="mail-mod">Edit</button>' + sw(true);
     return `<span class="cal-mail"><span class="cm-row">${chips}</span><span class="cm-row">${to}${miss}${pick}${btns}</span></span>`;
   }
   async function calMailSave(calId, ids) {

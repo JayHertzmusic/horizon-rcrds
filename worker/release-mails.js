@@ -126,11 +126,12 @@ function recipients(it, resps, picks) {
   const list = pick ? resps.filter(r => pick.includes(r.id)) : found.concat(extra);
   const seen = new Set(), to = [], covered = new Set();
   for (const r of list) {
-    const e = String(r.email || '').trim().toLowerCase();
-    if (!EMAIL.test(e)) continue;
+    // a veces ponen varios emails en la misma casilla («a@x.com , b@y.com»): se usan todos
+    const es = String(r.email || '').toLowerCase().split(/[\s,;]+/).filter(e => EMAIL.test(e));
+    if (!es.length) continue;
     names(r.artist).forEach(n => covered.add(n));
     // how: 'title' = su Release Form de este track · 'artist' = su Release Form más reciente (otro título) · 'picked' = elegido a mano
-    if (!seen.has(e)) { seen.add(e); to.push({ email: e, name: String(r.artist || '').trim(), resp: r.id, track: String(r.track || '').trim(), how: pick ? 'picked' : extra.includes(r) ? 'artist' : 'title' }); }
+    for (const e of es) if (!seen.has(e)) { seen.add(e); to.push({ email: e, name: String(r.artist || '').trim(), resp: r.id, track: String(r.track || '').trim(), how: pick ? 'picked' : extra.includes(r) ? 'artist' : 'title' }); }
   }
   // en el orden de #horizon-calendar (el artista 1 primero), no en el de los Release Forms
   const order = names(it.artist), pos = t => { const i = names(t.name).map(n => order.indexOf(n)).filter(i => i >= 0); return i.length ? Math.min(...i) : 99; };

@@ -4145,13 +4145,15 @@
     const chips = Object.entries(CM_LABEL).map(([k, l]) => { const [c, t] = calMailState(k, m.kinds[k] || {}); const err = m.kinds[k]?.error; return `<span class="cm-k ${c}"${err ? ` title="${esc(err)}"` : ''}><i>${l}</i>${t}</span>`; }).join('');
     // a quién va y de qué Release Form sale cada email: ✓ verde = encontrado solo (o elegido a mano)
     const HOW = { title: 'found automatically', artist: 'their newest Release Form (other title)', picked: 'chosen by hand' };
+    // un Release Form con varios emails sale una vez (los emails, al pasar el ratón)
+    const forms = [...new Map(m.to.map(t => [t.resp, { ...t, email: m.to.filter(o => o.resp === t.resp).map(o => o.email).join(', ') }])).values()];
     const who = m.to.length
-      ? `<span class="cm-to">To ${m.to.map(t => `<span title="${esc(t.email)} · Release Form: ${esc(t.name || '')} — ${esc(t.track || '')} (${HOW[t.how] || ''})">${esc(t.name || t.email)}${t.how === 'artist' ? ' <small>(from “' + esc(t.track || '') + '”)</small>' : ''}${m.picked ? ` <button type="button" class="cm-x" data-cal-act="mail-rm" data-resp="${t.resp}" aria-label="Remove">×</button>` : ''}</span>`).join(', ')}${m.picked ? ' <button type="button" class="cm-link" data-cal-act="mail-auto">Back to automatic</button>' : ''}${calMailEdit.has(x.id) ? ' <button type="button" class="cm-link" data-cal-act="mail-done">Close</button>' : ''}</span>`
+      ? `<span class="cm-to">To ${forms.map(t => `<span title="${esc(t.email)} · Release Form: ${esc(t.name || '')} — ${esc(t.track || '')} (${HOW[t.how] || ''})">${esc(t.name || t.email)}${t.how === 'artist' ? ' <small>(from “' + esc(t.track || '') + '”)</small>' : ''}${m.picked ? ` <button type="button" class="cm-x" data-cal-act="mail-rm" data-resp="${t.resp}" aria-label="Remove">×</button>` : ''}</span>`).join(', ')}${m.picked ? ' <button type="button" class="cm-link" data-cal-act="mail-auto">Back to automatic</button>' : ''}${calMailEdit.has(x.id) ? ' <button type="button" class="cm-link" data-cal-act="mail-done">Close</button>' : ''}</span>`
       : `<span class="cm-to bad">No Release Form found for this release${ed ? ' — choose it:' : ''}</span>`;
     const miss = m.to.length && m.missing?.length ? `<span class="cm-to bad">No Release Form for ${esc(m.missing.join(', '))}${ed ? ' — add it:' : ''}</span>` : '';
     const used = new Set(m.to.map(t => t.resp));
-    // el desplegable solo hace falta si falta alguien; si no, va al final por si quieres añadir o cambiar uno
-    const pick = ed && calMail.forms?.length ? `<select class="cm-pick" data-cal-mail-pick aria-label="Choose the artist’s Release Form"><option value="">${!m.to.length ? 'Choose their Release Form…' : miss ? 'Add their Release Form…' : 'Add another Release Form (optional)…'}</option>${calMail.forms.filter(r => !used.has(r.id)).map(r => `<option value="${r.id}">${esc(r.artist || '—')} — ${esc(r.track || '(no title)')}</option>`).join('')}</select>` : '';
+    // el desplegable solo sale si falta alguien
+    const pick = ed && calMail.forms?.length && (!m.to.length || miss) ? `<select class="cm-pick" data-cal-mail-pick aria-label="Choose the artist’s Release Form"><option value="">${!m.to.length ? 'Choose their Release Form…' : 'Add their Release Form…'}</option>${calMail.forms.filter(r => !used.has(r.id)).map(r => `<option value="${r.id}">${esc(r.artist || '—')} — ${esc(r.track || '(no title)')}</option>`).join('')}</select>` : '';
     return `<span class="cal-mail"><span class="cm-row">${chips}</span><span class="cm-row">${who}${miss ? '' : pick}</span>${miss ? `<span class="cm-row">${miss}${pick}</span>` : ''}</span>`;
   }
   async function calMailSave(calId, ids) {
@@ -4165,7 +4167,7 @@
     const id = sel.closest('[data-cal]')?.dataset.cal, m = calMail?.items.find(i => i.id === id);
     if (!m) return;
     // se añade a los que ya tenía (encontrados solos o elegidos), no los sustituye
-    const ids = m.to.map(t => t.resp).concat(Number(sel.value));
+    const ids = [...new Set(m.to.map(t => t.resp))].concat(Number(sel.value));
     await calMailSave(id, ids);
   });
   function calSyncNote() {
@@ -4221,7 +4223,7 @@
     if (a === 'mail-auto') { calMailEdit.delete(id); await calMailSave(id, []); return; }
     if (a === 'mail-rm') {
       const m = calMail?.items.find(i => i.id === id); if (!m) return;
-      await calMailSave(id, m.to.map(t => t.resp).filter(r => r !== Number(t.dataset.resp)));
+      await calMailSave(id, [...new Set(m.to.map(t => t.resp))].filter(r => r !== Number(t.dataset.resp)));
       return;
     }
     if (a === 'new') { calOpen = { item: null }; render(); $('#cl-date')?.focus(); }

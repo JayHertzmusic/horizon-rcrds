@@ -1592,6 +1592,8 @@ a.hm-sc:hover { background: rgba(255,255,255,.03); }
 .sn-btn.on { border-color: hsl(142 60% 45% / .5); color: var(--text); }
 .sn-btn.on i { background: hsl(142 70% 50%); box-shadow: 0 0 10px hsl(142 70% 50%); }
 .sn-btn.on b { background: hsl(142 60% 45% / .18); color: hsl(142 70% 62%); }
+/* móvil: el botón baja a su propia línea (al lado del saludo se salía de la pantalla y cortaba el nombre) */
+@media (max-width: 600px) { .hm-head { flex-wrap: wrap; row-gap: 12px; } .hm-head > div { flex: 1 1 calc(100% - 76px); min-width: 0; } .sn-btn { margin-left: 0; } }
 .sn-on { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; font-weight: 600; cursor: pointer; }
 .sn-on input { width: 18px; height: 18px; accent-color: hsl(142 70% 45%); }
 .hm-av { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #111; box-shadow: 0 0 0 2px #050505, 0 0 0 4px var(--c), 0 0 26px -4px var(--c); }

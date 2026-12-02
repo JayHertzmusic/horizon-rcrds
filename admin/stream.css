@@ -144,10 +144,14 @@ html.hz-stream-on, html.hz-stream-on body { overflow: hidden; }
 .hzs-toast-undo:hover { background: #fff; color: #000 !important; }
 .hzs-toast-undo[hidden] { display: none; }
 
+/* pantalla estrecha: la cola arriba y el track debajo, y se baja con scroll
+   (antes la cola tenía un 40 % fijo, no le cabía y quedaba debajo del track que suena) */
 @media (max-width: 860px) {
-  .hzs-layout { flex-direction: column; }
-  .hzs-side { width: 100%; height: 40%; border-right: 0; border-bottom: 1px solid var(--s-line); }
-  .hzs-main { height: 60%; padding: 24px 18px; }
+  .hzs-view { overflow-y: auto; }
+  .hzs-layout { flex-direction: column; height: auto; min-height: 100%; }
+  .hzs-side { width: 100%; height: auto; border-right: 0; border-bottom: 1px solid var(--s-line); }
+  .hzs-list { flex: none; max-height: 34vh; }
+  .hzs-main { flex: none; height: auto; padding: 24px 18px 80px; }
   .hzs-hide { display: none; }
 }
 

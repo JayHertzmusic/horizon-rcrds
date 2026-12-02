@@ -306,7 +306,7 @@
     if (!v) { if (missing) throw new FieldError(name, missing); return ''; }
     let u;
     try { u = new URL(v); } catch { throw new FieldError(name, `${label}: not a valid link.`); }
-    if (u.protocol !== 'https:') throw new FieldError(name, `${label}: debe empezar por https://`);
+    if (u.protocol !== 'https:') throw new FieldError(name, `${label}: the link must start with https://`);
     if (/["'<>\s\\`]/.test(v)) throw new FieldError(name, `${label}: the link has invalid characters.`);
     if (hosts && !hosts.some(h => h.test(u.hostname))) throw new FieldError(name, `${label}: doesn’t look like a ${label} link.`);
     return v;
@@ -1241,7 +1241,7 @@
     return `
       <form id="ed" class="editor" novalidate>
         <button type="button" class="back" data-act="back">← Mixtapes</button>
-        <h1>${isNew ? 'NUEVO MIXTAPE' : esc('Horizon Mixtape ' + (m.number || ''))}</h1>
+        <h1>${isNew ? 'NEW MIXTAPE' : esc('Horizon Mixtape ' + (m.number || ''))}</h1>
         <div class="ed-grid">
           <div class="ed-side">
             ${coverDrop(cover, m.image && !editing.cover ? P('assets/' + m.image) : '', 'Cover')}
@@ -1316,7 +1316,7 @@
     try { u = new URL(input.value.trim()); } catch { if (force) showError(new FieldError('soundcloud_link', 'Paste the mixtape’s SoundCloud link first.')); return; }
     if (!HOSTS.soundcloud.some(h => h.test(u.hostname))) { if (force) showError(new FieldError('soundcloud_link', 'That is not a SoundCloud link.')); return; }
     const id = ++scSeq;
-    info.textContent = 'Leyendo SoundCloud…';
+    info.textContent = 'Reading SoundCloud…';
     try {
       const res = await fetch(`https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(u.href)}`).catch(() => null);
       if (!res?.ok) throw new Error('SoundCloud can’t find that link (is it public?).');
@@ -1416,7 +1416,7 @@
         ignore: exclude ? ignoreEntry(fresh, gone, gone.title || `Mixtape ${gone.number || ''}`, 'mixtape') : undefined,
       };
     });
-    afterPublish(res, exclude ? 'Mixtape excluido' : 'Mixtape deleted', [jsonProbe('mixtapes.json', res.out.mixtapes)]);
+    afterPublish(res, exclude ? 'Mixtape excluded' : 'Mixtape deleted', [jsonProbe('mixtapes.json', res.out.mixtapes)]);
     go('radio');
     return true;
   }
@@ -1544,7 +1544,7 @@
       </section>`;
   }
   function filesView(which) {
-    const title = which === 'player' ? 'REPRODUCTOR' : 'LOGO';
+    const title = which === 'player' ? 'PLAYER' : 'LOGO';
     return `<div class="head"><div><p class="eyebrow">${which === 'player' ? 'Latest Release' : 'Brand'}</p><h1>${title}</h1></div></div>
       <div class="cards">${FILES[which].map(f => fileCard(f, can(which, 'edit'))).join('')}</div>`;
   }
@@ -1770,7 +1770,7 @@
   async function setCover(file) {
     const info = $('#ed-cover-info');
     if (!file || !editing) return;
-    if (info) info.textContent = 'Preparando…';
+    if (info) info.textContent = 'Preparing…';
     try {
       const c = await processCover(file, editing.px);
       if (!editing) return;
@@ -2140,7 +2140,7 @@
   /* ---------------- Formularios ---------------- */
   // Los owners los ven todos; el resto, solo los que tengan su rol o su email en «Who can see the responses».
   let formsData = null, formsErr = '', formsLoading = false, formOpen = null;
-  const FTYPES = { text: 'Short text', textarea: 'Long text', email: 'Email', url: 'Link', radio: 'Single choice', checkbox: 'Varias opciones', select: 'Dropdown', section: 'Section (title)' };
+  const FTYPES = { text: 'Short text', textarea: 'Long text', email: 'Email', url: 'Link', radio: 'Single choice', checkbox: 'Multiple choice', select: 'Dropdown', section: 'Section (title)' };
   const isOwnerNow = () => !!auth?.user?.owner && !preview;
   const visibleForms = () => (formsData?.forms || []).filter(f => !preview || roleFormLevel(preview, f) || f.access?.roles?.includes(preview.id));
   // puede editar este formulario (owner, o su rol tiene «Edit» en él)

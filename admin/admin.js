@@ -2397,7 +2397,7 @@
           ${respOpen(r, rs) ? `<dl>${respRows(f, r, qs, q)}</dl>` : ''}
           ${respOpen(r, rs) && canReply(f) ? `<div class="resp-reply">
             <span class="muted sm-txt">${r.reply ? `${replyLabel(r.reply)} by ${esc(r.reply.by_name || '')} · ${esc(fmtDate(r.reply.at))} — email sent` : respEmail(f, r) ? `Reply to ${esc(respEmails(f, r).join(', '))}` : 'No email address in this response'}</span>
-            ${r.reply ? (r.reply.kind === 'accept' && rfLinksForm() ? (r.reply.rf ? `<span class="muted sm-txt">Release Form sent by ${esc(r.reply.rf.by_name || '')} · ${esc(fmtDate(r.reply.rf.at))}</span>` : '<span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-send" title="Email each artist their own Release Form link">Send Release Form</button></span>') : '') : `<span class="resp-btns"><button type="button" class="btn ghost sm acc-txt" data-act="resp-reply" data-kind="accept" ${respEmail(f, r) ? '' : 'disabled'}>Accept</button><button type="button" class="btn ghost sm danger-txt" data-act="resp-reply" data-kind="reject" ${respEmail(f, r) ? '' : 'disabled'}>Reject</button></span>`}
+            ${r.reply ? (r.reply.kind === 'accept' && rfLinksForm() ? (r.reply.rf ? `<span class="muted sm-txt">Release Form sent by ${esc(r.reply.rf.by_name || '')} · ${esc(fmtDate(r.reply.rf.at))}</span><span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-send" data-again="1" title="Email a new personal link (e.g. if the 30 days ran out)">Send again</button></span>` : '<span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-send" title="Email each artist their own Release Form link">Send Release Form</button></span>') : '') : `<span class="resp-btns"><button type="button" class="btn ghost sm acc-txt" data-act="resp-reply" data-kind="accept" ${respEmail(f, r) ? '' : 'disabled'}>Accept</button><button type="button" class="btn ghost sm danger-txt" data-act="resp-reply" data-kind="reject" ${respEmail(f, r) ? '' : 'disabled'}>Reject</button></span>`}
           </div>` : ''}
         </article>`;
   }
@@ -2770,10 +2770,12 @@
     const fid = formOpen.id, rid = Number(fm.dataset.rid);
     busy = true; btn.disabled = true; btn.textContent = 'Sending…';
     try {
-      const r = await api('POST', `/api/forms/${encodeURIComponent(fid)}/rfsend/${rid}`, { names: ins.map(x => x.value.trim()) });
+      const again = !!fm.dataset.again, tos = [...fm.querySelectorAll('input[name=to]')], only = tos.length ? tos.filter(x => x.checked).map(x => Number(x.value)) : ins.map((_, i) => i);
+      if (!only.length) { toast('Choose at least one artist'); btn.disabled = false; btn.textContent = 'Send'; return; }
+      const r = await api('POST', `/api/forms/${encodeURIComponent(fid)}/rfsend/${rid}`, { names: ins.map(x => x.value.trim()), again, only });
       const x = formOpen?.id === fid && formOpen.responses.find(y => y.id === rid);
       if (x?.reply) x.reply.rf = r.rf;
-      closeSheet(); toast(ins.length > 1 ? 'Release Form sent to every artist' : 'Release Form sent');
+      closeSheet(); toast(only.length > 1 ? 'Release Form sent to every artist' : only.length < ins.length ? `Release Form sent to ${ins[only[0]].value.trim()}` : 'Release Form sent');
       if (x) patchResps([rid]);
     } catch (err) {
       toast(err.message); btn.disabled = false; btn.textContent = 'Send';
@@ -2900,11 +2902,11 @@
       // a quién va (nombre de la demo, se puede retocar · su email de la demo) y un botón para enviarlo
       const f = formsData.forms.find(x => x.id === formOpen.id), rid = Number(t.closest('[data-resp]').dataset.resp), r = formOpen.responses.find(x => x.id === rid);
       if (!f || !r || !rfLinksForm()) return;
-      const who = respArtists(f, r).who.slice(0, 3);
-      sheet(`<form id="rf-send" data-rid="${rid}" novalidate>
-        <div class="sheet-head"><h2>Send Release Form</h2><button type="button" class="btn ghost sm" data-act="sheet-x">Close</button></div>
-        <p class="info sm-txt">${who.length > 1 ? 'Each artist gets their own email with their personal link' : 'They get an email with their personal link'} (works once, for 30 days).</p>
-        ${who.map((w, i) => `<div class="field"><label for="rfs-${i}">Artist${who.length > 1 ? ' ' + (i + 1) : ''} · <span class="rf-em">${esc(w.email || 'no email')}</span></label><input id="rfs-${i}" name="n" maxlength="120" value="${esc(w.name)}" autocomplete="off"></div>`).join('')}
+      const who = respArtists(f, r).who.slice(0, 3), again = !!t.dataset.again && !!r.reply?.rf, pick = again && who.length > 1;
+      sheet(`<form id="rf-send" data-rid="${rid}"${again ? ' data-again="1"' : ''} novalidate>
+        <div class="sheet-head"><h2>Send Release Form${again ? ' again' : ''}</h2><button type="button" class="btn ghost sm" data-act="sheet-x">Close</button></div>
+        <p class="info sm-txt">${again ? `${pick ? 'Each chosen artist gets' : 'They get'} a new email with a new personal link (works once, for 30 days).` : `${who.length > 1 ? 'Each artist gets their own email with their personal link' : 'They get an email with their personal link'} (works once, for 30 days).`}</p>
+        ${who.map((w, i) => `<div class="field"><label for="rfs-${i}">${pick ? `<input type="checkbox" class="rf-to" name="to" value="${i}" checked aria-label="Send to artist ${i + 1}"> ` : ''}Artist${who.length > 1 ? ' ' + (i + 1) : ''} · <span class="rf-em">${esc(w.email || 'no email')}</span></label><input id="rfs-${i}" name="n" maxlength="120" value="${esc(w.name)}" autocomplete="off"></div>`).join('')}
         <div class="confirm-actions"><button type="submit" class="btn primary">Send</button></div>
       </form>`);
     } else if (act === 'reply-tpl') {

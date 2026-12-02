@@ -1964,3 +1964,4 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .lk-bar > .info { margin: 0; flex: 1 1 auto; }
 .lk-bar > input.lk-search[type="search"] { flex: 0 1 220px; width: 220px; min-width: 140px; margin: 0 0 0 auto; }
 @media (max-width: 760px) { .lk-bar, .lk-bar > .lk-new { flex-wrap: wrap; } .lk-bar > input.lk-search[type="search"] { width: 100%; } }
+.field label .rf-to { width: auto; min-height: 0; margin: 0 6px 0 0; vertical-align: -2px; accent-color: #fff; cursor: pointer; }

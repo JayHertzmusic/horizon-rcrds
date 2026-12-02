@@ -627,24 +627,34 @@ export async function formsApi(req, env, s, url, audit) {
     const track = clean(tq ? rd[tq.id] : '', 160);
     // se reserva ANTES de enviar: dos clics o dos personas a la vez no lo mandan dos veces
     const who = clean(s.name, 120) || String(s.email || '').split('@')[0];
-    const claim = await DB.prepare('INSERT OR IGNORE INTO demo_rf_sent (response_id, at, by, by_name, to_email) VALUES (?, ?, ?, ?, ?)').bind(rid, now(), s.email || '', who, emails.join(', ')).run();
-    if (!claim.meta.changes) throw new FormError(409, 'The Release Form was already sent for this demo.');
+    // a quién: todos (primera vez) o los artistas elegidos (enviar de nuevo: link nuevo, p. ej. si el de 30 días caducó)
+    const again = !!b.again, only = again && Array.isArray(b.only) ? [...new Set(b.only.map(Number))].filter(i => i >= 0 && i < names.length) : names.map((_, i) => i);
+    if (!only.length) throw new FormError(400, 'Choose at least one artist.');
+    const prev = await DB.prepare('SELECT at, by, by_name, to_email FROM demo_rf_sent WHERE response_id = ?').bind(rid).first();
+    if (again && !prev) throw new FormError(409, 'The Release Form hasn’t been sent for this demo yet.');
+    const at = now();
+    const claim = again
+      ? await DB.prepare('UPDATE demo_rf_sent SET at = ?, by = ?, by_name = ? WHERE response_id = ? AND at = ?').bind(at, s.email || '', who, rid, prev.at).run()
+      : await DB.prepare('INSERT OR IGNORE INTO demo_rf_sent (response_id, at, by, by_name, to_email) VALUES (?, ?, ?, ?, ?)').bind(rid, at, s.email || '', who, emails.join(', ')).run();
+    if (!claim.meta.changes) throw new FormError(409, again ? 'Someone just sent it again. Reload to see it.' : 'The Release Form was already sent for this demo.');
+    const undo = () => again ? DB.prepare('UPDATE demo_rf_sent SET at = ?, by = ?, by_name = ? WHERE response_id = ?').bind(prev.at, prev.by, prev.by_name, rid) : DB.prepare('DELETE FROM demo_rf_sent WHERE response_id = ?').bind(rid);
+    const tn = only.map(i => names[i]);
     let made, sent = 0;
     try {
-      made = await makeLinks(DB, rf, names, s.email, siteOrigin(url));
-      for (let i = 0; i < names.length; i++) {
-        const mail = renderReleaseFormMail(names[i], track || 'Your track', made.links[i].url, names.filter((_, j) => j !== i));
+      made = await makeLinks(DB, rf, tn, s.email, siteOrigin(url));
+      for (let k = 0; k < only.length; k++) {
+        const i = only[k], mail = renderReleaseFormMail(names[i], track || 'Your track', made.links[k].url, names.filter((_, j) => j !== i));
         await sendHtml(env, { to: [emails[i]], from: env.DEMO_FROM || 'demos@horizonrcrds.com', subject: mail.subject, html: mail.html });
         sent++;
       }
     } catch (e) {
       // no salió ninguno: se deshace todo (para poder repetirlo limpio). Si ya salió alguno, queda enviado y se dice a quién faltó
-      if (!sent) { await DB.batch([DB.prepare('DELETE FROM demo_rf_sent WHERE response_id = ?').bind(rid), ...(made?.hashes || []).map(h => DB.prepare('DELETE FROM form_links WHERE hash = ?').bind(h))]).catch(() => {}); throw new FormError(502, e.message); }
-      await audit(`Sent the Release Form for ${await respName(DB, f, rid)} to ${names.slice(0, sent).join(' & ')} (failed for ${names.slice(sent).join(' & ')})`);
-      throw new FormError(502, `Sent to ${names.slice(0, sent).join(' & ')}, but not to ${names.slice(sent).join(' & ')}: ${e.message} Copy their link from Release Form → Generate link.`);
+      if (!sent) { await DB.batch([undo(), ...(made?.hashes || []).map(h => DB.prepare('DELETE FROM form_links WHERE hash = ?').bind(h))]).catch(() => {}); throw new FormError(502, e.message); }
+      await audit(`${again ? 'Sent again' : 'Sent'} the Release Form for ${await respName(DB, f, rid)} to ${tn.slice(0, sent).join(' & ')} (failed for ${tn.slice(sent).join(' & ')})`);
+      throw new FormError(502, `Sent to ${tn.slice(0, sent).join(' & ')}, but not to ${tn.slice(sent).join(' & ')}: ${e.message} Copy their link from Links.`);
     }
-    await audit(`Sent the Release Form for ${await respName(DB, f, rid)} to ${names.map((n, i) => `${n} (${emails[i]})`).join(', ')}`);
-    return { ok: true, rf: { at: now(), by_name: who } };
+    await audit(`${again ? 'Sent again' : 'Sent'} the Release Form for ${await respName(DB, f, rid)} to ${only.map(i => `${names[i]} (${emails[i]})`).join(', ')}`);
+    return { ok: true, rf: { at, by_name: who } };
   }
   if (!mm[2] && m === 'DELETE') {
     if (!s.owner || s.sync) throw new FormError(403, 'Only owners can delete a form.');

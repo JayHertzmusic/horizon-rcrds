@@ -836,6 +836,9 @@ export async function publicFormsApi(req, env, url) {
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)) throw new FormError(400, `Please enter a valid email for the ${who} artist.`);
       return { name, email: e };
     });
+    // cada artista con su propio email (el mismo dos veces no)
+    const seen = [emailOf(f, data)].filter(Boolean).map(x => x.toLowerCase());
+    for (const x of data._artists) { const k = x.email.toLowerCase(); if (seen.includes(k)) throw new FormError(400, 'Each artist needs their own email address.'); seen.push(k); }
     data[multi.artist] = clean([data[multi.artist], ...data._artists.map(x => x.name)].filter(Boolean).join(' & '), 1000);
   }
   // el enlace se gasta ANTES de guardar: dos envíos a la vez (doble clic, dos pestañas) no crean dos respuestas

@@ -997,6 +997,17 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       err.textContent = coMiss.dataset.coField === 'name' ? `Please enter the ${who} artist’s name.` : coMiss.value.trim() ? `Please enter a valid email for the ${who} artist.` : `Please enter the ${who} artist’s email.`; err.hidden = false;
       return;
     }
+    // cada artista con su propio email: el mismo dos veces no
+    if (!missing && form.multi && coMode === 'collab') {
+      const ef = form.fields.find(x => x.type === 'email'), seen = ef && a[ef.id] ? [String(a[ef.id]).toLowerCase()] : [];
+      const dup = [...f.querySelectorAll('.q.x-co input')].filter(i => i.dataset.coField === 'email').find(i => { const k = i.value.trim().toLowerCase(); if (seen.includes(k)) return true; seen.push(k); return false; });
+      if (dup) {
+        const q = dup.closest('.q');
+        q.classList.add('bad'); q.scrollIntoView({ block: 'center', behavior: 'smooth' }); dup.focus();
+        err.textContent = 'Each artist needs their own email address.'; err.hidden = false;
+        return;
+      }
+    }
     // el link tiene que ser un link de verdad (no un texto cualquiera)
     const badLink = !missing && form.fields.find(x => x.type === 'url' && a[x.id] && !/^https?:\/\/([\w-]+\.)+[a-z]{2,}(:\d+)?([\/?#]\S*)?$/i.test(a[x.id]));
     if (badLink) {

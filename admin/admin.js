@@ -1749,15 +1749,23 @@
     else if (view === 'playlists') inner = playlistsView();
     else if (view === 'player') inner = filesView(view);
     else inner = releasesView();
-    const navTop = $('.top .tabs')?.scrollTop || 0;
+    const navTop = $('.top .tabs')?.scrollTop || 0, navLeft = $('.top .tabs')?.scrollLeft || 0;
     app.innerHTML = shell(inner);
-    { const nv = $('.top .tabs'); if (nv && navTop) nv.scrollTop = navTop; }
+    { const nv = $('.top .tabs'); if (nv && navTop) nv.scrollTop = navTop; if (nv) { nv.scrollLeft = navLeft; tabsInView(nv); } }
     magKeep();
     if (view === 'mail') { sizeMail(); fitMail(); fillFrames(); }
     streamSync();
     chatStart();
     const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream', mail: 'Mail', none: 'Team' };
     document.title = `${unseen.total && !preview ? `(${unseen.total > 99 ? '99+' : unseen.total}) ` : ''}${editing ? (editing.orig?.title || 'New') + ' · ' : ''}${names[view] || ''} — Panel HORIZON RCRDS`;
+  }
+  // móvil: la barra de secciones se desliza de lado; la pestaña abierta siempre a la vista y, si hay más a un lado, se difumina ese borde
+  function tabsInView(nv) {
+    if (nv.scrollWidth <= nv.clientWidth + 1) { nv.classList.remove('more-l', 'more-r'); return; }
+    const on = nv.querySelector('.tab.is-on');
+    if (on) { const a = on.getBoundingClientRect().left - nv.getBoundingClientRect().left + nv.scrollLeft, b = a + on.offsetWidth; if (a < nv.scrollLeft + 24 || b > nv.scrollLeft + nv.clientWidth - 24) nv.scrollLeft = a - (nv.clientWidth - on.offsetWidth) / 2; }
+    const edges = () => { nv.classList.toggle('more-l', nv.scrollLeft > 4); nv.classList.toggle('more-r', nv.scrollLeft < nv.scrollWidth - nv.clientWidth - 4); };
+    edges(); nv.addEventListener('scroll', edges, { passive: true });
   }
   function busyOn(scope, btn, label) {
     busy = true;

@@ -427,6 +427,8 @@ select:focus { border-color: rgba(var(--accent-rgb), .7); }
 .resp dt { font-size: 13px; color: var(--muted); }
 .resp dd { margin: 0; font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
 .resp dd a { color: #fff; }
+.resp dd .resp-artist { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.resp dd .resp-artist span { color: var(--muted); }
 .fe { max-width: 1240px; }
 .fe-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; align-items: start; }
 .fe-side { position: sticky; top: 24px; display: grid; gap: 16px; }

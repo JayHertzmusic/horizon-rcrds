@@ -3988,7 +3988,8 @@
   // Release emails: estado de los correos a los artistas de cada release (Content / Pre-save / Release day)
   let calMail = null;
   const calMailEdit = new Set();
-  const loadCalMail = async () => { calMail = calData && !calData.mixOnly ? await api('GET', '/api/calendar/mails').catch(() => null) : null; };
+  // solo los owners (el resto del equipo no ve nada de los correos; tampoco al probar un rol)
+  const loadCalMail = async () => { calMail = calData && !calData.mixOnly && isOwnerNow() ? await api('GET', '/api/calendar/mails').catch(() => null) : null; };
   const calCanEdit = () => !!calData?.canEdit && can('calendar', 'edit');
   const calMixOnly = () => preview ? !!preview.perms?.calendar?.mixtapes : !!calData?.mixOnly;
   async function loadCalendar() {
@@ -4005,7 +4006,7 @@
     if (document.activeElement?.matches?.('.cal-pick, input, select, textarea')) return;   // eligiendo una fecha: no se toca
     try {
       const r = await api('GET', '/api/calendar');
-      const m = r.mixOnly ? null : await api('GET', '/api/calendar/mails').catch(() => calMail);
+      const m = r.mixOnly || !isOwnerNow() ? null : await api('GET', '/api/calendar/mails').catch(() => calMail);
       const key = (x, y) => JSON.stringify([x.items, x.unscheduled, y?.on, y?.items]);
       if (key(r, m) !== key(calData, calMail)) { calData = r; calMail = m; if (view === 'calendar' && !calOpen) render(); }
       else { calData.discord = r.discord; const n = $('.cal-sync'); if (n) n.outerHTML = calSyncNote(); }
@@ -4105,7 +4106,7 @@
     }
   }
   function calMailLine(x) {
-    if (!calMail?.on || x.kind !== 'release') return '';
+    if (!calMail?.on || x.kind !== 'release' || !isOwnerNow()) return '';
     const m = calMail.items.find(i => i.id === x.id);
     if (!m) return '';
     // releases que ya salieron: solo si se les envió algo

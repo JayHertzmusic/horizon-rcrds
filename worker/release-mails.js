@@ -216,7 +216,8 @@ function stateOf(kind, it, left, rec, ctx) {
 }
 export async function releaseMailsApi(req, env, s, can, audit) {
   const DB = env.DB, m = req.method;
-  if (!can('view') || (!s.owner && s.perms?.calendar?.mixtapes)) throw new RelMailError(403, 'Your role has no access to the release emails.');
+  // solo los owners: el resto del equipo ni los ve
+  if (!s.owner || s.sync) throw new RelMailError(403, 'Only owners can see the release emails.');
   if (m === 'GET') {
     const cfg = await getCfg(DB), now = madrid();
     const items = (await DB.prepare("SELECT id, date, artist, title, cat FROM calendar WHERE kind = 'release' AND date >= ? AND date <= ? ORDER BY date").bind(addDays(now.date, -7), addDays(now.date, AHEAD)).all()).results;

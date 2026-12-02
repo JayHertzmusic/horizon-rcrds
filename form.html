@@ -859,6 +859,24 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     if (going.length && !calm) { going.forEach(q => q.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' })); setTimeout(run, 150); }
     else run();
   }
+  /* en «Collaboration» las casillas se colocan en otro orden que el del HTML (Track name va detrás del artista 1):
+     el Tab sigue lo que se ve, fila a fila (artista 1 → artista 2 → … → emails → track) */
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || coMode !== 'collab') return;
+    const f = document.getElementById('f'), q = e.target.closest?.('#f > .q');
+    if (!f || !q) return;
+    const FOC = 'input:not([type=hidden]):not([tabindex="-1"]):not([disabled]), textarea:not([disabled]), select:not([disabled])';
+    const inQ = [...q.querySelectorAll(FOC)];
+    if (inQ.indexOf(e.target) !== (e.shiftKey ? 0 : inQ.length - 1)) return;   // aún quedan casillas dentro de esta pregunta
+    const boxes = [...f.querySelectorAll(':scope > .q')].filter(b => b.offsetParent && b.querySelector(FOC))
+      .map(b => ({ b, r: b.getBoundingClientRect() }))
+      .sort((x, y) => Math.abs(x.r.top - y.r.top) > 8 ? x.r.top - y.r.top : x.r.left - y.r.left).map(x => x.b);
+    const to = boxes[boxes.indexOf(q) + (e.shiftKey ? -1 : 1)];
+    if (!to) return;   // primera / última: el Tab normal (al botón de enviar, etc.)
+    const ins = [...to.querySelectorAll(FOC)];
+    e.preventDefault();
+    (e.shiftKey ? ins[ins.length - 1] : ins[0]).focus();
+  });
   // la pastilla blanca se coloca bajo la opción elegida (y se desliza al cambiar)
   function coThumbs() {
     document.querySelectorAll('.x-mode .x-seg').forEach(seg => {

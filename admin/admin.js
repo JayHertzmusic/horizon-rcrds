@@ -42,6 +42,8 @@
   const P = p => p;   // rutas de la web (assets/…) tal cual
   /* Sus errores ya vienen explicados ({ message }). */
   async function api(method, path, body) {
+    // Test (ver como otra persona): se ve todo lo que ve ella, pero nada se guarda
+    if (preview && method !== 'GET' && !path.startsWith('/api/auth/')) throw new GhError(`You are testing ${preview.name}: nothing is saved.`, 0);
     let res;
     const form = typeof FormData !== 'undefined' && body instanceof FormData;
     try {
@@ -2258,7 +2260,7 @@
     else if (linksForm()) { const tmp = document.createElement('div'); tmp.innerHTML = shell(''); const n = tmp.querySelector('.tabs'), cur = $('.top .tabs'); if (n && cur) cur.replaceWith(n); }   // solo el menú: no toca lo que se está editando
   }
   // Formulario privado (Release Form) cuyos personal links se abren desde la pestaña "Links" del menú
-  const linksForm = () => preview ? null : visibleForms().find(f => f.invite) || null;   // quien ve el form ve sus links (crear/editar: solo con Edit)
+  const linksForm = () => visibleForms().find(f => f.invite && (!preview || roleFormLevel(preview, f))) || null;   // quien ve el form ve sus links (crear/editar: solo con Edit)
   const publicUrl = f => `${location.origin}/forms/${f.slug}`;
   function formsPage() {
     if (!formsData) {
@@ -2309,7 +2311,7 @@
     return `
       <button type="button" class="back" data-act="form-back">← Forms</button>
       <div class="head"><div><p class="eyebrow">Responses</p><h1>${esc(f.title)} <span class="count">${f.total}</span></h1></div>
-        <div class="head-btns" data-form="${esc(f.id)}">${rs && rs.some(r => !r.seen) && !preview && auth.user.owner ? '<button type="button" class="btn ghost" data-act="resp-all-seen">Mark all as seen</button>' : ''}${f.invite && !preview ? '<button type="button" class="btn ghost" data-act="form-links">Generate link</button>' : ''}${f.total ? '<button type="button" class="btn ghost" data-act="form-csv">Download (Excel / CSV)</button>' : ''}${canReply(f) ? '<button type="button" class="btn ghost" data-act="reply-tpl">Reply templates</button>' : ''}${canEditForm(f) && !preview ? '<button type="button" class="btn primary" data-act="form-edit">Edit form</button>' : ''}</div></div>
+        <div class="head-btns" data-form="${esc(f.id)}">${rs && rs.some(r => !r.seen) && !preview && auth.user.owner ? '<button type="button" class="btn ghost" data-act="resp-all-seen">Mark all as seen</button>' : ''}${f.invite ? '<button type="button" class="btn ghost" data-act="form-links">Generate link</button>' : ''}${f.total ? '<button type="button" class="btn ghost" data-act="form-csv">Download (Excel / CSV)</button>' : ''}${canReply(f) ? '<button type="button" class="btn ghost" data-act="reply-tpl">Reply templates</button>' : ''}${canEditForm(f) ? '<button type="button" class="btn primary" data-act="form-edit">Edit form</button>' : ''}</div></div>
       ${formOpen.err ? `<p class="login-error" role="alert">${esc(formOpen.err)}</p>` : ''}
       ${f.total ? `<div class="resp-search"><input class="search" type="search" id="resp-filter" placeholder="Search by #number, name, track, email…" aria-label="Search responses" value="${esc(formOpen.q || '')}" autocomplete="off"></div>` : ''}
       ${respTabs(f)}
@@ -2324,7 +2326,7 @@
   }
   // Demos: contestar con plantilla (aceptar / rechazar) por correo. Solo en el form de demos y para quien lo puede editar.
   const isReplyForm = f => !!f && /demo/i.test(f.slug || '') && f.fields.some(x => x.type === 'email');
-  const canReply = f => isReplyForm(f) && canEditForm(f) && !preview;
+  const canReply = f => isReplyForm(f) && canEditForm(f);
   const respEmail = (f, r) => { const x = f.fields.find(q => q.type === 'email' && /@/.test(String(r.data[q.id] || ''))); return x ? String(r.data[x.id]).trim() : ''; };
   const coArtists = r => Array.isArray(r.data?._artists) ? r.data._artists.filter(x => x && x.name) : [];
   const respEmails = (f, r) => [respEmail(f, r), ...coArtists(r).map(x => x.email)].filter(Boolean);
@@ -2339,7 +2341,7 @@
     return { aq, eq, who: [{ name: main, email: eq ? String(r.data[eq.id] || '') : '' }, ...co] };
   }
   // el Release Form (formulario privado con enlaces personales), si puedes crear sus enlaces
-  const rfLinksForm = () => { const rf = (formsData?.forms || []).find(x => x.slug === 'release-form'); return rf && rf.invite && canEditForm(rf) && !preview ? rf : null; };
+  const rfLinksForm = () => { const rf = (formsData?.forms || []).find(x => x.slug === 'release-form'); return rf && rf.invite && canEditForm(rf) ? rf : null; };
   function respRows(f, r, qs, q) {
     const row = (label, html) => `<dt>${esc(label)}</dt><dd>${html}</dd>`;
     if (!coArtists(r).length) return qs.map(x => row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
@@ -2573,7 +2575,7 @@
   function formLinks() {
     const f = formsData.forms.find(x => x.id === formOpen.id);
     if (!f) { formOpen = null; return formsPage(); }
-    const all = formOpen.links, o = formOpen, ed = canEditForm(f) && !preview;   // con «View» los enlaces solo se miran
+    const all = formOpen.links, o = formOpen, ed = canEditForm(f);   // con «View» los enlaces solo se miran
     const count = k => (all || []).filter(l => k === 'all' || l.state === k).length;
     const q = o.q.trim().toLowerCase();
     const list = (all || []).filter(l => (o.filter === 'all' || l.state === o.filter) && (!q || `${l.note} ${l.by} ${l.by_name || ''}`.toLowerCase().includes(q)));

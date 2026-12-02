@@ -220,7 +220,8 @@ export async function releaseMailsApi(req, env, s, can, audit) {
   if (!s.owner || s.sync) throw new RelMailError(403, 'Only owners can see the release emails.');
   if (m === 'GET') {
     const cfg = await getCfg(DB), now = madrid();
-    const items = (await DB.prepare("SELECT id, date, artist, title, cat FROM calendar WHERE kind = 'release' AND date >= ? AND date <= ? ORDER BY date").bind(addDays(now.date, -7), addDays(now.date, AHEAD)).all()).results;
+    // el panel enseña los 3 correos de todos los releases que vienen (aunque falten meses), no solo los de los próximos 45 días
+    const items = (await DB.prepare("SELECT id, date, artist, title, cat FROM calendar WHERE kind = 'release' AND date >= ? ORDER BY date").bind(addDays(now.date, -7)).all()).results;
     const recs = items.length ? (await DB.prepare(`SELECT cal_id, kind, status, tries, at, error, sent_to FROM release_mails WHERE cal_id IN (${items.map(() => '?').join(',')})`).bind(...items.map(x => x.id)).all()).results : [];
     const resps = await formResponses(DB), picks = await getPicks(DB), ps = await allPresaves(DB), rels = await siteReleases(DB);
     const out = items.map(it => {

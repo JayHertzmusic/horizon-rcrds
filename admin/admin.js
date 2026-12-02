@@ -4136,9 +4136,9 @@
   function calMailLine(x) {
     const m = calMailOf(x);
     if (!m) return '';
-    const ed = calCanEdit(), editing = calMailEdit.has(x.id) || (!m.to.length && ed);
-    // la línea solo sale si hay que hacer algo (sin Release Form) o al pulsar los puntitos
-    if (!editing && m.to.length) return '';
+    // la línea solo sale si hay que hacer algo (sin Release Form, y ya a 45 días o menos) o al pulsar los puntitos
+    const ed = calCanEdit(), editing = calMailEdit.has(x.id) || (!m.to.length && ed && m.left <= 45);
+    if (!editing) return '';
     const chips = Object.entries(CM_LABEL).map(([k, l]) => { const [c, t] = calMailState(k, m.kinds[k] || {}); const err = m.kinds[k]?.error; return `<span class="cm-k ${c}"${err ? ` title="${esc(err)}"` : ''}><i>${l}</i>${t}</span>`; }).join('');
     const who = m.to.length
       ? `<span class="cm-to">To ${m.to.map(t => `<span title="${esc(t.email)}">${esc(t.name || t.email)}${editing && m.picked ? ` <button type="button" class="cm-x" data-cal-act="mail-rm" data-resp="${t.resp}" aria-label="Remove">×</button>` : ''}</span>`).join(', ')}${ed && !editing ? ' <button type="button" class="cm-link" data-cal-act="mail-edit">Change</button>' : ''}${editing && m.picked ? ' <button type="button" class="cm-link" data-cal-act="mail-auto">Automatic</button>' : ''}${editing && calMailEdit.has(x.id) ? ' <button type="button" class="cm-link" data-cal-act="mail-done">Done</button>' : ''}</span>`

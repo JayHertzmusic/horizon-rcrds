@@ -164,8 +164,30 @@ async function seenMap(DB, ids) {
 async function markSeen(DB, tid, email, replied) {
   if (!email || !ID.test(tid)) return;
   await seenTable(DB);
+  mineCache.delete(email);
   const t = Date.now();
   await DB.prepare(`INSERT INTO mail_seen (thread_id, email, at, replied) VALUES (?, ?, ?, ?) ON CONFLICT(thread_id, email) DO UPDATE SET at = excluded.at${replied ? ', replied = excluded.replied' : ''}`).bind(tid, email, t, replied ? t : 0).run();
+}
+
+// «leído» de cada persona (como en Demo Submission): desde MAIL_MINE_SINCE, un correo que otro del team ya abrió
+// sigue sin leer para ti hasta que lo abras tú. Gmail solo tiene un «leído» para todos; esto suma a los contadores
+// los que Gmail ya da por leídos y tú aún no has abierto (el panel los pinta en negrita con la misma regla).
+export const MAIL_MINE_SINCE = Date.UTC(2026, 11, 3);
+const mineCache = new Map();
+async function mineExtra(env, email) {
+  if (!email) return { inbox: 0, primary: 0 };
+  const c = mineCache.get(email);
+  if (c && c.at > Date.now() - 30e3) return c.v;
+  const after = ' after:' + Math.floor(MAIL_MINE_SINCE / 1000);
+  const [all, prim] = await Promise.all(['in:inbox -is:unread', 'in:inbox category:primary -is:unread'].map(q =>
+    gmail(env, '/threads?maxResults=500&q=' + encodeURIComponent(q + after)).then(j => (j.threads || []).map(t => t.id)).catch(() => [])));
+  await seenTable(env.DB);
+  const ids = [...new Set([...all, ...prim])];
+  const seen = ids.length ? new Set((await env.DB.prepare('SELECT thread_id FROM mail_seen WHERE email = ? AND thread_id IN (SELECT value FROM json_each(?))').bind(email, JSON.stringify(ids)).all()).results.map(r => r.thread_id)) : new Set();
+  const v = { inbox: all.filter(id => !seen.has(id)).length, primary: prim.filter(id => !seen.has(id)).length };
+  mineCache.set(email, { at: Date.now(), v });
+  if (mineCache.size > 50) mineCache.delete(mineCache.keys().next().value);
+  return v;
 }
 
 // correos nuevos (aviso en directo): los últimos sin leer de Primary. Una pregunta barata (historyId) y, solo si cambió, la lista
@@ -188,8 +210,9 @@ export async function mailApi(req, env, s, url, audit) {
   if (s.sync || !(s.owner || s.mail)) throw new MailError(403, 'You have no access to Mail. Ask an owner.');
   const p = url.pathname, m = req.method, peek = url.searchParams.get('peek') === '1';   // peek: «Test» (no marca como leído)
   if (p === '/api/mail/info' && m === 'GET') {
-    const [who, f] = await Promise.all([senders(env), folders(env, url.searchParams.get('fresh') === '1')]);
-    return { me: who.me, from: who.from, contact: who.contact, name: who.name, signature: who.signature, unread: f.counts.inbox, counts: f.counts, labels: f.labels };
+    const [who, f, x] = await Promise.all([senders(env), folders(env, url.searchParams.get('fresh') === '1'), peek ? { inbox: 0, primary: 0 } : mineExtra(env, s.email)]);
+    const counts = { ...f.counts, inbox: f.counts.inbox + x.inbox, primary: f.counts.primary == null ? null : f.counts.primary + x.primary };
+    return { me: who.me, from: who.from, contact: who.contact, name: who.name, signature: who.signature, unread: counts.inbox, counts, labels: f.labels, mine_since: MAIL_MINE_SINCE };
   }
   if (p === '/api/mail/new' && m === 'GET') return newMail(env);
   if (p === '/api/mail/threads' && m === 'GET') {
@@ -211,14 +234,14 @@ export async function mailApi(req, env, s, url, audit) {
       const msgs = t.messages || [], first = msgs[0] || {}, last = msgs[msgs.length - 1] || {};
       const other = [...msgs].reverse().find(x => !(x.labelIds || []).some(l => l === 'SENT' || l === 'DRAFT')) || last;
       const labs = [...new Set(msgs.flatMap(x => x.labelIds || []))];
-      return { id: t.id, k, subject: hdr(first, 'subject'), from: hdr(sentBox ? last : other, sentBox ? 'to' : 'from'), at: Number(last.internalDate) || 0, snippet: last.snippet || '', count: msgs.length,
+      return { id: t.id, k, subject: hdr(first, 'subject'), from: hdr(sentBox ? last : other, sentBox ? 'to' : 'from'), at: Number(last.internalDate) || 0, in_at: Number(other.internalDate) || 0, snippet: last.snippet || '', count: msgs.length,
         unread: labs.includes('UNREAD'), starred: labs.includes('STARRED'), important: labs.includes('IMPORTANT'), draft: labs.includes('DRAFT'), labels: labs.filter(l => /^Label_/.test(l)),
         files: msgs.some(x => /mixed/i.test(x.payload?.mimeType || '')) };
     };
     // en orden; los que el panel ya tiene van solo con su clave
     const threads = list.map(t => known.has(key(t)) ? { id: t.id, k: key(t), same: 1 } : got[t.id] ? row(got[t.id], key(t)) : null).filter(Boolean);
-    const seen = await seenMap(env.DB, list.map(t => t.id)).catch(() => ({}));
-    return { threads, seen, next: j.nextPageToken || '', total: j.resultSizeEstimate || 0, unread: lab ? lab.threadsUnread || 0 : null };
+    const [seen, x] = await Promise.all([seenMap(env.DB, list.map(t => t.id)).catch(() => ({})), peek ? { inbox: 0 } : mineExtra(env, s.email)]);
+    return { threads, seen, next: j.nextPageToken || '', total: j.resultSizeEstimate || 0, unread: lab ? (lab.threadsUnread || 0) + x.inbox : null };
   }
   let mt = p.match(/^\/api\/mail\/thread\/([\w-]{6,40})$/);
   if (mt && m === 'GET') {
@@ -256,6 +279,9 @@ export async function mailApi(req, env, s, url, audit) {
     const ok = res.filter(Boolean).length;
     if (ACT_LOG[act]) await audit(`${ACT_LOG[act]} ${ok} email${ok === 1 ? '' : 's'} in Mail`);
     if (!ok) throw new MailError(502, 'Gmail did not accept the change. Try again.');
+    // leído / no leído también para ti (tu «leído» propio)
+    if (!peek && act === 'read') await Promise.all(ids.map(id => markSeen(env.DB, id, s.email, false)));
+    if (!peek && act === 'unread') { await seenTable(env.DB); mineCache.delete(s.email); await env.DB.prepare('DELETE FROM mail_seen WHERE email = ? AND thread_id IN (SELECT value FROM json_each(?))').bind(s.email, JSON.stringify(ids)).run(); }
     return { ok: true, done: ok };
   }
   mt = p.match(/^\/api\/mail\/attachment\/([\w-]{6,40})\/([\w-]{6,40})\/([\w-]{6,1200})$/);

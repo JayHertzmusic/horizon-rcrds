@@ -4405,6 +4405,23 @@
   };
   const mico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${MAIL_ICO[k] || MAIL_ICO.label}</svg>`;
   const mailCats = () => mail.box === 'inbox' && !mail.q;
+  // «leído» de cada persona (como en Demo Submission): desde mine_since, un correo sigue en negrita para ti hasta que lo abras tú,
+  // aunque otro del team ya lo haya abierto (Gmail solo tiene un «leído» para todos). En «Test», el de las personas de ese rol.
+  const mailMe = () => preview ? (teamData?.members || []).filter(m => m.role_id === preview.id).map(m => m.email.toLowerCase()) : [String(auth?.user?.email || '').toLowerCase()];
+  function mailNew(t) {
+    if (t.unread) return true;
+    if (t.draft || mail.box === 'sent' || mail.box === 'drafts') return false;
+    const since = mail.info?.mine_since, at = t.in_at || t.at;
+    if (!since || !at || at < since) return false;
+    const me = mailMe();
+    return !(t.seen_by || []).some(x => me.includes(String(x.email).toLowerCase()) && x.at >= at);
+  }
+  // abierto / marcado como leído por ti: tu «visto» al momento (sin esperar al servidor)
+  function mailSeenMine(t, on) {
+    const me = mailMe()[0]; if (!t || !me || preview) return;
+    t.seen_by = (t.seen_by || []).filter(x => String(x.email).toLowerCase() !== me);
+    if (on) t.seen_by.push({ email: me, name: auth.user.name || me.split('@')[0], picture: auth.user.picture || '', color: auth.user.color || '', at: Date.now(), replied: 0 });
+  }
   const mailListSize = () => { const w = $('#m-wrap'); return Math.max(5, Math.min(25, Math.floor(((w ? w.clientHeight : innerHeight - 216) - 52 - (mailCats() ? 44 : 0)) / 41))); };
   // Se piden 25 correos y se enseñan los que caben en la pantalla (se calcula al pintar, antes de que se vea: sin saltos);
   // las filas se estiran lo que sobre para llenar la caja. «Older» enseña los siguientes ya pedidos y solo pide más al acabarse.
@@ -4503,7 +4520,7 @@
     if (!mail.list && !mail.err && !mail.loading) setTimeout(loadMail, 0);
     const lab = id => (info?.labels || []).find(l => l.id === id);
     const rows = !mail.list || (mail.more && !mail.list.slice(mail.off).length) ? `<li class="empty">${mail.err ? '' : 'Loading…'}</li>` : !mail.list.length ? `<li class="empty">${mail.q ? `Nothing matches “${esc(mail.q)}”.` : mail.box === 'inbox' ? 'Nothing here. 🎉' : 'No emails here.'}</li>`
-      : mail.list.slice(mail.off, mail.off + 25).map(t => `<li class="mrow${t.unread ? ' unread' : ''}${mail.sel.has(t.id) ? ' sel' : ''}" data-mth="${esc(t.id)}" tabindex="0">
+      : mail.list.slice(mail.off, mail.off + 25).map(t => `<li class="mrow${mailNew(t) ? ' unread' : ''}${mail.sel.has(t.id) ? ' sel' : ''}" data-mth="${esc(t.id)}" tabindex="0">
           <label class="m-ck" title="Select"><input type="checkbox" data-msel="${esc(t.id)}" ${mail.sel.has(t.id) ? 'checked' : ''} aria-label="Select"><span></span></label>
           <button type="button" class="m-star${t.starred ? ' on' : ''}" data-mstar="${esc(t.id)}" title="${t.starred ? 'Unstar' : 'Star'}" aria-label="${t.starred ? 'Unstar' : 'Star'}" aria-pressed="${!!t.starred}">${t.starred ? '★' : '☆'}</button>
           <span class="m-from">${t.draft && mail.box !== 'sent' ? '<em>Draft</em> ' : ''}${esc(mailWho(t.from) || (t.draft ? '(no recipient)' : '(no sender)'))}${t.count > 1 ? ` <i>${t.count}</i>` : ''}</span>
@@ -4860,6 +4877,8 @@
   async function openThread(id) {
     mail.open = id; mail.thread = null; mail.threadErr = '';
     const row = mail.list?.find(x => x.id === id);
+    const wasNew = !!row && mailNew(row);
+    if (row && !preview) { mailSeenMine(row, true); row.unread = false; }
     if (view === 'mail') mailRender();
     try {
       const t = structuredClone(await fetchThread(id));
@@ -4873,7 +4892,7 @@
       (t.also || []).forEach(x => api('POST', `/api/mail/thread/${x}/seen${mq('?')}`).then(r => { const o = mail.list?.find(y => y.id === x); if (o) o.seen_by = r.seen_by || []; }).catch(() => {}));   // y la parte separada
       api('POST', `/api/mail/thread/${id}/seen${mq('?')}`).then(r => { if (row) row.seen_by = r.seen_by || []; if (mail.thread?.id === id) { mail.thread.seen_by = r.seen_by || []; $$('.m-seenline').forEach(el => { el.outerHTML = mailSeenLine(mail.thread, el.classList.contains('m-seenend')); }); } }).catch(() => {});
       t.seen_by = row?.seen_by || [];
-      if (row?.unread) { row.unread = false; if (mail.info?.unread && mail.box === 'inbox') { mail.info.unread--; if (mail.info.counts) { mail.info.counts.inbox = mail.info.unread; if (mail.cat === 'primary' && mail.info.counts.primary > 0) mail.info.counts.primary--; } } }
+      if (wasNew) { if (mail.info?.unread && mail.box === 'inbox') { mail.info.unread--; if (mail.info.counts) { mail.info.counts.inbox = mail.info.unread; if (mail.cat === 'primary' && mail.info.counts.primary > 0) mail.info.counts.primary--; } } }
     } catch (e) {
       if (mail.open !== id) return;
       // Gmail ocupado un momento: se sigue cargando y se reintenta solo
@@ -4914,7 +4933,7 @@
       ids.forEach(id => { if (mail.pre) delete mail.pre[id]; });
       const leaves = mailLeaves(act, label);
       if (leaves && mail.list) { mail.list = mail.list.filter(x => !ids.includes(x.id)); if (mail.off >= mail.list.length) mail.off = Math.max(0, mail.off - (mail.fit || 25)); }
-      else if (mail.list) for (const x of mail.list) if (ids.includes(x.id)) { if (act === 'read') x.unread = false; if (act === 'unread') x.unread = true; if (act === 'label') x.labels = [...new Set([...(x.labels || []), label])]; if (act === 'unlabel') x.labels = (x.labels || []).filter(l => l !== label); if (act === 'move') x.labels = [...new Set([...(x.labels || []).filter(l => l !== boxLab()), label])].filter(l => /^Label_/.test(l)); }
+      else if (mail.list) for (const x of mail.list) if (ids.includes(x.id)) { if (act === 'read') { x.unread = false; mailSeenMine(x, true); } if (act === 'unread') { x.unread = true; mailSeenMine(x, false); } if (act === 'label') x.labels = [...new Set([...(x.labels || []), label])]; if (act === 'unlabel') x.labels = (x.labels || []).filter(l => l !== label); if (act === 'move') x.labels = [...new Set([...(x.labels || []).filter(l => l !== boxLab()), label])].filter(l => /^Label_/.test(l)); }
       if (mail.open && ids.includes(mail.open)) {
         if (leaves || act === 'unread') { mail.open = null; mail.thread = null; }
         else if (mail.thread) mail.thread.messages.forEach(m => { if (act === 'label') m.labels = [...new Set([...m.labels, label])]; if (act === 'unlabel') m.labels = m.labels.filter(l => l !== label); if (act === 'read') m.labels = m.labels.filter(l => l !== 'UNREAD'); if (act === 'archive') m.labels = m.labels.filter(l => l !== 'INBOX'); if (act === 'move') m.labels = [...new Set([...m.labels.filter(l => l !== boxLab() && (label === 'INBOX' || l !== 'INBOX')), label])]; });
@@ -5226,7 +5245,7 @@
     let acts = box === 'trash' ? it('restore', mico('restore'), 'Restore')
       : box === 'spam' ? it('notspam', mico('notspam'), 'Not spam') + it('trash', mico('trash'), 'Delete')
       : (box === 'inbox' || box.startsWith('L:') ? it('archive', mico('archive'), 'Archive') : '') + it('trash', mico('trash'), 'Delete') + it('spam', mico('spam'), 'Report spam');
-    acts += ids.some(x => mail.list.find(r => r.id === x)?.unread) ? it('read', mico('read'), 'Mark as read') : it('unread', mico('unread'), 'Mark as unread');
+    acts += ids.some(x => { const r = mail.list.find(y => y.id === x); return r && mailNew(r); }) ? it('read', mico('read'), 'Mark as read') : it('unread', mico('unread'), 'Mark as unread');
     if (!many) acts += it('star', mico('starred'), t.starred ? 'Remove star' : 'Add star');
     parts.push(acts);
     if (box !== 'trash' && box !== 'spam') parts.push(sub('move', 'Move to', (box !== 'inbox' ? it('move', mico('inbox'), 'Inbox', 'INBOX') : '') + labs.map(l => it('move', dot(l), l.name, l.id)).join(''))

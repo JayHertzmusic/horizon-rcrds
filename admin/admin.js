@@ -4133,7 +4133,8 @@
     // falta el Release Form de alguien: un «!» rojo delante de los puntitos (siempre, falten los días que falten)
     const miss = !m.to.length ? 'No Release Form found — click to choose it' : m.missing?.length ? `No Release Form for ${m.missing.join(', ')} — click to choose it` : '';
     const tip = (miss ? miss + '\n' : '') + parts.map(p => p.tip).join('\n') + (m.to.length ? '\nTo ' + m.to.map(t => t.name || t.email).join(', ') : '');
-    return `<button type="button" class="cm-dots${miss ? ' is-missing' : ''}" data-cal-act="mail-edit" title="${esc(tip)}" aria-label="Release emails: ${esc(tip.replace(/\n/g, ' · '))}">${miss ? '<b aria-hidden="true">!</b>' : ''}${parts.map(p => `<i class="${p.c}"></i>`).join('')}</button>`;
+    // sin el email de algún artista: los puntitos que aún no se han enviado, en rojo
+    return `<button type="button" class="cm-dots${miss ? ' is-missing' : ''}" data-cal-act="mail-edit" title="${esc(tip)}" aria-label="Release emails: ${esc(tip.replace(/\n/g, ' · '))}">${parts.map(p => `<i class="${miss && p.c !== 'sent' ? 'bad' : p.c}"></i>`).join('')}</button>`;
   }
   function calMailLine(x) {
     const m = calMailOf(x);

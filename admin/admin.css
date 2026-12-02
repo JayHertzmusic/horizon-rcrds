@@ -1930,7 +1930,6 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .cm-dots i.warn { background: #e9c46a; box-shadow: none; }
 .cm-dots i.bad { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, .6); }
 .cm-dots i.dim { opacity: .35; }
-.cm-dots b { display: grid; place-items: center; width: 14px; height: 14px; margin-right: 3px; border-radius: 50%; background: #ef4444; color: #fff; font: 900 9.5px/1 'Barlow', sans-serif; box-shadow: 0 0 8px rgba(239, 68, 68, .6); }
 .cal-mail .cm-to small { font-size: 10.5px; color: var(--faint); }
 .cm-dots:hover i { transform: scale(1.25); }
 .cm-dots i { transition: transform .15s; }

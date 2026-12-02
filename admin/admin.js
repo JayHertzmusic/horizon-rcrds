@@ -4426,13 +4426,15 @@
     return Math.max(5, Math.min(25, more ? fit - Math.max(0, (mail.list?.length || 0) - mail.off) : fit));
   }
   async function loadMail(more) {
-    if (mail.loading) return;
-    mail.loading = true; mail.more = !!more; mail.err = '';
+    // si ya está cargando (p. ej. se busca o se borra la búsqueda a mitad), se repite al acabar con lo último pedido
+    if (mail.loading) { if (!more) mail.redo = true; return; }
+    mail.loading = true; mail.redo = false; mail.more = !!more; mail.err = '';
     const had = !!mail.list;
     try {
       // la cabecera (carpetas, firma) y la lista se piden a la vez
       const [info, r] = await Promise.all([mail.info || api('GET', '/api/mail/info' + mq('?')),
         api('GET', `/api/mail/threads?box=${encodeURIComponent(mail.box)}&cat=${mailCats() ? mail.cat : ''}&n=${mailWant(more)}&q=${encodeURIComponent(mail.q)}&page=${encodeURIComponent(more ? mail.next : '')}&known=${encodeURIComponent(knownKeys())}${mq()}`)]);
+      if (mail.redo) { mail.loading = false; mail.more = false; return loadMail(); }   // ya no es lo que se pidió
       const rows = r.threads.map(x => x.same ? mailMeta.get(x.k) : x).filter(Boolean); remember(r.threads);
       for (const x of rows) x.seen_by = r.seen?.[x.id] || [];
       mail.info = info; if (r.unread != null) { mail.info.unread = r.unread; if (mail.info.counts) mail.info.counts.inbox = r.unread; }
@@ -4441,6 +4443,7 @@
       mail.next = r.next;
     } catch (e) {
       if (e.status === 401) { mail.loading = false; logout(e.message); return; }
+      if (mail.redo) { mail.loading = false; mail.more = false; return loadMail(); }
       // con correos ya en pantalla no se bloquea nada: aviso pequeño y se reintenta solo
       if (mail.list?.length) toast(e.status === 429 ? 'Gmail is busy for a moment — trying again…' : e.message);
       else mail.err = e.message;
@@ -5525,6 +5528,11 @@
       return;
     }
   }, true);
+  // buscador del correo: al dejarlo vacío (borrar o la ✕) vuelve a la bandeja sin tener que pulsar Enter
+  document.addEventListener('input', e => {
+    if (e.target.name !== 'q' || !e.target.closest('#m-search') || e.target.value.trim() || !mail.q) return;
+    mail.q = ''; mail.off = 0; mail.list = null; mail.open = null; mail.thread = null; mail.sel = new Set(); mailRender(); loadMail();
+  });
   document.addEventListener('input', e => {
     if (e.target.id !== 'ch-gq') return;
     chainGateQ = e.target.value;

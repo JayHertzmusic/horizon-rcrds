@@ -1348,9 +1348,12 @@ html, body, * { scrollbar-width: none; }
 .m-mailsw .info { margin: 2px 0 0; }
 @media (max-width: 900px) {
   .m-layout { grid-template-columns: 1fr; }
-  .m-nav { flex-direction: row; flex-wrap: wrap; align-items: center; max-height: none !important; }
-  .m-compose-btn { height: 42px; margin: 0 8px 0 0; }
-  .m-fold { border-radius: 17px; }
+  /* carpetas en una sola fila que se desliza de lado (en el móvil no ocupan media pantalla) */
+  .m-nav { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 4px; max-height: none !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px 2px; }
+  .m-nav::-webkit-scrollbar { display: none; }
+  .m-compose-btn { height: 40px; margin: 0 4px 0 0; padding: 0 16px 0 12px; gap: 8px; font-size: 14px; }
+  .m-fold { border-radius: 17px; gap: 8px; padding: 0 12px; min-height: 36px; background: rgba(255, 255, 255, .04); }
+  .m-fold span { overflow: visible; }
   .m-nav-h { display: none; }
   .m-cats button span { display: none; }
 }

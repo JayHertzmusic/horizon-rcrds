@@ -54,7 +54,9 @@
   var U = {}; ['R', 'T', 'A', 'LN', 'LC', 'LP'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
 
   var ALPHA = 0.16;   // muy de fondo
-  var SCALE = 0.5;   // las luces son suaves: con media resolución sobra
+  var touch = matchMedia('(hover: none), (pointer: coarse)').matches;
+  var SCALE = touch ? 0.35 : 0.5;   // las luces son suaves: con media resolución sobra (en móvil, menos aún)
+  var STEP = touch ? 50 : 33;       // ~30 fps; en móvil ~20 fps para dejar el scroll fluido
 
   /* ── el color de cada portada ── */
   // releases y mixtapes tienen su color (--track-color); las playlists, el color medio de su portada
@@ -120,7 +122,7 @@
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0;
   function loop(ms) {
     raf = requestAnimationFrame(loop);
-    if (ms - last < 33) return;
+    if (ms - last < STEP) return;
     last = ms; draw(ms);
   }
   function start() { if (!raf && !still && !document.hidden) raf = requestAnimationFrame(loop); }

@@ -239,6 +239,7 @@ html.light .m-tplh { color: #000000; }
 html.light .m-tplit:hover { background: rgba(0, 0, 0, 0.07); }
 html.light .m-tplsave input { background: #f1f1f1; }
 html.light .m-chip button:hover { color: #000000; }
+@media (max-width: 900px) { html.light .m-fold { background: rgba(0, 0, 0, 0.04); } }
 html.light .m-composer { background: #ebebeb; border: 1px solid #cccccc; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18); }
 html.light .m-chead { background: #e0e0e0; }
 html.light .m-chead b { color: #000000; }

@@ -105,9 +105,24 @@ export function matchResponses(it, resps) {
     return titleOk && (names(r.artist).some(n => ns.includes(n)) || ns.some(n => t.startsWith(n)));
   });
 }
+/* Lo que pone #horizon-calendar manda: si un artista del release no sale en ningún Release Form con ese título
+   (lo cambiaron después, p. ej. «Follow You» → «Follow Me»), se usa su Release Form más reciente, solo para el email.
+   Primero uno que mandó él (su nombre va primero); si no, cualquiera en el que salga. resps ya viene del más nuevo al más viejo. */
+export function byArtist(it, resps, found) {
+  const have = new Set(found.flatMap(r => names(r.artist)));
+  const out = [];
+  for (const n of names(it.artist)) {
+    if (have.has(n)) continue;
+    const ok = r => String(r.email || '').trim() && !found.includes(r) && !out.includes(r);
+    const r = resps.find(r => ok(r) && names(r.artist)[0] === n) || resps.find(r => ok(r) && names(r.artist).includes(n));
+    if (r) out.push(r);
+  }
+  return out;
+}
 function recipients(it, resps, picks) {
   const pick = picks.get(it.id);
-  const list = pick ? resps.filter(r => pick.includes(r.id)) : matchResponses(it, resps);
+  const found = pick ? [] : matchResponses(it, resps);
+  const list = pick ? resps.filter(r => pick.includes(r.id)) : found.concat(byArtist(it, resps, found));
   const seen = new Set(), to = [];
   for (const r of list) {
     const e = String(r.email || '').trim().toLowerCase();

@@ -2337,7 +2337,7 @@
   const canReply = f => isReplyForm(f) && canEditForm(f);
   const respEmail = (f, r) => { const x = f.fields.find(q => q.type === 'email' && /@/.test(String(r.data[q.id] || ''))); return x ? String(r.data[x.id]).trim() : ''; };
   const coArtists = r => Array.isArray(r.data?._artists) ? r.data._artists.filter(x => x && x.name) : [];
-  const respEmails = (f, r) => [respEmail(f, r), ...coArtists(r).map(x => x.email)].filter(Boolean);
+  const respEmails = (f, r) => [respEmail(f, r), ...coArtists(r).map(x => x.email)].filter(Boolean).filter((e, i, a) => a.findIndex(x => x.toLowerCase() === e.toLowerCase()) === i);   // repetidos una vez (como los envía el servidor)
   /* las respuestas, en orden. Collab (demos): como una demo normal, con Artist 1 Name, Artist 2 Name… y Artist 1 Email, Artist 2 Email… */
   // los artistas de una respuesta (nombre + email), el 1 primero. El nombre del artista guarda a todos («A & B»): el 1 es lo que queda sin los demás
   function respArtists(f, r, qs = f.fields) {

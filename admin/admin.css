@@ -1495,6 +1495,12 @@ body::after { z-index: -1; background-image: url("data:image/svg+xml,%3Csvg xmln
 .hm-head h1 { font-size: clamp(36px, 4.6vw, 52px); }
 .hm { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; }
 .hm-hero, .hm-box, .hm-card { border: 1px solid rgba(255,255,255,.07); border-radius: 16px; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.012)); backdrop-filter: blur(6px); }
+/* móvil/tablet (táctil): sin desenfoque de fondo en las tarjetas ni fusión en el grano (el fondo es casi negro, se ve igual);
+   en iPhone se recalculaban en cada fotograma y el scroll del Home iba lento */
+@media (hover: none), (pointer: coarse) {
+  .hm-hero, .hm-box, .hm-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  body::after { mix-blend-mode: normal; opacity: .03; }
+}
 .hm-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 28px; padding: 24px; min-height: 236px; isolation: isolate; }
 .hm-hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(70% 120% at 0% 50%, rgba(var(--rc-rgb), .28), transparent 70%), radial-gradient(50% 80% at 100% 0%, rgba(var(--rc-rgb), .12), transparent 70%); }
 .hm-cover { flex: none; width: 188px; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #111; box-shadow: 0 18px 50px -12px rgba(var(--rc-rgb), .55), 0 0 0 1px rgba(255,255,255,.08); transition: transform .4s cubic-bezier(.2,.8,.2,1); }

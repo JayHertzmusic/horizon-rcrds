@@ -110,12 +110,14 @@
     }
     .cover-play i { margin-left: 4px; }
     .cover-play.is-playing i, .cover-play.is-loading i { margin-left: 0; }
-    .stage-cover:hover, .stage-cover:focus-within { box-shadow: 0 44px 100px rgba(0,0,0,0.78), 0 0 0 1px rgba(var(--accent-color-rgb), 0.35), 0 0 100px -16px rgba(var(--accent-color-rgb), 0.75); }
+    /* html.hz-arrive: se abre la página con el ratón ya encima de la portada (la última mixtape/release cae justo bajo el clic):
+       sin efectos hasta que el ratón se mueva de verdad */
+    html:not(.hz-arrive) .stage-cover:hover, .stage-cover:focus-within { box-shadow: 0 44px 100px rgba(0,0,0,0.78), 0 0 0 1px rgba(var(--accent-color-rgb), 0.35), 0 0 100px -16px rgba(var(--accent-color-rgb), 0.75); }
     /* no zoom on hover: the cover already tilts with the mouse */
-    .stage-cover:hover .cover-tint, .stage-cover:focus-within .cover-tint { opacity: 1; }
-    .stage-cover:hover .cover-play, .stage-cover:focus-within .cover-play { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    html:not(.hz-arrive) .stage-cover:hover .cover-tint, .stage-cover:focus-within .cover-tint { opacity: 1; }
+    html:not(.hz-arrive) .stage-cover:hover .cover-play, .stage-cover:focus-within .cover-play { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     .stage-glow { transition: opacity 0.45s; opacity: 0.6; }
-    .stage:hover .stage-glow { opacity: 0.8; }
+    html:not(.hz-arrive) .stage:hover .stage-glow { opacity: 0.8; }
     /* touch screens: the play button is always there, small, in the corner */
     @media (hover: none) {
       .cover-play { opacity: 1; width: 60px; height: 60px; font-size: 1.1rem; left: auto; top: auto; right: 16px; bottom: 16px; transform: none; }
@@ -430,6 +432,21 @@ function fmtTime(sec) { if (!isFinite(sec) || sec < 0) return '0:00'; return `${
 const FROM = (p => p === 'home' || p === 'catalogue' ? p : '')(new URLSearchParams(location.search).get('from'));
 /* ?mix=<id>: the same page for a mixtape (mixtapes.json) */
 const MIX = new URLSearchParams(location.search).get('mix');
+/* al llegar, el ratón puede estar ya encima de la portada: hover, inclinación y reproductor esperan a que se mueva de verdad */
+const arriving = () => document.documentElement.classList.contains('hz-arrive');
+if (matchMedia('(hover: hover)').matches) (() => {
+  const root = document.documentElement, t0 = performance.now();
+  let sx = null, sy = null;
+  root.classList.add('hz-arrive');
+  const done = () => { root.classList.remove('hz-arrive'); removeEventListener('pointermove', move); };
+  const move = e => {
+    if (sx === null) { sx = e.clientX; sy = e.clientY; return; }
+    if (performance.now() - t0 > 700 && Math.hypot(e.clientX - sx, e.clientY - sy) > 24) done();
+  };
+  addEventListener('pointermove', move, { passive: true });
+  addEventListener('pointerdown', done, { once: true });
+  addEventListener('keydown', done, { once: true });
+})();
 /* links to other releases keep that origin, so "back" still leads to the same place */
 const releaseHref = r => r.id ? `./release?id=${encodeURIComponent(r.id)}${FROM ? '&from=' + FROM : ''}` : (r.stream_link || '#');
 
@@ -564,7 +581,8 @@ function scPlayer(url, ui) {
     if (e.key === 'ArrowLeft') { seekTo(now - step); e.preventDefault(); }
   });
   /* warm up the widget when the visitor gets close to a play button */
-  [...buttons, ui.area].filter(Boolean).forEach(b => b.addEventListener('pointerenter', () => load().catch(() => {}), { once: true }));
+  const warm = () => { if (arriving()) return; load().catch(() => {}); };
+  [...buttons, ui.area].filter(Boolean).forEach(b => { b.addEventListener('pointerenter', warm); b.addEventListener('pointermove', warm, { passive: true }); });
   /* touch screens have no hover: get it ready as soon as the page is idle, so a tap starts it straight away */
   if (matchMedia('(hover: none)').matches) (window.requestIdleCallback || (fn => setTimeout(fn, 1200)))(() => load().catch(() => {}));
 }
@@ -734,6 +752,7 @@ new IntersectionObserver(([e]) => e.target.classList.toggle('is-off', !e.isInter
   const stage = document.querySelector('.stage'), tilt = document.getElementById('stage');
   if (matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     stage.addEventListener('pointermove', e => {
+      if (arriving()) return;
       const b = stage.getBoundingClientRect();
       tilt.style.transform = `rotateY(${((e.clientX - b.left) / b.width - 0.5) * 10}deg) rotateX(${-((e.clientY - b.top) / b.height - 0.5) * 8}deg)`;
     });

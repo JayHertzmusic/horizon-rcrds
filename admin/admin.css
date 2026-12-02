@@ -1852,6 +1852,17 @@ html.light .theme-tg .tg-moon { opacity: 0; transform: rotate(90deg) scale(.4); 
 .cal-hero.has-cover:hover > .cal-vinyl { transform: translateY(-50%) translateX(8px); }
 .cal-hero.has-cover:hover .cal-vinyl i { animation-play-state: running; }
 .cal-hero.has-cover > :not(.cal-hero-bg):not(.cal-hero-cov):not(.cal-vinyl) { margin-right: 250px; }
+/* varios el mismo día: sus portadas una al lado de otra (en el orden de los títulos), fondo con todas y brillo de los dos colores */
+.cal-hero.has-covs { container-type: inline-size; background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--c) 32%, transparent), transparent 55%), radial-gradient(80% 120% at 100% 100%, color-mix(in srgb, var(--c2, var(--c)) 30%, transparent), transparent 60%), #0b0b0b; }
+.cal-hero.has-covs > .cal-hero-bg { position: absolute; inset: -30px; z-index: 0; background-size: 55% 100%; background-position: 0 0, 100% 0, 50% 0; background-repeat: no-repeat; filter: blur(38px) saturate(1.4); opacity: .45; }
+.cal-hero.has-covs::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #0b0b0b 25%, rgba(11, 11, 11, .55) 60%, rgba(11, 11, 11, .1)); }
+.cal-hero.has-covs > .cal-hero-covs { position: absolute; right: 20px; top: 50%; z-index: 3; display: flex; gap: 14px; height: min(calc(100% - 36px), 170px); transform: translateY(-50%); }
+.cal-hero-covs .cal-hero-cov { height: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 18px 50px -12px var(--c), 0 10px 30px rgba(0, 0, 0, .6); transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.cal-hero-covs .cal-hero-cov:hover { transform: translateY(-6px) scale(1.04); }
+.cal-hero.has-covs-2 > :not(.cal-hero-bg):not(.cal-hero-covs) { margin-right: 400px; }
+.cal-hero.has-covs-3 > :not(.cal-hero-bg):not(.cal-hero-covs) { margin-right: 580px; }
+@container (max-width: 699px) { .cal-hero.has-covs-2 > .cal-hero-covs { display: none; } .cal-hero.has-covs-2 > :not(.cal-hero-bg):not(.cal-hero-covs) { margin-right: 0; } }
+@container (max-width: 879px) { .cal-hero.has-covs-3 > .cal-hero-covs { display: none; } .cal-hero.has-covs-3 > :not(.cal-hero-bg):not(.cal-hero-covs) { margin-right: 0; } }
 @media (prefers-reduced-motion: reduce) { .cal-live i { animation: none; } .cal-hero.has-cover > .cal-hero-cov, .cal-hero.has-cover > .cal-vinyl { transition: none; } }
 /* tarjeta estrecha (móvil, o dos tarjetas en pantallas medianas): sin portada, que si no tapa TODAY y el título */
 .cal-hero.has-cover { container-type: inline-size; }

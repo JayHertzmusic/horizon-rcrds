@@ -4068,9 +4068,16 @@
     };
     const hero = list => { if (!list.length) return ''; const x = list[0], n = calDaysLeft(x.date), b = calBits(x.date), many = list.length > 1;
       const cv = n === 0 && !many ? heroCover(x) : {};
+      // varios el mismo día: sus portadas juntas (hasta 3), un poco giradas; al pasar el ratón se abren en abanico
+      const covs = n === 0 && many ? list.map(heroCover).filter(c => c.src).slice(0, 3) : [];
+      const col = cv.color || covs[0]?.color || '', col2 = covs[1]?.color || '';
+      const style = [col && `--c:${col}`, col2 && `--c2:${col2}`].filter(Boolean).join(';');
+      const multi = covs.length > 1;
       return `
-        <div class="cal-hero${n === 0 ? ' is-today is-live' : ''}${cv.src ? ' has-cover' : ''}${many ? ' is-many' : ''}"${cv.color ? ` style="--c:${esc(cv.color)}"` : ''}>
+        <div class="cal-hero${n === 0 ? ' is-today is-live' : ''}${cv.src || covs.length === 1 ? ' has-cover' : ''}${multi ? ` has-covs has-covs-${covs.length}` : ''}${many ? ' is-many' : ''}"${style ? ` style="${esc(style)}"` : ''}>
           ${cv.src ? `<div class="cal-hero-bg" style="background-image:url('${esc(cv.src)}')"></div><span class="cal-vinyl" style="--lbl:url('${esc(cv.src)}')"><i></i></span><img class="cal-hero-cov" src="${esc(cv.src)}" alt=""${cv.color ? '' : ' data-pick'}>` : ''}
+          ${covs.length === 1 ? `<div class="cal-hero-bg" style="background-image:url('${esc(covs[0].src)}')"></div><img class="cal-hero-cov" src="${esc(covs[0].src)}" alt=""${col ? '' : ' data-pick'}>` : ''}
+          ${multi ? `<div class="cal-hero-bg" style="background-image:${covs.map(c => `url('${esc(c.src)}')`).join(',')}"></div><div class="cal-hero-covs">${covs.map((c, i) => `<img class="cal-hero-cov" src="${esc(c.src)}" alt=""${i === 0 && !col ? ' data-pick' : ''}>`).join('')}</div>` : ''}
           <p class="mini">Next ${x.kind === 'mixtape' ? 'mixtape' : 'release'}${many ? `s · ${list.length} the same day` : ''}${n === 0 ? '<span class="cal-live"><i></i>OUT NOW</span>' : ''}</p>
           <div class="cal-count"><b>${n <= 0 ? 'TODAY' : n}</b>${n > 0 ? `<small>${n === 1 ? 'day' : 'days'}</small>` : ''}</div>
           ${list.map(y => `<p class="cal-hero-t">${y.cat && many ? `<span class="cal-cat">${esc(y.cat)}</span> ` : ''}${y.artist ? esc(y.artist) + ' - ' : ''}${esc(y.title)}</p>`).join('')}

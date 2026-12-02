@@ -2328,7 +2328,7 @@
     let main = String(aq ? r.data[aq.id] || '' : '');
     for (const x of [...co].reverse()) { const tail = ' & ' + x.name; if (main.endsWith(tail)) main = main.slice(0, -tail.length); }
     const who = [{ name: main, email: eq ? r.data[eq.id] : '' }, ...co];
-    const artists = who.map((x, i) => row(`Artist ${i + 1}${i ? '' : ' (main)'}`, `<span class="resp-artist"><b>${mark(esc(x.name || '—'), q)}</b><span>${mark(esc(x.email || '—'), q)}</span></span>`)).join('');
+    const artists = who.map((x, i) => row(`Artist ${i + 1}`, `<span class="resp-artist"><b>${mark(esc(x.name || '—'), q)}</b><span>${mark(esc(x.email || '—'), q)}</span></span>`)).join('');
     return artists + qs.filter(x => x !== aq && x !== eq).map(x => row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
   }
   const fillTpl = (txt, f, r) => { const w = respWho(f, r); return String(txt || '').replace(/\{artist\}/gi, w.who || 'there').replace(/\{track\}/gi, w.what || 'your track'); };

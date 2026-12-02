@@ -4,9 +4,7 @@
 (function () {
   'use strict';
   if (!CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
-  // en móvil/tablet (táctil) 3 capas en vez de 6: el mismo degradado, la mitad de trabajo al hacer scroll (iOS iba lento)
-  var touch = matchMedia('(hover: none), (pointer: coarse)').matches;
-  var N = touch ? 3 : 6;
+  var N = 6;
   function make(pos, h) {
     var box = document.createElement('div');
     box.className = 'pblur pblur-' + pos;
@@ -17,7 +15,7 @@
       var dir = pos === 'top' ? 'to top' : 'to bottom';
       // cada capa: transparente → opaca → transparente en su franja (la última llega hasta el borde)
       var m = 'linear-gradient(' + dir + ', transparent ' + a + '%, #000 ' + b + '%' + (i < N - 1 ? ', #000 ' + c + '%, transparent ' + Math.min(100, c + 100 / N) + '%' : '') + ')';
-      l.style.cssText = 'position:absolute;inset:0;-webkit-backdrop-filter:blur(' + Math.pow(2, i * 6 / N) * 0.5 + 'px);backdrop-filter:blur(' + Math.pow(2, i * 6 / N) * 0.5 + 'px);-webkit-mask-image:' + m + ';mask-image:' + m;
+      l.style.cssText = 'position:absolute;inset:0;-webkit-backdrop-filter:blur(' + Math.pow(2, i) * 0.5 + 'px);backdrop-filter:blur(' + Math.pow(2, i) * 0.5 + 'px);-webkit-mask-image:' + m + ';mask-image:' + m;
       box.appendChild(l);
     }
     document.body.appendChild(box);

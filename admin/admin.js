@@ -3987,7 +3987,7 @@
   let calData = null, calErr = '', calLoading = false, calOpen = null;
   // Release emails: estado de los correos a los artistas de cada release (Content / Pre-save / Release day)
   let calMail = null;
-  const calMailEdit = new Set();
+  const calMailEdit = new Set(), calMailMod = new Set();   // abiertos (puntitos) · en «Edit»
   // solo los owners (el resto del equipo no ve nada de los correos; tampoco al probar un rol)
   const loadCalMail = async () => { calMail = calData && !calData.mixOnly && isOwnerNow() ? await api('GET', '/api/calendar/mails').catch(() => null) : null; };
   const calCanEdit = () => !!calData?.canEdit && can('calendar', 'edit');
@@ -4044,8 +4044,8 @@
         <li class="row cal${n === 0 ? ' is-today' : n > 0 && n <= 7 ? ' is-soon' : ''}${n < 0 ? ' is-past' : ''}" data-cal="${esc(x.id)}">
           <span class="cal-day"><small>${b.wd}</small><b>${b.day}</b><small>${b.mon}${b.yr !== new Date().getFullYear() ? ' ' + String(b.yr).slice(2) : ''}</small></span>
           <span class="meta"><span class="cal-kicker">${x.cat ? `<span class="cal-cat">${esc(x.cat)}</span>` : ''}${CAL_KIND[x.kind] || x.kind}${x.programmed ? ' · <span class="cal-prog">Programmed</span>' : ''}</span>
-            <b>${x.artist ? esc(x.artist) + ' - ' : ''}${esc(x.title)}</b>${x.note ? `<span>${esc(x.note)}</span>` : ''}${calMailLine(x)}</span>
-          <span class="cal-left-w">${calMailDots(x)}<span class="cal-left">${n === 0 ? 'TODAY' : calLeftTxt(n)}</span></span>
+            <b>${x.artist ? esc(x.artist) + ' - ' : ''}${esc(x.title)}</b>${x.note ? `<span>${esc(x.note)}</span>` : ''}</span>
+          <span class="cal-left-w">${calMailLine(x)}${calMailDots(x)}<span class="cal-left">${n === 0 ? 'TODAY' : calLeftTxt(n)}</span></span>
           <span class="row-btns">${ed ? '<button type="button" class="btn ghost sm" data-cal-act="edit">Edit</button>' : ''}</span>
         </li>`;
     };
@@ -4131,34 +4131,38 @@
     if (!m) return '';
     const parts = Object.entries(CM_LABEL).map(([k, l]) => { const st = m.kinds[k] || {}, [c, t] = calMailState(k, st); return { k, c: st.s === 'sent' ? 'sent' : c, tip: `${l}: ${t.replace(/&#39;|&rsquo;/g, '’')}${st.error ? ' (' + st.error + ')' : ''}` }; });
     // falta el Release Form de alguien: un «!» rojo delante de los puntitos (siempre, falten los días que falten)
-    const miss = !m.to.length ? 'No Release Form found — click to choose it' : m.missing?.length ? `No Release Form for ${m.missing.join(', ')} — click to choose it` : '';
-    const tip = (miss ? miss + '\n' : '') + parts.map(p => p.tip).join('\n') + (m.to.length ? '\nTo ' + m.to.map(t => t.name || t.email).join(', ') : '');
-    // sin el email de algún artista: los puntitos que aún no se han enviado, en rojo
-    return `<button type="button" class="cm-dots${miss ? ' is-missing' : ''}" data-cal-act="mail-edit" title="${esc(tip)}" aria-label="Release emails: ${esc(tip.replace(/\n/g, ' · '))}">${parts.map(p => `<i class="${miss && p.c !== 'sent' ? 'bad' : p.c}"></i>`).join('')}</button>`;
+    const miss = m.off ? '' : !m.to.length ? 'No Release Form found — click to choose it' : m.missing?.length ? `No Release Form for ${m.missing.join(', ')} — click to choose it` : '';
+    const tip = m.off ? 'Emails off for this release — click to turn them on' : (miss ? miss + '\n' : '') + parts.map(p => p.tip).join('\n') + (m.to.length ? '\nTo ' + m.to.map(t => t.name || t.email).join(', ') : '');
+    // sin el email de algún artista: los puntitos que aún no se han enviado, en rojo · apagados para este release: grises
+    return `<button type="button" class="cm-dots${miss ? ' is-missing' : ''}${m.off ? ' is-off' : ''}" data-cal-act="mail-edit" title="${esc(tip)}" aria-label="Release emails: ${esc(tip.replace(/\n/g, ' · '))}">${parts.map(p => `<i class="${p.c === 'sent' ? 'sent' : m.off ? 'off' : miss ? 'bad' : p.c}"></i>`).join('')}</button>`;
   }
   function calMailLine(x) {
     const m = calMailOf(x);
     if (!m) return '';
-    // la línea solo sale si hay que hacer algo (sin Release Form, y ya a 45 días o menos) o al pulsar los puntitos
-    const ed = calCanEdit(), editing = calMailEdit.has(x.id) || ((!m.to.length || m.missing?.length) && ed && m.left <= 45);
-    if (!editing) return '';
+    /* sale (en el hueco de la fila, junto a los puntitos) si hay que hacer algo (falta un Release Form, ya a 45 días o menos)
+       o al pulsar los puntitos. «Edit»: quitar cualquier Release Form (también los encontrados solos) y elegir los buenos */
+    const ed = calCanEdit(), mod = ed && calMailMod.has(x.id);
+    const open = calMailEdit.has(x.id) || mod || (!m.off && (!m.to.length || m.missing?.length) && ed && m.left <= 45);
+    if (!open) return '';
+    // apagados solo para este release: una línea y el botón para encenderlos
+    if (m.off) return `<span class="cal-mail"><span class="cm-row"><span class="cm-to">Emails off for this release</span>${ed ? '<button type="button" class="cm-link" data-cal-act="mail-off">Turn on</button>' : ''}</span></span>`;
     const chips = Object.entries(CM_LABEL).map(([k, l]) => { const [c, t] = calMailState(k, m.kinds[k] || {}); const err = m.kinds[k]?.error; return `<span class="cm-k ${c}"${err ? ` title="${esc(err)}"` : ''}><i>${l}</i>${t}</span>`; }).join('');
-    // a quién va y de qué Release Form sale cada email: ✓ verde = encontrado solo (o elegido a mano)
     const HOW = { title: 'found automatically', artist: 'their newest Release Form (other title)', picked: 'chosen by hand' };
     // un Release Form con varios emails sale una vez (los emails, al pasar el ratón)
     const forms = [...new Map(m.to.map(t => [t.resp, { ...t, email: m.to.filter(o => o.resp === t.resp).map(o => o.email).join(', ') }])).values()];
-    const who = m.to.length
-      ? `<span class="cm-to">To ${forms.map(t => `<span title="${esc(t.email)} · Release Form: ${esc(t.name || '')} — ${esc(t.track || '')} (${HOW[t.how] || ''})">${esc(t.name || t.email)}${t.how === 'artist' ? ' <small>(from “' + esc(t.track || '') + '”)</small>' : ''}${m.picked ? ` <button type="button" class="cm-x" data-cal-act="mail-rm" data-resp="${t.resp}" aria-label="Remove">×</button>` : ''}</span>`).join(', ')}${m.picked ? ' <button type="button" class="cm-link" data-cal-act="mail-auto">Back to automatic</button>' : ''}${calMailEdit.has(x.id) ? ' <button type="button" class="cm-link" data-cal-act="mail-done">Close</button>' : ''}</span>`
-      : `<span class="cm-to bad">No Release Form found for this release${ed ? ' — choose it:' : ''}</span>`;
-    const miss = m.to.length && m.missing?.length ? `<span class="cm-to bad">No Release Form for ${esc(m.missing.join(', '))}${ed ? ' — add it:' : ''}</span>` : '';
+    const who = forms.map(t => `<span class="cm-who" title="${esc(t.email)} · Release Form: ${esc(t.name || '')} — ${esc(t.track || '')} (${HOW[t.how] || ''})">${esc(t.name || t.email)}${t.how === 'artist' ? ` <small>(from “${esc(t.track || '')}”)</small>` : ''}${mod ? ` <button type="button" class="cm-x" data-cal-act="mail-rm" data-resp="${t.resp}" aria-label="Remove ${esc(t.name || t.email)}">×</button>` : ''}</span>`).join(mod ? '' : ', ');
+    const to = m.to.length ? `<span class="cm-to">To ${who}</span>` : `<span class="cm-to bad">No Release Form${m.picked ? ' chosen' : ' found'}</span>`;
+    const miss = m.to.length && m.missing?.length ? `<span class="cm-to bad">Missing ${esc(m.missing.join(', '))}</span>` : '';
     const used = new Set(m.to.map(t => t.resp));
-    // el desplegable solo sale si falta alguien
-    const pick = ed && calMail.forms?.length && (!m.to.length || miss) ? `<select class="cm-pick" data-cal-mail-pick aria-label="Choose the artist’s Release Form"><option value="">${!m.to.length ? 'Choose their Release Form…' : 'Add their Release Form…'}</option>${calMail.forms.filter(r => !used.has(r.id)).map(r => `<option value="${r.id}">${esc(r.artist || '—')} — ${esc(r.track || '(no title)')}</option>`).join('')}</select>` : '';
-    return `<span class="cal-mail"><span class="cm-row">${chips}</span><span class="cm-row">${who}${miss ? '' : pick}</span>${miss ? `<span class="cm-row">${miss}${pick}</span>` : ''}</span>`;
+    // el desplegable: al editar, o si falta alguien
+    const pick = ed && calMail.forms?.length && (mod || !m.to.length || miss) ? `<select class="cm-pick" data-cal-mail-pick aria-label="Choose the artist’s Release Form"><option value="">${m.to.length ? 'Add a Release Form…' : 'Choose their Release Form…'}</option>${calMail.forms.filter(r => !used.has(r.id)).map(r => `<option value="${r.id}">${esc(r.artist || '—')} — ${esc(r.track || '(no title)')}</option>`).join('')}</select>` : '';
+    const btns = !ed ? '' : mod ? `${m.picked ? '<button type="button" class="cm-link" data-cal-act="mail-auto">Back to automatic</button>' : ''}<button type="button" class="cm-link" data-cal-act="mail-done">Done</button>` : '<button type="button" class="cm-link" data-cal-act="mail-mod">Edit</button><button type="button" class="cm-link" data-cal-act="mail-off">Turn off</button>';
+    return `<span class="cal-mail"><span class="cm-row">${chips}</span><span class="cm-row">${to}${miss}${pick}${btns}</span></span>`;
   }
   async function calMailSave(calId, ids) {
     busy = true;
-    try { await api('POST', '/api/calendar/mails', { cal_id: calId, resp_ids: ids }); await loadCalMail(); render(); }
+    // ids null = volver a automático
+    try { await api('POST', '/api/calendar/mails', ids ? { cal_id: calId, resp_ids: ids } : { cal_id: calId, auto: true }); await loadCalMail(); render(); }
     catch (e) { toast(e.message); } finally { busy = false; }
   }
   document.addEventListener('change', async e => {
@@ -4218,9 +4222,19 @@
       catch (err) { toast(err.message); } finally { busy = false; }
       return;
     }
-    if (a === 'mail-edit') { if (t.matches('.cm-dots') && calMailEdit.has(id)) calMailEdit.delete(id); else calMailEdit.add(id); render(); return; }
-    if (a === 'mail-done') { calMailEdit.delete(id); render(); return; }
-    if (a === 'mail-auto') { calMailEdit.delete(id); await calMailSave(id, []); return; }
+    if (a === 'mail-edit') { if (t.matches('.cm-dots') && calMailEdit.has(id)) { calMailEdit.delete(id); calMailMod.delete(id); } else calMailEdit.add(id); render(); return; }
+    if (a === 'mail-mod') { calMailMod.add(id); calMailEdit.add(id); render(); return; }
+    if (a === 'mail-done') { calMailMod.delete(id); render(); return; }
+    if (a === 'mail-auto') { await calMailSave(id, null); return; }
+    if (a === 'mail-off') {
+      const m = calMail?.items.find(i => i.id === id); if (!m) return;
+      const off = !m.off;
+      if (off && !await confirmBox('Turn off the release emails for this release only? Its artists won’t get them until you turn them on again.', 'Turn off')) return;
+      busy = true;
+      try { await api('POST', '/api/calendar/mails', { cal_id: id, off }); await loadCalMail(); calMailMod.delete(id); toast(off ? 'Emails off for this release' : 'Emails on for this release'); render(); }
+      catch (err) { toast(err.message); } finally { busy = false; }
+      return;
+    }
     if (a === 'mail-rm') {
       const m = calMail?.items.find(i => i.id === id); if (!m) return;
       await calMailSave(id, [...new Set(m.to.map(t => t.resp))].filter(r => r !== Number(t.dataset.resp)));

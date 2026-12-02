@@ -36,6 +36,11 @@ async function getCfg(DB) {
   const v = parse((await DB.prepare("SELECT value FROM panel_settings WHERE key = 'relmail'").first())?.value) || {};
   return { on: !!v.on, since: Number(v.since) || 0 };
 }
+// releases a los que no se les mandan los correos (los apagas uno a uno en el Calendar)
+async function getOff(DB) {
+  const v = parse((await DB.prepare("SELECT value FROM panel_settings WHERE key = 'relmail_off'").first())?.value);
+  return new Set(Array.isArray(v) ? v.map(String) : []);
+}
 
 /* ---------- textos (los aprobados) ---------- */
 const SIGN = '<b style="color:#111111;font-style:italic;text-decoration:underline;text-underline-offset:3px">HORIZON RCRDS</b>';
@@ -190,7 +195,8 @@ export async function runReleaseMails(env) {
   const DB = env.DB, cfg = await getCfg(DB);
   if (!cfg.on) return { off: true };
   const now = madrid();
-  const items = (await DB.prepare("SELECT id, date, artist, title, cat FROM calendar WHERE kind = 'release' AND date >= ? AND date <= ? ORDER BY date").bind(now.date, addDays(now.date, AHEAD)).all()).results;
+  const off = await getOff(DB);
+  const items = (await DB.prepare("SELECT id, date, artist, title, cat FROM calendar WHERE kind = 'release' AND date >= ? AND date <= ? ORDER BY date").bind(now.date, addDays(now.date, AHEAD)).all()).results.filter(x => !off.has(String(x.id)));
   if (!items.length) return { sent: 0 };
   const recs = new Map((await DB.prepare(`SELECT cal_id, kind, status, tries FROM release_mails WHERE cal_id IN (${items.map(() => '?').join(',')})`).bind(...items.map(x => x.id)).all()).results.map(r => [r.cal_id + '|' + r.kind, r]));
   const open = (it, k) => { const r = recs.get(it.id + '|' + k); return !r || (r.status === 'failed' && r.tries < MAX_TRIES); };
@@ -248,12 +254,12 @@ export async function releaseMailsApi(req, env, s, can, audit) {
     // el panel enseña los 3 correos de todos los releases que vienen (aunque falten meses), no solo los de los próximos 45 días
     const items = (await DB.prepare("SELECT id, date, artist, title, cat FROM calendar WHERE kind = 'release' AND date >= ? ORDER BY date").bind(addDays(now.date, -7)).all()).results;
     const recs = items.length ? (await DB.prepare(`SELECT cal_id, kind, status, tries, at, error, sent_to FROM release_mails WHERE cal_id IN (${items.map(() => '?').join(',')})`).bind(...items.map(x => x.id)).all()).results : [];
-    const resps = await formResponses(DB), picks = await getPicks(DB), ps = await allPresaves(DB), rels = await siteReleases(DB);
+    const resps = await formResponses(DB), picks = await getPicks(DB), ps = await allPresaves(DB), rels = await siteReleases(DB), off = await getOff(DB);
     const out = items.map(it => {
       const left = dayDiff(now.date, it.date), { to, picked, missing } = recipients(it, resps, picks), p = presaveFor(it, ps);
       const ctx = { to, presave: !!(p && p.at >= cfg.since), link: releaseLink(it, rels) || (now.hour >= LATE ? p?.link || '' : '') };
       const kinds = Object.fromEntries(KINDS.map(k => [k, stateOf(k, it, left, recs.find(r => r.cal_id === it.id && r.kind === k), ctx)]));
-      return { id: it.id, date: it.date, left, to: to.map(x => ({ name: x.name, email: x.email, resp: x.resp, track: x.track, how: x.how })), picked, missing, kinds };
+      return { id: it.id, date: it.date, left, to: to.map(x => ({ name: x.name, email: x.email, resp: x.resp, track: x.track, how: x.how })), picked, missing, kinds, off: off.has(String(it.id)) };
     });
     // para el desplegable: los Release Forms (más nuevos primero)
     const forms = can('edit') ? resps.slice(0, 300).map(r => ({ id: r.id, artist: String(r.artist || '').slice(0, 80), track: String(r.track || '').slice(0, 80), email: String(r.email || '').slice(0, 120) })) : [];
@@ -273,13 +279,27 @@ export async function releaseMailsApi(req, env, s, can, audit) {
     if (!can('edit')) throw new RelMailError(403, 'Your role can only view the calendar.');
     const cal = await DB.prepare("SELECT id, artist, title FROM calendar WHERE id = ? AND kind = 'release'").bind(String(b.cal_id || '')).first();
     if (!cal) throw new RelMailError(404, 'That release is no longer in the calendar.');
+    const name = `${cal.artist ? cal.artist + ' - ' : ''}${cal.title}`;
+    // apagar / encender los correos solo de este release
+    if (typeof b.off === 'boolean') {
+      const off = await getOff(DB);
+      if (b.off) off.add(String(cal.id)); else off.delete(String(cal.id));
+      await DB.prepare("INSERT OR REPLACE INTO panel_settings (key, value) VALUES ('relmail_off', ?)").bind(JSON.stringify([...off])).run();
+      await audit(`Release emails turned ${b.off ? 'off' : 'on'} for ${name}`);
+      if (!b.off) await runReleaseMails(env).catch(e => console.error('release mails', e));
+      return { ok: true, off: b.off };
+    }
     const ids = [...new Set((Array.isArray(b.resp_ids) ? b.resp_ids : []).map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 6);
-    if (ids.length) {
-      const ok = (await DB.prepare(`SELECT id FROM form_responses WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map(r => r.id);
-      if (ok.length !== ids.length) throw new RelMailError(400, 'That Release Form response no longer exists.');
+    // auto: vuelve a buscarlos solo · si no, se guarda la lista elegida (también vacía: «ninguno», hasta que elijas)
+    if (b.auto === true) await DB.prepare('DELETE FROM release_mail_picks WHERE cal_id = ?').bind(cal.id).run();
+    else {
+      if (ids.length) {
+        const ok = (await DB.prepare(`SELECT id FROM form_responses WHERE id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()).results.map(r => r.id);
+        if (ok.length !== ids.length) throw new RelMailError(400, 'That Release Form response no longer exists.');
+      }
       await DB.prepare('INSERT OR REPLACE INTO release_mail_picks (cal_id, resp_ids, by_email, at) VALUES (?, ?, ?, ?)').bind(cal.id, JSON.stringify(ids), s.email, Date.now()).run();
-    } else await DB.prepare('DELETE FROM release_mail_picks WHERE cal_id = ?').bind(cal.id).run();
-    await audit(`Release emails: ${ids.length ? 'chose the Release Form' + (ids.length > 1 ? 's' : '') : 'back to automatic Release Form'} for ${cal.artist ? cal.artist + ' - ' : ''}${cal.title}`);
+    }
+    await audit(`Release emails: ${b.auto === true ? 'back to automatic Release Forms' : ids.length ? 'chose the Release Form' + (ids.length > 1 ? 's' : '') : 'removed all Release Forms'} for ${cal.artist ? cal.artist + ' - ' : ''}${cal.title}`);
     await runReleaseMails(env).catch(e => console.error('release mails', e));
     return { ok: true };
   }

@@ -3989,7 +3989,7 @@
   let calMail = null;
   const calMailEdit = new Set(), calMailMod = new Set();   // abiertos (puntitos) · en «Edit»
   // solo los owners (el resto del equipo no ve nada de los correos; tampoco al probar un rol)
-  const loadCalMail = async () => { calMail = calData && !calData.mixOnly && isOwnerNow() ? await api('GET', '/api/calendar/mails').catch(() => null) : null; };
+  const loadCalMail = async () => { calMail = calData && !calData.mixOnly ? await api('GET', '/api/calendar/mails').catch(() => null) : null; };
   const calCanEdit = () => !!calData?.canEdit && can('calendar', 'edit');
   const calMixOnly = () => preview ? !!preview.perms?.calendar?.mixtapes : !!calData?.mixOnly;
   async function loadCalendar() {
@@ -4119,7 +4119,7 @@
     }
   }
   const calMailOf = x => {
-    if (!calMail?.on || x.kind !== 'release' || !isOwnerNow()) return null;
+    if (!calMail?.on || x.kind !== 'release') return null;
     const m = calMail.items.find(i => i.id === x.id);
     // releases que ya salieron: solo si se les envió algo
     return !m || (m.left < 0 && !Object.values(m.kinds).some(k => k.s === 'sent' || k.s === 'failed')) ? null : m;
@@ -4131,8 +4131,9 @@
     if (!m) return '';
     const parts = Object.entries(CM_LABEL).map(([k, l]) => { const st = m.kinds[k] || {}, [c, t] = calMailState(k, st); return { k, c: st.s === 'sent' ? 'sent' : c, tip: `${l}: ${t.replace(/&#39;|&rsquo;/g, '’')}${st.error ? ' (' + st.error + ')' : ''}` }; });
     // falta el Release Form de alguien: un «!» rojo delante de los puntitos (siempre, falten los días que falten)
-    const miss = m.off ? '' : !m.to.length ? 'No Release Form found — click to choose it' : m.missing?.length ? `No Release Form for ${m.missing.join(', ')} — click to choose it` : '';
-    const tip = m.off ? 'Emails off for this release — click to turn them on' : (miss ? miss + '\n' : '') + parts.map(p => p.tip).join('\n') + (m.to.length ? '\nTo ' + m.to.map(t => t.name || t.email).join(', ') : '');
+    const own = isOwnerNow(), pick = own ? ' — click to choose it' : '';
+    const miss = m.off ? '' : !m.to.length ? 'No Release Form found' + pick : m.missing?.length ? `No Release Form for ${m.missing.join(', ')}` + pick : '';
+    const tip = m.off ? 'Emails off for this release' + (own ? ' — click to turn them on' : '') : (miss ? miss + '\n' : '') + parts.map(p => p.tip).join('\n') + (m.to.length ? '\nTo ' + m.to.map(t => t.name || t.email).join(', ') : '');
     // sin el email de algún artista: los puntitos que aún no se han enviado, en rojo · apagados para este release: grises
     return `<button type="button" class="cm-dots${miss ? ' is-missing' : ''}${m.off ? ' is-off' : ''}" data-cal-act="mail-edit" title="${esc(tip)}" aria-label="Release emails: ${esc(tip.replace(/\n/g, ' · '))}">${parts.map(p => `<i class="${p.c === 'sent' ? 'sent' : m.off ? 'off' : miss ? 'bad' : p.c}"></i>`).join('')}</button>`;
   }
@@ -4141,7 +4142,7 @@
     if (!m) return '';
     /* sale (en el hueco de la fila, junto a los puntitos) si hay que hacer algo (falta un Release Form, ya a 45 días o menos)
        o al pulsar los puntitos. «Edit»: quitar cualquier Release Form (también los encontrados solos) y elegir los buenos */
-    const ed = calCanEdit(), mod = ed && calMailMod.has(x.id);
+    const ed = calCanEdit() && isOwnerNow(), mod = ed && calMailMod.has(x.id);
     const open = calMailEdit.has(x.id) || mod || (!m.off && (!m.to.length || m.missing?.length) && ed && m.left <= 45);
     if (!open) return '';
     // apagados solo para este release: una línea y el botón para encenderlos

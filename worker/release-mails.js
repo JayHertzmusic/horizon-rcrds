@@ -247,8 +247,9 @@ function stateOf(kind, it, left, rec, ctx) {
 }
 export async function releaseMailsApi(req, env, s, can, audit) {
   const DB = env.DB, m = req.method;
-  // solo los owners: el resto del equipo ni los ve
-  if (!s.owner || s.sync) throw new RelMailError(403, 'Only owners can see the release emails.');
+  /* quien ve el calendario de releases ve los puntitos (sin los emails); solo los owners cambian algo */
+  if (s.sync || !can('view') || (!s.owner && s.perms?.calendar?.mixtapes)) throw new RelMailError(403, 'Your role can’t see the release emails.');
+  if (m !== 'GET' && !s.owner) throw new RelMailError(403, 'Only owners can change the release emails.');
   if (m === 'GET') {
     const cfg = await getCfg(DB), now = madrid();
     // el panel enseña los 3 correos de todos los releases que vienen (aunque falten meses), no solo los de los próximos 45 días
@@ -259,10 +260,10 @@ export async function releaseMailsApi(req, env, s, can, audit) {
       const left = dayDiff(now.date, it.date), { to, picked, missing } = recipients(it, resps, picks), p = presaveFor(it, ps);
       const ctx = { to, presave: !!(p && p.at >= cfg.since), link: releaseLink(it, rels) || (now.hour >= LATE ? p?.link || '' : '') };
       const kinds = Object.fromEntries(KINDS.map(k => [k, stateOf(k, it, left, recs.find(r => r.cal_id === it.id && r.kind === k), ctx)]));
-      return { id: it.id, date: it.date, left, to: to.map(x => ({ name: x.name, email: x.email, resp: x.resp, track: x.track, how: x.how })), picked, missing, kinds, off: off.has(String(it.id)) };
+      return { id: it.id, date: it.date, left, to: to.map(x => s.owner ? { name: x.name, email: x.email, resp: x.resp, track: x.track, how: x.how } : { name: x.name, email: '', resp: x.resp, track: x.track, how: x.how }), picked, missing, kinds, off: off.has(String(it.id)) };
     });
     // para el desplegable: los Release Forms (más nuevos primero)
-    const forms = can('edit') ? resps.slice(0, 300).map(r => ({ id: r.id, artist: String(r.artist || '').slice(0, 80), track: String(r.track || '').slice(0, 80), email: String(r.email || '').slice(0, 120) })) : [];
+    const forms = s.owner ? resps.slice(0, 300).map(r => ({ id: r.id, artist: String(r.artist || '').slice(0, 80), track: String(r.track || '').slice(0, 80), email: String(r.email || '').slice(0, 120) })) : [];
     return { on: cfg.on, items: out, forms };
   }
   if (m === 'POST') {

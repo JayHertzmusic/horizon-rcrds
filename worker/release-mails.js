@@ -282,6 +282,7 @@ export async function releaseMailsApi(req, env, s, can, audit) {
     const name = `${cal.artist ? cal.artist + ' - ' : ''}${cal.title}`;
     // apagar / encender los correos solo de este release
     if (typeof b.off === 'boolean') {
+      if (!s.owner) throw new RelMailError(403, 'Only owners can turn the emails on or off for a release.');
       const off = await getOff(DB);
       if (b.off) off.add(String(cal.id)); else off.delete(String(cal.id));
       await DB.prepare("INSERT OR REPLACE INTO panel_settings (key, value) VALUES ('relmail_off', ?)").bind(JSON.stringify([...off])).run();

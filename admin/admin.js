@@ -4146,7 +4146,7 @@
     if (!open) return '';
     // apagados solo para este release: una línea y el botón para encenderlos
     // el interruptor (como el de arriba, en pequeño): encender / apagar los correos solo de este release
-    const sw = on => ed ? `<button type="button" class="pub-sw cm-sw${on ? ' on' : ''}" data-cal-act="mail-off" aria-pressed="${on}" title="${on ? 'This release gets its emails. Click to turn them off for this release only.' : 'No emails for this release. Click to turn them on.'}"><span class="pub-knob" aria-hidden="true"></span>${on ? 'On' : 'Off'}</button>` : '';
+    const sw = on => isOwnerNow() ? `<button type="button" class="pub-sw cm-sw${on ? ' on' : ''}" data-cal-act="mail-off" aria-pressed="${on}" title="${on ? 'This release gets its emails. Click to turn them off for this release only.' : 'No emails for this release. Click to turn them on.'}"><span class="pub-knob" aria-hidden="true"></span>${on ? 'On' : 'Off'}</button>` : '';
     if (m.off) return `<span class="cal-mail"><span class="cm-row"><span class="cm-to">Emails off for this release</span>${sw(false)}</span></span>`;
     const chips = Object.entries(CM_LABEL).map(([k, l]) => { const [c, t] = calMailState(k, m.kinds[k] || {}); const err = m.kinds[k]?.error; return `<span class="cm-k ${c}"${err ? ` title="${esc(err)}"` : ''}><i>${l}</i>${t}</span>`; }).join('');
     const HOW = { title: 'found automatically', artist: 'their newest Release Form (other title)', picked: 'chosen by hand' };
@@ -4229,7 +4229,7 @@
     if (a === 'mail-done') { calMailMod.delete(id); render(); return; }
     if (a === 'mail-auto') { await calMailSave(id, null); return; }
     if (a === 'mail-off') {
-      const m = calMail?.items.find(i => i.id === id); if (!m) return;
+      const m = calMail?.items.find(i => i.id === id); if (!m || !isOwnerNow()) return;
       const off = !m.off;
       if (off && !await confirmBox('Turn off the release emails for this release only? Its artists won’t get them until you turn them on again.', 'Turn off')) return;
       busy = true;

@@ -533,11 +533,19 @@ function scPlayer(url, ui) {
   function load() {
     if (ready) return ready;
     return ready = new Promise((ok, ko) => {
-      const go = () => {
+      const go = async () => {
+        // The player does not accept short links (on.soundcloud.com/…): SoundCloud's oEmbed turns them into the track's real address
+        let src = url;
+        if (/^https?:\/\/(on\.soundcloud\.com|snd\.sc)\//i.test(url)) {
+          try {
+            const o = await (await fetch(`https://soundcloud.com/oembed?format=json&url=${encodeURIComponent(url)}`)).json();
+            src = new URL((String(o.html).match(/src="([^"]+)"/) || [])[1].replace(/&amp;/g, '&')).searchParams.get('url') || url;
+          } catch { /* if it fails, try the link as it is */ }
+        }
         const f = frame = document.createElement('iframe');
         f.allow = 'autoplay'; f.title = 'SoundCloud player';
         f.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:-10px;opacity:0;pointer-events:none;border:0';
-        f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&visual=false`;
+        f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(src)}&auto_play=false&visual=false`;
         document.body.appendChild(f);
         widget = SC.Widget(f);
         widget.bind(SC.Widget.Events.READY, () => { widget.getDuration(d => { duration = d / 1000; ui.dur.textContent = fmtTime(duration); }); ok(); });

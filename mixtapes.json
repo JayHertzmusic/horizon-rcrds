@@ -1,5 +1,15 @@
 [
   {
+    "id": "mix012",
+    "number": "#012",
+    "title": "HORIZON RCRDS Mixtape #012",
+    "artist": "Jay Hertz",
+    "image": "mix012.jpg",
+    "color": "#a25cd1",
+    "preview": "mix012.mp3",
+    "soundcloud_link": "https://soundcloud.com/horizonirecords/horizon-mix-tape-by-jay-hertz"
+  },
+  {
     "id": "mix011",
     "number": "#011",
     "title": "HORIZON RCRDS Mixtape #011",

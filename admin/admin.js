@@ -2317,7 +2317,7 @@
   const respEmail = (f, r) => { const x = f.fields.find(q => q.type === 'email' && /@/.test(String(r.data[q.id] || ''))); return x ? String(r.data[x.id]).trim() : ''; };
   const coArtists = r => Array.isArray(r.data?._artists) ? r.data._artists.filter(x => x && x.name) : [];
   const respEmails = (f, r) => [respEmail(f, r), ...coArtists(r).map(x => x.email)].filter(Boolean);
-  /* las respuestas, en orden. Collab (demos): arriba cada artista con su email (Artist 1, Artist 2…), luego el resto (track, link…) */
+  /* las respuestas, en orden. Collab (demos): como una demo normal, con Artist 1 Name, Artist 2 Name… y Artist 1 Email, Artist 2 Email… */
   function respRows(f, r, qs, q) {
     const row = (label, html) => `<dt>${esc(label)}</dt><dd>${html}</dd>`;
     const co = coArtists(r);
@@ -2328,8 +2328,10 @@
     let main = String(aq ? r.data[aq.id] || '' : '');
     for (const x of [...co].reverse()) { const tail = ' & ' + x.name; if (main.endsWith(tail)) main = main.slice(0, -tail.length); }
     const who = [{ name: main, email: eq ? r.data[eq.id] : '' }, ...co];
-    const artists = who.map((x, i) => row(`Artist ${i + 1}`, `<span class="resp-artist"><b>${mark(esc(x.name || '—'), q)}</b><span>${mark(esc(x.email || '—'), q)}</span></span>`)).join('');
-    return artists + qs.filter(x => x !== aq && x !== eq).map(x => row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
+    // igual que una demo normal (mismo orden y aspecto): «Artist Name» pasa a Artist 1 Name, Artist 2 Name… y «Contact Email» a Artist 1 Email…
+    return qs.map(x => x === aq ? who.map((w, i) => row(`Artist ${i + 1} Name`, mark(esc(w.name || '—'), q))).join('')
+      : x === eq ? who.map((w, i) => row(`Artist ${i + 1} Email`, mark(answerHtml(w.email || ''), q))).join('')
+      : row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
   }
   const fillTpl = (txt, f, r) => { const w = respWho(f, r); return String(txt || '').replace(/\{artist\}/gi, w.who || 'there').replace(/\{track\}/gi, w.what || 'your track'); };
   const replyLabel = rp => rp ? `${rp.kind === 'accept' ? 'Accepted' : 'Rejected'}` : '';

@@ -13,6 +13,7 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
+    // (una dirección que no existe la contesta el Worker con 404.html; con "404-page" el Worker no llegaba a ver /forms/…, /sign/… ni /download/…)
     "not_found_handling": "none",
     // Estas rutas pasan siempre por el servidor: datos, API y archivos que el panel puede sustituir
     "run_worker_first": ["/api/*", "/releases.json", "/mixtapes.json", "/playlists.json", "/sync-ignore.json", "/assets/release_preview.mp3", "/assets/logo.png", "/assets/favicon_icon.png"]

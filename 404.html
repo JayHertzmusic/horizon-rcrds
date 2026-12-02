@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Page not found | HORIZON RCRDS</title>
+  <link rel="icon" type="image/png" href="/assets/favicon_icon.png" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* Dirección que no existe: el mismo aviso que «Release not found», con su salida a la portada y al catálogo */
+    :root { --accent-color: #ffffff; --accent-color-rgb: 255, 255, 255; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: #0a0a0a; color: #e5e7eb; font-family: 'Barlow', sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+    .logo { display: block; margin: 0 auto 42px; }
+    .logo img { height: 50px; width: auto; filter: drop-shadow(0 0 7px rgba(255,255,255,.75)) drop-shadow(0 0 18px rgba(255,255,255,.35)); }
+    .label-tag { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 20px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent-color); }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-color); box-shadow: 0 0 8px rgba(var(--accent-color-rgb), 0.7); animation: pulse-dot 2s ease-in-out infinite; flex-shrink: 0; }
+    @keyframes pulse-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    h1 { font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: clamp(2.7rem, 9vw, 6.4rem); line-height: 0.9; margin: 0;
+      background: linear-gradient(160deg, #ffffff 0%, #a0b4cc 55%, var(--accent-color) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    p { font-size: 0.8rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: #9ca3af; margin: 18px 0 0; }
+    .acts { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 30px; }
+    .btn-outline { display: inline-flex; align-items: center; gap: 10px; color: var(--accent-color); font-weight: 700; font-size: 0.65rem; letter-spacing: 0.25em; text-transform: uppercase; padding: 12px 22px; border-radius: 3px; border: 1px solid rgba(var(--accent-color-rgb), 0.5); text-decoration: none; transition: background 0.25s, box-shadow 0.25s, transform 0.2s; }
+    .btn-outline:hover { background: rgba(var(--accent-color-rgb), 0.1); box-shadow: 0 0 20px rgba(var(--accent-color-rgb), 0.3); transform: translateY(-1px); }
+    @media (prefers-reduced-motion: reduce) { .pulse-dot { animation: none; } }
+  </style>
+</head>
+<body>
+  <a class="logo" href="/" aria-label="HORIZON RCRDS — home"><img src="/assets/logo.png" alt="HORIZON RCRDS" /></a>
+  <div class="label-tag"><span class="pulse-dot"></span><span>Error 404</span></div>
+  <h1>PAGE NOT FOUND</h1>
+  <p>This page doesn't exist or is no longer available.</p>
+  <div class="acts">
+    <a class="btn-outline" href="/catalogue"><i class="fa-solid fa-arrow-right"></i> Full catalogue</a>
+    <a class="btn-outline" href="/"><i class="fa-solid fa-arrow-left"></i> Home</a>
+  </div>
+</body>
+</html>

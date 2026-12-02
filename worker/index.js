@@ -889,7 +889,13 @@ export default {
         const a = p.match(/^\/assets\/([\w-][\w.-]{0,80})$/);
         if (a) return await serveFile(decodeURIComponent(a[1]), req, env);
       }
-      return env.ASSETS.fetch(req);
+      const res = await env.ASSETS.fetch(req);
+      // dirección que no existe (enlace mal escrito, página quitada): la página 404 de la web en vez de una página en blanco
+      if (res.status === 404 && (req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/assets/')) {
+        const page = await env.ASSETS.fetch(new Request(new URL('/404', url)));
+        if (page.ok) return new Response(req.method === 'HEAD' ? null : page.body, { status: 404, headers: page.headers });
+      }
+      return res;
     } catch (e) {
       if (e instanceof HttpError || e instanceof FormError || e instanceof ContractError || e instanceof CalendarError || e instanceof ChainError || e instanceof MailError || e instanceof TracksError || e instanceof StreamError || e instanceof RelMailError) return fail(e.status, e.message);
       console.error(e);

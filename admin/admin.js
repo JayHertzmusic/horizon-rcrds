@@ -460,7 +460,7 @@
     });
   }
   // menú: grupos e iconos
-  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log']]];
+  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'links', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log']]];
   const NAV_ICONS = {
     home: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
     releases: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
@@ -474,11 +474,13 @@
     chain: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.5v2.5"/>',
     team: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.3" r="2.5"/><path d="M15.8 14.6c2.3.1 4 1.7 4.6 4.6"/>',
     stream: '<circle cx="12" cy="12" r="2.2"/><path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.2 18.8a9.6 9.6 0 0 1 0-13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/>',
+    links: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
     log: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/>',
   };
   const navIcon = id => `<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[id] || '<circle cx="12" cy="12" r="3"/>'}</svg>`;
   function shell(inner) {
-    const tab = (id, label) => `<button type="button" class="tab${view === id || (editing && editing.view === id) ? ' is-on' : ''}" data-view="${id}">${navIcon(id)}<span class="tab-l">${label}</span>${id === 'forms' ? (() => { const n = badgeCount(); return `<span class="nbadge" id="forms-badge" ${n ? '' : 'hidden'}><span class="nb-n${n === 1 ? ' one' : ''}">${n > 99 ? '99+' : n}</span></span>`; })() : ''}${id === 'contracts' ? (() => { if (!ctPolled) { ctPolled = true; setTimeout(checkContracts, 0); } const n = ctBadgeCount(); return `<span class="nbadge" id="ct-badge" ${n ? '' : 'hidden'}><span class="nb-n${n === 1 ? ' one' : ''}">${n > 99 ? '99+' : n}</span></span>`; })() : ''}</button>`;
+    const onLinks = view === 'forms' && formOpen?.mode === 'links';
+    const tab = (id, label) => `<button type="button" class="tab${(id === 'links' ? onLinks : id === 'forms' ? view === id && !onLinks : view === id) || (editing && editing.view === id) ? ' is-on' : ''}" data-view="${id}">${navIcon(id)}<span class="tab-l">${label}</span>${id === 'forms' ? (() => { const n = badgeCount(); return `<span class="nbadge" id="forms-badge" ${n ? '' : 'hidden'}><span class="nb-n${n === 1 ? ' one' : ''}">${n > 99 ? '99+' : n}</span></span>`; })() : ''}${id === 'contracts' ? (() => { if (!ctPolled) { ctPolled = true; setTimeout(checkContracts, 0); } const n = ctBadgeCount(); return `<span class="nbadge" id="ct-badge" ${n ? '' : 'hidden'}><span class="nb-n${n === 1 ? ' one' : ''}">${n > 99 ? '99+' : n}</span></span>`; })() : ''}</button>`;
     const u = preview?.who ? { ...auth.user, ...preview.who } : auth.user, names = { releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream' };
     const initials = (u.name || u.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('');
     return `
@@ -490,9 +492,10 @@
         <nav class="tabs" aria-label="Sections">
           ${(() => {
             const vs = ORDER().filter(canTab); if (canMail()) { const i = vs.indexOf('forms'); vs.splice(i < 0 ? vs.length : i, 0, 'mail'); }
+            if (vs.includes('forms')) { if (linksForm()) vs.splice(vs.indexOf('forms') + 1, 0, 'links'); else if (!formsData && !formsErr) setTimeout(loadForms, 0); }
             if (vs.includes('player')) vs.splice(vs.indexOf('player'), 1);   // Player: desde Home (solo owners)
             if (MODE === 'admin' && u.owner && !preview) vs.push('chain', 'team', 'log');
-            const label = v => v === 'mail' ? 'Mail' : v === 'team' ? 'Team' : v === 'log' ? 'History' : names[v];
+            const label = v => v === 'links' ? 'Links' : v === 'mail' ? 'Mail' : v === 'team' ? 'Team' : v === 'log' ? 'History' : names[v];
             const left = [...vs];
             const out = NAV_GROUPS.map(([g, ids]) => { const mine = left.filter(v => ids.includes(v)); mine.forEach(v => left.splice(left.indexOf(v), 1)); return mine.length ? `<p class="tab-g">${g}</p>${mine.map(v => tab(v, label(v))).join('')}` : ''; }).join('');
             return (hasHome() ? tab('home', 'Home') : '') + out + left.map(v => tab(v, label(v))).join('');
@@ -1874,6 +1877,11 @@
     if (!t || busy) return;
     if (t.dataset.view) {
       if (t.dataset.view === 'stream' && view === 'stream') { streamShown = true; streamSync(); return; }
+      if (t.dataset.view === 'links') {
+        const lf = linksForm(); if (!lf || (view === 'forms' && formOpen?.mode === 'links' && formOpen.id === lf.id)) return;
+        if (!await leaveOk()) return;
+        filter = ''; go('forms'); openLinks(lf.id); return;
+      }
       if (t.dataset.view === view && !editing && !formOpen && !ctOpen && !calOpen) return;
       if (!await leaveOk()) return;
       filter = ''; go(t.dataset.view);
@@ -2247,7 +2255,10 @@
     catch (e) { formsErr = e.message; if (e.status === 401) { formsLoading = false; logout(e.message); return; } }
     formsLoading = false;
     if (view === 'forms') render();
+    else if (linksForm()) { const tmp = document.createElement('div'); tmp.innerHTML = shell(''); const n = tmp.querySelector('.tabs'), cur = $('.top .tabs'); if (n && cur) cur.replaceWith(n); }   // solo el menú: no toca lo que se está editando
   }
+  // Formulario privado (Release Form) cuyos personal links se abren desde la pestaña "Links" del menú
+  const linksForm = () => preview ? null : (formsData?.forms || []).find(f => f.invite && canEditForm(f)) || null;
   const publicUrl = f => `${location.origin}/forms/${f.slug}`;
   function formsPage() {
     if (!formsData) {

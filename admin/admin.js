@@ -2658,6 +2658,13 @@
         ${list.length > o.show ? `<div class="lk-more"><button type="button" class="btn ghost" data-lk="more">Show more (${list.length - o.show})</button></div>` : ''}` : '<p class="info lk-empty">No links here.</p>'}`;
   }
   document.addEventListener('input', e => { if (e.target.closest?.('#lk-new')) e.target.removeAttribute('aria-invalid'); });
+  // Send again: el artista sin marcar queda apagado (no se edita ni se envía)
+  document.addEventListener('change', e => {
+    if (!e.target.matches?.('#rf-send input.rf-to')) return;
+    const fld = e.target.closest('.field'), inp = fld?.querySelector('input[name=n]');
+    if (!inp) return;
+    inp.disabled = !e.target.checked; fld.classList.toggle('rf-off', !e.target.checked); inp.removeAttribute('aria-invalid');
+  });
   document.addEventListener('submit', async e => {
     if (e.target.id !== 'lk-new') return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -2764,7 +2771,7 @@
     if (fm.id !== 'rf-send') return;
     e.preventDefault(); e.stopImmediatePropagation();
     const btn = fm.querySelector('[type=submit]'), ins = [...fm.querySelectorAll('input[name=n]')];
-    const empty = ins.find(x => !x.value.trim());
+    const empty = ins.find(x => !x.disabled && !x.value.trim());
     if (empty) { empty.setAttribute('aria-invalid', 'true'); empty.focus(); toast('Write the name of every artist'); return; }
     if (busy || !formOpen?.id) return;
     const fid = formOpen.id, rid = Number(fm.dataset.rid);
@@ -2772,7 +2779,7 @@
     try {
       const again = !!fm.dataset.again, tos = [...fm.querySelectorAll('input[name=to]')], only = tos.length ? tos.filter(x => x.checked).map(x => Number(x.value)) : ins.map((_, i) => i);
       if (!only.length) { toast('Choose at least one artist'); btn.disabled = false; btn.textContent = 'Send'; return; }
-      const r = await api('POST', `/api/forms/${encodeURIComponent(fid)}/rfsend/${rid}`, { names: ins.map(x => x.value.trim()), again, only });
+      const r = await api('POST', `/api/forms/${encodeURIComponent(fid)}/rfsend/${rid}`, { names: ins.map(x => x.value.trim() || x.defaultValue.trim() || 'Artist'), again, only });
       const x = formOpen?.id === fid && formOpen.responses.find(y => y.id === rid);
       if (x?.reply) x.reply.rf = r.rf;
       closeSheet(); toast(only.length > 1 ? 'Release Form sent to every artist' : only.length < ins.length ? `Release Form sent to ${ins[only[0]].value.trim()}` : 'Release Form sent');

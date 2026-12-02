@@ -2318,16 +2318,21 @@
   const coArtists = r => Array.isArray(r.data?._artists) ? r.data._artists.filter(x => x && x.name) : [];
   const respEmails = (f, r) => [respEmail(f, r), ...coArtists(r).map(x => x.email)].filter(Boolean);
   /* las respuestas, en orden. Collab (demos): como una demo normal, con Artist 1 Name, Artist 2 Name… y Artist 1 Email, Artist 2 Email… */
+  // los artistas de una respuesta (nombre + email), el 1 primero. El nombre del artista guarda a todos («A & B»): el 1 es lo que queda sin los demás
+  function respArtists(f, r, qs = f.fields) {
+    const co = coArtists(r);
+    const eq = f.fields.find(x => x.type === 'email' && /@/.test(String(r.data[x.id] || '')));
+    const aq = qs.find(x => x !== eq && x.type !== 'email' && x.type !== 'section' && /artist/i.test(x.label || ''));
+    let main = String(aq ? r.data[aq.id] || '' : '').trim();
+    for (const x of [...co].reverse()) { const tail = ' & ' + x.name; if (main.endsWith(tail)) main = main.slice(0, -tail.length); }
+    return { aq, eq, who: [{ name: main, email: eq ? String(r.data[eq.id] || '') : '' }, ...co] };
+  }
+  // el Release Form (formulario privado con enlaces personales), si puedes crear sus enlaces
+  const rfLinksForm = () => { const rf = (formsData?.forms || []).find(x => x.slug === 'release-form'); return rf && rf.invite && canEditForm(rf) && !preview ? rf : null; };
   function respRows(f, r, qs, q) {
     const row = (label, html) => `<dt>${esc(label)}</dt><dd>${html}</dd>`;
-    const co = coArtists(r);
-    if (!co.length) return qs.map(x => row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
-    const eq = f.fields.find(x => x.type === 'email' && /@/.test(String(r.data[x.id] || '')));
-    const aq = qs.find(x => x !== eq && x.type !== 'email' && /artist/i.test(x.label || ''));
-    // el nombre del artista guarda a todos («A & B»): el principal es lo que queda sin los demás
-    let main = String(aq ? r.data[aq.id] || '' : '');
-    for (const x of [...co].reverse()) { const tail = ' & ' + x.name; if (main.endsWith(tail)) main = main.slice(0, -tail.length); }
-    const who = [{ name: main, email: eq ? r.data[eq.id] : '' }, ...co];
+    if (!coArtists(r).length) return qs.map(x => row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
+    const { aq, eq, who } = respArtists(f, r, qs);
     // igual que una demo normal (mismo orden y aspecto): «Artist Name» pasa a Artist 1 Name, Artist 2 Name… y «Contact Email» a Artist 1 Email…
     return qs.map(x => x === aq ? who.map((w, i) => row(`Artist ${i + 1} Name`, mark(esc(w.name || '—'), q))).join('')
       : x === eq ? who.map((w, i) => row(`Artist ${i + 1} Email`, mark(answerHtml(w.email || ''), q))).join('')
@@ -2371,7 +2376,7 @@
           ${respOpen(r, rs) ? `<dl>${respRows(f, r, qs, q)}</dl>` : ''}
           ${respOpen(r, rs) && canReply(f) ? `<div class="resp-reply">
             <span class="muted sm-txt">${r.reply ? `${replyLabel(r.reply)} by ${esc(r.reply.by_name || '')} · ${esc(fmtDate(r.reply.at))} — email sent` : respEmail(f, r) ? `Reply to ${esc(respEmails(f, r).join(', '))}` : 'No email address in this response'}</span>
-            ${r.reply ? '' : `<span class="resp-btns"><button type="button" class="btn ghost sm acc-txt" data-act="resp-reply" data-kind="accept" ${respEmail(f, r) ? '' : 'disabled'}>Accept</button><button type="button" class="btn ghost sm danger-txt" data-act="resp-reply" data-kind="reject" ${respEmail(f, r) ? '' : 'disabled'}>Reject</button></span>`}
+            ${r.reply ? (r.reply.kind === 'accept' && rfLinksForm() ? '<span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-links" title="Create their personal Release Form links with the artist names of this demo">Release Form links</button></span>' : '') : `<span class="resp-btns"><button type="button" class="btn ghost sm acc-txt" data-act="resp-reply" data-kind="accept" ${respEmail(f, r) ? '' : 'disabled'}>Accept</button><button type="button" class="btn ghost sm danger-txt" data-act="resp-reply" data-kind="reject" ${respEmail(f, r) ? '' : 'disabled'}>Reject</button></span>`}
           </div>` : ''}
         </article>`;
   }
@@ -2732,6 +2737,29 @@
       openLinks(formOpen.id, { filter: formOpen.filter, q: formOpen.q, show: formOpen.show, made: formOpen.made, madeHidden: formOpen.madeHidden, links: formOpen.links, openLinks: formOpen.openLinks, sel: formOpen.sel });
     } catch (x) { toast(x.message); }
   });
+  // enlaces del Release Form creados desde una demo aceptada: se enseñan en la misma ventana (nombre · enlace · Copy)
+  let rfMade = null;
+  document.addEventListener('submit', async e => {
+    const fm = e.target;
+    if (fm.id !== 'rf-links') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const rf = rfLinksForm(), btn = fm.querySelector('[type=submit]'), ins = [...fm.querySelectorAll('input[name=n]')];
+    const empty = ins.find(x => !x.value.trim());
+    if (empty) { empty.setAttribute('aria-invalid', 'true'); empty.focus(); toast('Write the name of every artist'); return; }
+    if (!rf || busy) return;
+    const names = ins.map(x => x.value.trim());
+    busy = true; btn.disabled = true;
+    try {
+      const r = await api('POST', `/api/forms/${encodeURIComponent(rf.id)}/links`, { note: names[0], ...(names.length > 1 ? { collab: names.slice(1) } : {}) });
+      rfMade = r.links?.length ? r.links : [{ note: names[0], url: r.url }];
+      const txt = rfMade.length > 1 ? rfMade.map(x => `${x.note}: ${x.url}`).join('\n') : rfMade[0].url;
+      try { await navigator.clipboard.writeText(txt); } catch { /* se copia con los botones */ }
+      sheet(`<div class="sheet-head"><h2>Release Form link${rfMade.length > 1 ? 's' : ''}</h2><button type="button" class="btn ghost sm" data-act="sheet-x">Close</button></div>
+        <p class="info sm-txt">Created and copied. They’re also in Release Form → Generate link.</p>
+        <div class="lk-made">${rfMade.map((x, i) => `<div class="lk-made-row"><span class="lk-made-name">${esc(x.note || 'Artist')}</span><span class="lk-made-url" title="${esc(x.url)}">${esc(String(x.url).replace(/^https?:\/\//, ''))}</span><button type="button" class="btn ghost sm" data-act="rf-copy" data-i="${i}">Copy</button><span></span></div>`).join('')}</div>
+        ${rfMade.length > 1 ? '<div class="confirm-actions"><button type="button" class="btn primary" data-act="rf-copy" data-i="all">Copy all</button></div>' : ''}`);
+    } catch (x) { toast(x.message); btn.disabled = false; } finally { busy = false; }
+  });
   document.addEventListener('submit', async e => {
     const fm = e.target;
     if (fm.id !== 'reply-send' && fm.id !== 'reply-tpl') return;
@@ -2847,6 +2875,21 @@
         <div class="field"><label for="rp-body">Message</label><textarea id="rp-body" name="body" rows="11" maxlength="5000">${esc(fillTpl(tpl.body, f, r))}</textarea></div>
         <div class="confirm-actions"><button type="submit" class="btn ${kind === 'accept' ? 'primary' : 'danger'}">Send email</button></div>
       </form>`);
+    } else if (act === 'resp-rf-links') {
+      // demo aceptada: los enlaces del Release Form con los nombres de esta demo ya puestos (se pueden retocar), sin escribirlos
+      const f = formsData.forms.find(x => x.id === formOpen.id), r = formOpen.responses.find(x => x.id === Number(t.closest('[data-resp]').dataset.resp));
+      if (!f || !r || !rfLinksForm()) return;
+      const who = respArtists(f, r).who.filter(w => w.name).slice(0, 3);
+      sheet(`<form id="rf-links" novalidate>
+        <div class="sheet-head"><h2>Release Form links</h2><button type="button" class="btn ghost sm" data-act="sheet-x">Close</button></div>
+        <p class="info sm-txt">One personal link per artist (works once, for 30 days). The names come from this demo — change them if needed.</p>
+        ${(who.length ? who : [{ name: '' }]).map((w, i) => `<div class="field"><label for="rfl-${i}">Artist ${i + 1}</label><input id="rfl-${i}" name="n" maxlength="120" value="${esc(w.name)}" autocomplete="off"></div>`).join('')}
+        <div class="confirm-actions"><button type="submit" class="btn primary">Generate link${who.length > 1 ? 's' : ''}</button></div>
+      </form>`);
+    } else if (act === 'rf-copy') {
+      const ls = rfMade || [], i = t.dataset.i, txt = i === 'all' ? ls.map(x => `${x.note}: ${x.url}`).join('\n') : ls[Number(i)]?.url;
+      if (!txt) return;
+      try { await navigator.clipboard.writeText(txt); toast(i === 'all' ? 'Links copied' : 'Link copied'); } catch { toast('Copy it by hand'); }
     } else if (act === 'reply-tpl') {
       const f = formsData.forms.find(x => x.id === formOpen.id);
       if (!f) return;

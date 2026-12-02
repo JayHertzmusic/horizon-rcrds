@@ -122,13 +122,22 @@ export function byArtist(it, resps, found) {
 function recipients(it, resps, picks) {
   const pick = picks.get(it.id);
   const found = pick ? [] : matchResponses(it, resps);
-  const list = pick ? resps.filter(r => pick.includes(r.id)) : found.concat(byArtist(it, resps, found));
-  const seen = new Set(), to = [];
+  const extra = pick ? [] : byArtist(it, resps, found);
+  const list = pick ? resps.filter(r => pick.includes(r.id)) : found.concat(extra);
+  const seen = new Set(), to = [], covered = new Set();
   for (const r of list) {
     const e = String(r.email || '').trim().toLowerCase();
-    if (EMAIL.test(e) && !seen.has(e)) { seen.add(e); to.push({ email: e, name: String(r.artist || '').trim(), resp: r.id }); }
+    if (!EMAIL.test(e)) continue;
+    names(r.artist).forEach(n => covered.add(n));
+    // how: 'title' = su Release Form de este track · 'artist' = su Release Form más reciente (otro título) · 'picked' = elegido a mano
+    if (!seen.has(e)) { seen.add(e); to.push({ email: e, name: String(r.artist || '').trim(), resp: r.id, track: String(r.track || '').trim(), how: pick ? 'picked' : extra.includes(r) ? 'artist' : 'title' }); }
   }
-  return { to, picked: !!pick };
+  // en el orden de #horizon-calendar (el artista 1 primero), no en el de los Release Forms
+  const order = names(it.artist), pos = t => { const i = names(t.name).map(n => order.indexOf(n)).filter(i => i >= 0); return i.length ? Math.min(...i) : 99; };
+  to.sort((a, b) => pos(a) - pos(b));
+  // artistas del calendario sin ningún email (se avisa en el panel)
+  const missing = String(it.artist || '').split(/\s*(?:,|&|\/|\+|\band\b|\bx\b|\bfeat\b\.?|\bft\b\.?|\bwith\b)\s*/i).map(s => s.trim()).filter(s => norm(s) && !covered.has(norm(s)));
+  return { to, picked: !!pick, missing };
 }
 async function getPicks(DB) {
   const m = new Map();
@@ -240,10 +249,10 @@ export async function releaseMailsApi(req, env, s, can, audit) {
     const recs = items.length ? (await DB.prepare(`SELECT cal_id, kind, status, tries, at, error, sent_to FROM release_mails WHERE cal_id IN (${items.map(() => '?').join(',')})`).bind(...items.map(x => x.id)).all()).results : [];
     const resps = await formResponses(DB), picks = await getPicks(DB), ps = await allPresaves(DB), rels = await siteReleases(DB);
     const out = items.map(it => {
-      const left = dayDiff(now.date, it.date), { to, picked } = recipients(it, resps, picks), p = presaveFor(it, ps);
+      const left = dayDiff(now.date, it.date), { to, picked, missing } = recipients(it, resps, picks), p = presaveFor(it, ps);
       const ctx = { to, presave: !!(p && p.at >= cfg.since), link: releaseLink(it, rels) || (now.hour >= LATE ? p?.link || '' : '') };
       const kinds = Object.fromEntries(KINDS.map(k => [k, stateOf(k, it, left, recs.find(r => r.cal_id === it.id && r.kind === k), ctx)]));
-      return { id: it.id, date: it.date, left, to: to.map(x => ({ name: x.name, email: x.email, resp: x.resp })), picked, kinds };
+      return { id: it.id, date: it.date, left, to: to.map(x => ({ name: x.name, email: x.email, resp: x.resp, track: x.track, how: x.how })), picked, missing, kinds };
     });
     // para el desplegable: los Release Forms (más nuevos primero)
     const forms = can('edit') ? resps.slice(0, 300).map(r => ({ id: r.id, artist: String(r.artist || '').slice(0, 80), track: String(r.track || '').slice(0, 80), email: String(r.email || '').slice(0, 120) })) : [];

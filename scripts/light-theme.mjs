@@ -96,7 +96,7 @@ html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }
 html.light .cm-dots i.ok { box-shadow: inset 0 0 0 1.5px #22c55e; }
 html.light .cm-dots i.warn { box-shadow: none; }
 html.light .cm-dots i.bad { box-shadow: 0 0 6px rgba(239, 68, 68, .6); }
-html.light .hm-me { -webkit-background-clip: text; background-clip: text; color: transparent; }
+html.light .cm-dots b { color: #fff; }html.light .hm-me { -webkit-background-clip: text; background-clip: text; color: transparent; }
 html.light .pub-sw.on .pub-knob { background: #22c55e; }
 html.light .pub-sw.on .pub-knob::after { background: #fff; }
 html.light .pub-sw.on { color: #15803d; }

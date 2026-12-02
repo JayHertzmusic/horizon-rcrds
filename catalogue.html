@@ -469,7 +469,7 @@ function buildCatCard(r, idx) {
   if (page || openUrl) {
     card.addEventListener('click', (e) => {
       if (e.target.closest('a')) return;
-      if (page) location.href = page;
+      if (page) { savePlace(); location.href = page; }
       else window.open(openUrl, '_blank', 'noopener,noreferrer');
     });
   }
@@ -576,7 +576,14 @@ async function loadCatalogue() {
     } catch (e) { /* no radio yet */ }
     if (!allMixtapes.length) view = 'releases';
 
+    /* back from a release with "Back to catalogue": the same tab, search and place as before */
+    const back = takePlace();
+    if (back) {
+      if (back.view) view = back.view;
+      if (back.q) document.getElementById('search-input').value = back.q;
+    }
     showView(view);
+    if (back && back.y) requestAnimationFrame(() => window.scrollTo({ top: back.y, behavior: 'instant' }));
 
   } catch (err) {
     console.error('[HORIZON RCRDS] catalogue fetch failed:', err);
@@ -586,15 +593,24 @@ async function loadCatalogue() {
 }
 
 /* ── Releases / Radio tabs ───────────────────── */
-/* "Back to Home" returns to the matching section of the home page (Releases or Radio).
-   Coming straight from the home page, it goes back in history so the home opens where it was left. */
+/* "Back to Home" returns to the matching section of the home page (Releases or Mixtapes), always with its #…
+   (going back in history left the home page at the very top: it does not keep its scroll position) */
 const backHome = document.getElementById('back-home');
-backHome.addEventListener('click', e => {
-  let ref = null;
-  try { ref = document.referrer ? new URL(document.referrer) : null; } catch (err) {}
-  const fromHome = ref && ref.origin === location.origin && /(^|\/)(index\.html)?$/.test(ref.pathname);
-  if (fromHome && history.length > 1) { e.preventDefault(); history.back(); }
-});
+
+/* Where the visitor was when they opened a release (tab, search, scroll): the release page's
+   "Back to catalogue" sets hz_cat_return, and the catalogue opens again right there. */
+function savePlace() {
+  try { sessionStorage.setItem('hz_cat_pos', JSON.stringify({ view, y: Math.round(scrollY), q: document.getElementById('search-input').value, at: Date.now() })); } catch (e) { /* nada */ }
+}
+function takePlace() {
+  try {
+    const go = sessionStorage.getItem('hz_cat_return') === '1';
+    sessionStorage.removeItem('hz_cat_return');
+    const p = JSON.parse(sessionStorage.getItem('hz_cat_pos') || 'null');
+    return go && p && Date.now() - p.at < 3 * 3600e3 ? p : null;
+  } catch (e) { return null; }
+}
+addEventListener('pageshow', e => { if (e.persisted) try { sessionStorage.removeItem('hz_cat_return'); } catch (x) { /* nada */ } });
 
 function showView(v) {
   view = v === 'radio' && allMixtapes.length ? 'radio' : 'releases';

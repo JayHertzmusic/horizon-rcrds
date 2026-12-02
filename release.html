@@ -464,14 +464,8 @@ const releaseHref = r => r.id ? `./release?id=${encodeURIComponent(r.id)}${FROM 
                : { href: './', label: 'Home', page: null };
   back.href = target.href;
   back.querySelector('span').textContent = target.label;
-  back.addEventListener('click', e => {
-    let ref = null;
-    try { ref = document.referrer ? new URL(document.referrer) : null; } catch (err) {}
-    if (target.page && ref && ref.origin === location.origin && target.page.test(ref.pathname) && history.length > 1) {
-      e.preventDefault();
-      history.back();
-    }
-  });
+  // al catálogo: se abre con la misma pestaña, búsqueda y sitio donde se estaba (volver atrás en el historial lo dejaba arriba)
+  if (FROM === 'catalogue') back.addEventListener('click', () => { try { sessionStorage.setItem('hz_cat_return', '1'); } catch (err) { /* nada */ } });
 })();
 
 function applyAccentColor(color) {

@@ -323,6 +323,8 @@
     html.fit #f [data-role="lnk"] { grid-column: 4 / 7; grid-row: 3; }
     html.fit #f [data-role="add"] { grid-column: 1 / 7; grid-row: 4; }
     html.fit #f > .hp { grid-row: 5; } html.fit #f > .err { grid-row: 6; } html.fit #f > .foot { grid-row: 7; }
+    /* el aviso rojo tiene su hueco siempre (vacío o no): así el form no cambia de alto ni de zoom al salir o quitarse */
+    html.fit #f > .err { min-height: 1.45em; line-height: 1.45; } html.fit #f > .err[hidden] { display: block; visibility: hidden; }
     html.fit #f.is-collab [data-role="trk"] { grid-column: 1 / 3; grid-row: 4; }
     html.fit #f.is-collab [data-role="lnk"] { grid-column: 3 / 5; grid-row: 4; }
     html.fit #f.is-collab [data-role="add"] { grid-column: 5 / 7; grid-row: 4; }

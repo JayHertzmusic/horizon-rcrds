@@ -2258,7 +2258,7 @@
     else if (linksForm()) { const tmp = document.createElement('div'); tmp.innerHTML = shell(''); const n = tmp.querySelector('.tabs'), cur = $('.top .tabs'); if (n && cur) cur.replaceWith(n); }   // solo el menú: no toca lo que se está editando
   }
   // Formulario privado (Release Form) cuyos personal links se abren desde la pestaña "Links" del menú
-  const linksForm = () => preview ? null : (formsData?.forms || []).find(f => f.invite && canEditForm(f)) || null;
+  const linksForm = () => preview ? null : visibleForms().find(f => f.invite) || null;   // quien ve el form ve sus links (crear/editar: solo con Edit)
   const publicUrl = f => `${location.origin}/forms/${f.slug}`;
   function formsPage() {
     if (!formsData) {

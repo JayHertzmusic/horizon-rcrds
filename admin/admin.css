@@ -1921,6 +1921,17 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .cal-mail .cm-k.warn { border-color: rgba(233, 196, 106, .45); color: #e9c46a; }
 .cal-mail .cm-k.bad { border-color: rgba(239, 68, 68, .5); color: #ff8a8a; }
 .cal-mail .cm-k.dim { opacity: .5; }
+/* junto a «Today»: un puntito por correo (verde enviado, rojo no enviado, amarillo reintentando, hueco pendiente) */
+.cal-left-w { display: inline-flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.cm-dots { display: inline-flex; align-items: center; gap: 5px; padding: 6px 4px; border: 0; background: none; cursor: pointer; }
+.cm-dots i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .28); }
+.cm-dots i.sent { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, .6); }
+.cm-dots i.ok { box-shadow: inset 0 0 0 1.5px #22c55e; }
+.cm-dots i.warn { background: #e9c46a; box-shadow: none; }
+.cm-dots i.bad { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, .6); }
+.cm-dots i.dim { opacity: .35; }
+.cm-dots:hover i { transform: scale(1.25); }
+.cm-dots i { transition: transform .15s; }
 .cal-mail .cm-to { white-space: normal; }
 .cal-mail .cm-to.bad { color: #ff8a8a; }
 .cal-mail .cm-link, .cal-mail .cm-x { padding: 0 2px; border: 0; background: none; color: var(--faint); font: inherit; text-decoration: underline; cursor: pointer; }

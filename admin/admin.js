@@ -4045,7 +4045,7 @@
           <span class="cal-day"><small>${b.wd}</small><b>${b.day}</b><small>${b.mon}${b.yr !== new Date().getFullYear() ? ' ' + String(b.yr).slice(2) : ''}</small></span>
           <span class="meta"><span class="cal-kicker">${x.cat ? `<span class="cal-cat">${esc(x.cat)}</span>` : ''}${CAL_KIND[x.kind] || x.kind}${x.programmed ? ' · <span class="cal-prog">Programmed</span>' : ''}</span>
             <b>${x.artist ? esc(x.artist) + ' - ' : ''}${esc(x.title)}</b>${x.note ? `<span>${esc(x.note)}</span>` : ''}${calMailLine(x)}</span>
-          <span class="cal-left">${calLeftTxt(n)}</span>
+          <span class="cal-left-w">${calMailDots(x)}<span class="cal-left">${n === 0 ? 'TODAY' : calLeftTxt(n)}</span></span>
           <span class="row-btns">${ed ? '<button type="button" class="btn ghost sm" data-cal-act="edit">Edit</button>' : ''}</span>
         </li>`;
     };
@@ -4118,13 +4118,27 @@
       default: return ['dim', '—'];
     }
   }
-  function calMailLine(x) {
-    if (!calMail?.on || x.kind !== 'release' || !isOwnerNow()) return '';
+  const calMailOf = x => {
+    if (!calMail?.on || x.kind !== 'release' || !isOwnerNow()) return null;
     const m = calMail.items.find(i => i.id === x.id);
-    if (!m) return '';
     // releases que ya salieron: solo si se les envió algo
-    if (m.left < 0 && !Object.values(m.kinds).some(k => k.s === 'sent' || k.s === 'failed')) return '';
+    return !m || (m.left < 0 && !Object.values(m.kinds).some(k => k.s === 'sent' || k.s === 'failed')) ? null : m;
+  };
+  /* junto a «Today / 7 days»: un puntito por correo (Content, Pre-save, Release day): verde enviado, rojo no enviado,
+     amarillo reintentando, hueco pendiente. Al pasar el ratón, el detalle; al pulsar, a quién van */
+  function calMailDots(x) {
+    const m = calMailOf(x);
+    if (!m) return '';
+    const parts = Object.entries(CM_LABEL).map(([k, l]) => { const st = m.kinds[k] || {}, [c, t] = calMailState(k, st); return { k, c: st.s === 'sent' ? 'sent' : c, tip: `${l}: ${t.replace(/&#39;|&rsquo;/g, '’')}${st.error ? ' (' + st.error + ')' : ''}` }; });
+    const tip = parts.map(p => p.tip).join('\n') + (m.to.length ? '\nTo ' + m.to.map(t => t.name || t.email).join(', ') : '');
+    return `<button type="button" class="cm-dots" data-cal-act="mail-edit" title="${esc(tip)}" aria-label="Release emails: ${esc(tip.replace(/\n/g, ' · '))}">${parts.map(p => `<i class="${p.c}"></i>`).join('')}</button>`;
+  }
+  function calMailLine(x) {
+    const m = calMailOf(x);
+    if (!m) return '';
     const ed = calCanEdit(), editing = calMailEdit.has(x.id) || (!m.to.length && ed);
+    // la línea solo sale si hay que hacer algo (sin Release Form) o al pulsar los puntitos
+    if (!editing && m.to.length) return '';
     const chips = Object.entries(CM_LABEL).map(([k, l]) => { const [c, t] = calMailState(k, m.kinds[k] || {}); const err = m.kinds[k]?.error; return `<span class="cm-k ${c}"${err ? ` title="${esc(err)}"` : ''}><i>${l}</i>${t}</span>`; }).join('');
     const who = m.to.length
       ? `<span class="cm-to">To ${m.to.map(t => `<span title="${esc(t.email)}">${esc(t.name || t.email)}${editing && m.picked ? ` <button type="button" class="cm-x" data-cal-act="mail-rm" data-resp="${t.resp}" aria-label="Remove">×</button>` : ''}</span>`).join(', ')}${ed && !editing ? ' <button type="button" class="cm-link" data-cal-act="mail-edit">Change</button>' : ''}${editing && m.picked ? ' <button type="button" class="cm-link" data-cal-act="mail-auto">Automatic</button>' : ''}${editing && calMailEdit.has(x.id) ? ' <button type="button" class="cm-link" data-cal-act="mail-done">Done</button>' : ''}</span>`
@@ -4194,7 +4208,7 @@
       catch (err) { toast(err.message); } finally { busy = false; }
       return;
     }
-    if (a === 'mail-edit') { calMailEdit.add(id); render(); return; }
+    if (a === 'mail-edit') { if (t.matches('.cm-dots') && calMailEdit.has(id)) calMailEdit.delete(id); else calMailEdit.add(id); render(); return; }
     if (a === 'mail-done') { calMailEdit.delete(id); render(); return; }
     if (a === 'mail-auto') { calMailEdit.delete(id); await calMailSave(id, []); return; }
     if (a === 'mail-rm') {

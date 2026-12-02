@@ -437,8 +437,13 @@ const releaseHref = r => r.id ? `./release?id=${encodeURIComponent(r.id)}${FROM 
    (e.g. a shared link). Coming straight from that page, it goes back in history so the page opens where it was left. */
 (() => {
   const back = document.getElementById('back');
+  // desde la portada: a la sección donde se pulsó (la apunta la portada), siempre con su #… (volver atrás en el historial
+  // dejaba la portada arriba del todo en algunos navegadores, porque las secciones se cargan después)
+  let sec = '';
+  try { sec = sessionStorage.getItem('hz_from_sec') || ''; } catch (err) { /* nada */ }
+  const homeHref = /^(releases|radio|playlists|demos)$/.test(sec) ? './#' + sec : sec === 'home' ? './' : (MIX ? './#radio' : './#releases');
   const target = FROM === 'catalogue' ? { href: MIX ? './catalogue#radio' : './catalogue', label: 'Back to catalogue', page: /catalogue(\.html)?$/ }
-               : FROM === 'home' ? { href: MIX ? './#radio' : './#releases', label: 'Back to home', page: /(^|\/)(index\.html)?$/ }
+               : FROM === 'home' ? { href: homeHref, label: 'Back to home', page: null }
                : { href: './', label: 'Home', page: null };
   back.href = target.href;
   back.querySelector('span').textContent = target.label;

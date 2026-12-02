@@ -19,6 +19,11 @@
       try { history.scrollRestoration = 'manual'; history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { /* nada */ }
       document.documentElement.classList.add('hz-hash');
     }
+    // la sección de la portada donde se pulsó (Releases, Mixtapes…): la página del release o del mixtape vuelve justo ahí
+    document.addEventListener('click', function (e) {
+      var s = e.target && e.target.closest ? e.target.closest('section[id]') : null;
+      try { sessionStorage.setItem('hz_from_sec', s ? s.id : ''); } catch (err) { /* nada */ }
+    }, true);
     /* Start downloading the data straight away, in parallel with the styles and fonts
        (loadReleases / loadRadio / loadPlaylists use these instead of waiting for the end of the page). */
     /* Seguridad: los datos (también los que llegan de SoundCloud) se limpian antes de pintarlos:

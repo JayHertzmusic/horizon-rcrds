@@ -4054,8 +4054,14 @@
     const nextOf = k => { const f = next.find(x => x.kind === k); return f ? next.filter(x => x.kind === k && x.date === f.date) : []; };
     // el día que sale: portada (la del release en Releases o, si aún no está, la del pre-save del bot) y su color
     const heroCover = x => {
-      if (x.kind !== 'release') return {};
       const t = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+      // mixtape: la de Mixtapes con el mismo número (#012) o, si el título no lo lleva, el mismo artista
+      if (x.kind === 'mixtape') {
+        const num = s => (String(s || '').match(/#\s*0*(\d+)/) || [])[1];
+        const k = num(x.title), m = (repo?.mixtapes || []).find(m => k ? num(m.number || m.title) === k : x.artist && t(m.artist) === t(x.artist));
+        return m?.image ? { src: assetSrc(m.image), color: /^#[0-9a-f]{6}$/i.test(m.color || '') ? m.color : '' } : {};
+      }
+      if (x.kind !== 'release') return {};
       const r = (repo?.releases || []).find(r => (x.cat && normCat(catOf(r)) === normCat(x.cat)) || (t(r.title) === t(x.title) && (!x.artist || t(r.artist) === t(x.artist))));
       if (r?.image) return { src: assetSrc(r.image), color: /^#[0-9a-f]{6}$/i.test(r.color || '') ? r.color : '' };
       return x.cover ? { src: x.cover, color: '' } : {};

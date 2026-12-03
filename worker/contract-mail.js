@@ -48,7 +48,7 @@ const hello = sg => sg.label && !/^Artista?\s*\d*$/i.test(sg.label) ? `Hi ${esc(
 async function send(env, msg) {
   const from = msg.from || env.MAIL_FROM || 'contracts@horizonrcrds.com';
   const body = {
-    from: `HORIZON RCRDS <${from}>`, to: Array.isArray(msg.to) ? msg.to : [msg.to], reply_to: env.MAIL_TO || from,   // solo al artista (sin copia a Horizon); si responde, llega a Horizon
+    from: `HORIZON RCRDS <${from}>`, to: Array.isArray(msg.to) ? msg.to : [msg.to], reply_to: env.REPLY_TO || 'contact@horizonrcrds.com',   // solo al artista; si responde, llega a Horizon (contact@ va al Gmail). Mismo dominio que el remitente: un «responder a» @gmail.com distinto huele a phishing (spam)
     subject: msg.subject, html: msg.html, text: textOf(msg.html),
     ...(msg.attachments ? { attachments: msg.attachments.map(a => ({ filename: a.filename, content: a.content })) } : {}),
   };

@@ -117,7 +117,10 @@ async function importToGmail(env, bytes, person) {
   const r = await fetch(`https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/import?uploadType=multipart&internalDateSource=dateHeader&neverMarkSpam=${person}`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': `multipart/related; boundary=${b}` }, body });
   if (!r.ok) throw new Error('Gmail import ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  return (await r.json()).id;
+  const id = (await r.json()).id;
+  // Gmail ignora UNREAD al importar: se pone después (si fallara, el correo ya está dentro; solo saldría como leído)
+  await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}/modify`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ addLabelIds: ['UNREAD'] }) }).catch(() => {});
+  return id;
 }
 
 async function logIt(env, m, v, why, rcpt) {

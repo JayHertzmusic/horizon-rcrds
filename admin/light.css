@@ -205,6 +205,13 @@ html.light .m-compose-btn { background: #000000; color: #ffffff; box-shadow: 0 2
 html.light .m-compose-btn:hover { box-shadow: 0 4px 18px rgba(0, 0, 0, 0.022); }
 html.light .m-fold:hover { background: rgba(0, 0, 0, 0.05); color: #000000; }
 html.light .m-fold.on { color: #000000; }
+html.light .m-labadd:hover { background: rgba(0, 0, 0, 0.08); color: #000000; }
+html.light .m-lcaret:hover { color: #000000; }
+html.light .m-lmenu:hover { background: rgba(0, 0, 0, 0.1); color: #000000; }
+html.light .m-lmenu.open { background: rgba(0, 0, 0, 0.1); color: #000000; }
+html.light .mx-menu .mx-chk { color: #000000; }
+html.light .mx-menu .m-pal button { border: 1px solid rgba(0, 0, 0, 0.18); }
+html.light .mx-menu .m-pal button.on { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.18), 0 0 0 4px rgba(0, 0, 0, 0.12); }
 html.light .m-wrap { background: #f4f4f4; }
 html.light .m-act:hover:not(:disabled) { background: rgba(0, 0, 0, 0.08); color: #000000; }
 html.light .m-move { background: #ebebeb; }

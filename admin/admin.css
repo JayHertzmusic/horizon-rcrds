@@ -1225,7 +1225,29 @@ html, body, * { scrollbar-width: none; }
 .m-fold[data-mbox="starred"] svg { color: #f5c518; }
 .m-fold[data-mbox="important"] svg { color: #f4b400; }
 .m-ldot { width: 12px; height: 12px; margin: 0 4px; border-radius: 3px; background: var(--c); flex: none; transform: rotate(45deg) scale(.85); }
-.m-nav-h { margin: 14px 0 4px 16px; font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--faint); }
+.m-nav-h { display: flex; align-items: center; justify-content: space-between; margin: 14px 6px 4px 16px; font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--faint); }
+/* etiquetas: + nueva, subetiquetas (con flecha para plegar), ⋮ con sus opciones, «More» con las ocultas */
+.m-labadd { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
+.m-labadd:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.m-lrow { position: relative; display: flex; flex: none; }
+.m-lrow .m-fold { flex: 1; min-width: 0; padding-left: calc(16px + var(--lv, 0) * 16px); padding-right: 34px; }
+.m-lcaret { position: absolute; left: calc(var(--lv, 0) * 16px - 2px); top: 50%; z-index: 1; width: 18px; height: 22px; margin-top: -11px; border: 0; background: none; color: var(--faint); font-size: 12px; cursor: pointer; transition: transform .15s, color .15s; }
+.m-lcaret:hover { color: #fff; }
+.m-lcaret.shut { transform: rotate(-90deg); }
+.m-lmenu { position: absolute; right: 4px; top: 50%; width: 26px; height: 26px; margin-top: -13px; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s, background .12s; }
+.m-lrow:hover .m-lmenu, .m-lmenu:focus-visible, .m-lmenu.open { opacity: 1; }
+.m-lmenu:hover, .m-lmenu.open { background: rgba(255, 255, 255, .1); color: #fff; }
+.m-lrow:hover .m-fold b, .m-lrow:has(.m-lmenu.open) .m-fold b { visibility: hidden; }
+.m-more .m-morei { flex: none; width: 20px; text-align: center; font-size: 13px; transition: transform .15s; }
+.m-more .m-morei.up { transform: rotate(180deg); }
+.m-more span:last-child { flex: 1; }
+.m-labmenu { min-width: 230px; }
+.mx-menu .mx-h { margin: 4px 12px 2px; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--faint); }
+.mx-menu .mx-chk { width: 17px; flex: none; font-style: normal; text-align: center; color: #fff; }
+.m-pal { display: grid; grid-template-columns: repeat(8, 22px); gap: 5px; padding: 6px; }
+.mx-menu .m-pal button { width: 22px; height: 22px; padding: 0; border-radius: 50%; background: var(--c); border: 1px solid rgba(255, 255, 255, .18); transition: transform .1s; }
+.mx-menu .m-pal button:hover { transform: scale(1.18); background: var(--c); }
+.mx-menu .m-pal button.on { box-shadow: 0 0 0 2px #0b0b0b, 0 0 0 4px #fff; }
 /* caja de la lista / del correo */
 .m-wrap { display: flex; flex-direction: column; min-height: 320px; border: 1px solid var(--line-2); border-radius: 12px; background: #0b0b0b; overflow: hidden; }
 .m-tool { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 0 12px 0 10px; border-bottom: 1px solid var(--line-2); flex: none; }
@@ -1363,6 +1385,9 @@ html, body, * { scrollbar-width: none; }
   .m-fold { border-radius: 17px; gap: 8px; padding: 0 12px; min-height: 36px; background: rgba(255, 255, 255, .04); }
   .m-fold span { overflow: visible; }
   .m-nav-h { display: none; }
+  .m-lrow .m-fold { padding-left: 12px; padding-right: 32px; }
+  .m-lcaret { display: none; }
+  .m-lmenu { opacity: 1; }
   .m-cats button span { display: none; }
 }
 @media (max-width: 760px) {

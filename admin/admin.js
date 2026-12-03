@@ -4504,8 +4504,115 @@
     const labs = mail.info?.labels || [];
     return `<nav class="m-nav" aria-label="Mail folders"><button type="button" class="m-compose-btn" data-mail="compose">${mico('compose')}<span>Compose</span></button>
       ${MAIL_BOXES.map(([id, l]) => folder(id, l, id, id === 'inbox' ? c.inbox : id === 'drafts' ? c.drafts : id === 'spam' ? c.spam : 0)).join('')}
-      ${labs.length ? `<p class="m-nav-h">Labels</p>${labs.map(l => folder('L:' + l.id, l.name, 'label', l.unread, l.color)).join('')}` : ''}</nav>`;
+      ${mail.info ? `<p class="m-nav-h">Labels<button type="button" class="m-labadd" data-mlabnew title="Create new label" aria-label="Create new label">+</button></p>${labelTree(labs)}` : ''}</nav>`;
   }
+  // etiquetas como en Gmail: subetiquetas dentro de la suya (plegables), las ocultas en «More», y ⋮ con sus opciones
+  const labFold = new Set((() => { try { return JSON.parse(localStorage.getItem('hz-labfold') || '[]'); } catch { return []; } })());
+  function labelTree(labs) {
+    const shown = l => l.list === 'labelShow' || !l.list || (l.list === 'labelShowIfUnread' && l.unread > 0);
+    const byName = new Map(labs.map(l => [l.name, l]));
+    const parentOf = l => { const i = l.name.lastIndexOf('/'); return i > 0 ? byName.get(l.name.slice(0, i)) || null : null; };
+    const row = (l, lvl, kids) => {
+      const p = parentOf(l), short = p && lvl ? l.name.slice(p.name.length + 1) : l.name, on = mail.box === 'L:' + l.id;
+      return `<div class="m-lrow${on ? ' on' : ''}" style="--lv:${lvl}">${kids ? `<button type="button" class="m-lcaret${labFold.has(l.name) ? ' shut' : ''}" data-mlabfold="${esc(l.name)}" aria-label="${labFold.has(l.name) ? 'Expand' : 'Collapse'} ${esc(l.name)}" aria-expanded="${!labFold.has(l.name)}">▾</button>` : ''}`
+        + `<button type="button" class="m-fold${on ? ' on' : ''}" data-mbox="L:${esc(l.id)}" ${on ? 'aria-current="page"' : ''} title="${esc(l.name)}">${l.color ? `<i class="m-ldot" style="--c:${esc(l.color)}"></i>` : mico('label')}<span>${esc(short)}</span>${l.unread ? `<b>${mnum(l.unread)}</b>` : ''}</button>`
+        + `<button type="button" class="m-lmenu" data-mlabmenu="${esc(l.id)}" title="Label options" aria-label="Options for ${esc(l.name)}">⋮</button></div>`;
+    };
+    const tree = list => {
+      const inList = new Set(list.map(l => l.id)), out = [];
+      const kidsOf = l => list.filter(k => parentOf(k)?.id === l.id);
+      const walk = (l, lvl) => { const ks = kidsOf(l); out.push(row(l, lvl, ks.length)); if (!labFold.has(l.name)) ks.forEach(k => walk(k, lvl + 1)); };
+      list.filter(l => !parentOf(l) || !inList.has(parentOf(l).id)).forEach(l => walk(l, 0));
+      return out.join('');
+    };
+    const vis = l => shown(l) && (!parentOf(l) || vis(parentOf(l)));   // si el padre está oculto, toda su rama va a «More»
+    const main = labs.filter(vis), rest = labs.filter(l => !vis(l));
+    return tree(main) + (rest.length ? `<button type="button" class="m-fold m-more" data-mlabmore aria-expanded="${!!mail.labMore}"><span class="m-morei${mail.labMore ? ' up' : ''}" aria-hidden="true">▾</span><span>${mail.labMore ? 'Less' : 'More'}</span></button>${mail.labMore ? tree(rest) : ''}` : '');
+  }
+  const LABEL_COLORS = ['#000000', '#434343', '#666666', '#999999', '#cccccc', '#efefef', '#f3f3f3', '#ffffff',
+    '#fb4c2f', '#ffad47', '#fad165', '#16a766', '#43d692', '#4a86e8', '#a479e2', '#f691b3',
+    '#f6c5be', '#ffe6c7', '#fef1d1', '#b9e4d0', '#c6f3de', '#c9daf8', '#e4d7f5', '#fcdee8',
+    '#efa093', '#ffd6a2', '#fce8b3', '#89d3b2', '#a0eac9', '#a4c2f4', '#d0bcf1', '#fbc8d9',
+    '#e66550', '#ffbc6b', '#fcda83', '#44b984', '#68dfa9', '#6d9eeb', '#b694e8', '#f7a7c0',
+    '#cc3a21', '#eaa041', '#f2c960', '#149e60', '#3dc789', '#3c78d8', '#8e63ce', '#e07798',
+    '#ac2b16', '#cf8933', '#d5ae49', '#0b804b', '#2a9c68', '#285bac', '#653e9b', '#b65775',
+    '#822111', '#a46a21', '#aa8831', '#076239', '#1a764d', '#1c4587', '#41236d', '#83334c'];
+  const navRefresh = () => { const n = $('.m-nav'); if (n && view === 'mail') { n.outerHTML = mailNav(); sizeMail(); } };
+  async function labelsReload() { try { mail.info = { ...mail.info, ...(await api('GET', '/api/mail/info?fresh=1' + mq())) }; } catch { /* se queda lo de antes */ } navRefresh(); if (view === 'mail') mailRender(); }
+  // ventana para crear / cambiar el nombre de una etiqueta (con «dentro de»)
+  function labelSheet(l, parentName) {
+    const labs = mail.info?.labels || [];
+    const cur = l ? l.name : '', i = cur.lastIndexOf('/'), par = l ? (i > 0 ? cur.slice(0, i) : '') : (parentName || ''), short = l ? (i > 0 ? cur.slice(i + 1) : cur) : '';
+    const opts = labs.filter(x => !l || (x.id !== l.id && !x.name.startsWith(l.name + '/'))).map(x => `<option value="${esc(x.name)}"${x.name === par ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+    sheet(`<form id="lab-form" data-id="${esc(l?.id || '')}">
+      <div class="sheet-head"><h2>${l ? 'Edit label' : parentName ? 'New sublabel' : 'New label'}</h2><button type="button" class="btn ghost sm" data-lab-x>Close</button></div>
+      <div class="field"><label for="lab-n">Label name</label><input id="lab-n" name="name" maxlength="120" value="${esc(short)}" required autocomplete="off"></div>
+      <div class="field"><label for="lab-p">Nest label under</label><select id="lab-p" name="parent"><option value="">— None —</option>${opts}</select></div>
+      <p class="ed-error" role="alert" hidden></p>
+      <div class="confirm-actions"><button type="submit" class="btn primary">${l ? 'Save' : 'Create'}</button></div>
+    </form>`);
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-lab-x]')) closeSheet(); });
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'lab-form') return;
+    e.preventDefault();
+    const fm = e.target, id = fm.dataset.id, nm = fm.elements.name.value.replace(/\//g, '-').trim(), par = fm.elements.parent.value, err = fm.querySelector('.ed-error');
+    if (!nm) return;
+    const name = par ? par + '/' + nm : nm, btn = fm.querySelector('[type=submit]');
+    btn.disabled = true; err.hidden = true;
+    try {
+      if (id) await api('PATCH', '/api/mail/labels/' + id, { name }); else await api('POST', '/api/mail/labels', { name });
+      if (par) { labFold.delete(par); try { localStorage.setItem('hz-labfold', JSON.stringify([...labFold])); } catch {} }
+      closeSheet(); toast(id ? 'Label saved' : `Label “${nm}” created`); labelsReload();
+    } catch (er) { err.textContent = er.message; err.hidden = false; btn.disabled = false; }
+  });
+  // menú ⋮ de una etiqueta (las mismas opciones que Gmail)
+  function labelMenu(btn, l) {
+    ctxClose();
+    const chk = on => `<i class="mx-chk" aria-hidden="true">${on ? '✓' : ''}</i>`;
+    const it = (act, val, label, on) => `<button type="button" role="menuitemradio" aria-checked="${!!on}" data-mlabact="${act}" data-v="${esc(val)}">${chk(on)}<span>${label}</span></button>`;
+    const pal = `<div class="m-pal">${LABEL_COLORS.map(c => `<button type="button" class="${l.color === c ? 'on' : ''}" data-mlabact="color" data-v="${c}" style="--c:${c}" aria-label="Colour ${c}" title="${c}"></button>`).join('')}</div>`
+      + (l.color ? `<button type="button" role="menuitem" data-mlabact="color" data-v=""><i class="mx-chk" aria-hidden="true"></i><span>Remove colour</span></button>` : '');
+    const m = document.createElement('div');
+    m.id = 'm-ctx'; m.className = 'mx-menu m-labmenu'; m.setAttribute('role', 'menu');
+    m.innerHTML = `<div class="mx-sub" role="none"><button type="button" role="menuitem" aria-haspopup="menu"><i class="m-ldot" style="--c:${esc(l.color || '#8b8f98')}"></i><span>Label colour</span><i aria-hidden="true">›</i></button><div class="mx-menu mx-side" role="menu">${pal}</div></div><hr>
+      <p class="mx-h">In label list</p>${it('list', 'labelShow', 'Show', l.list === 'labelShow' || !l.list)}${it('list', 'labelShowIfUnread', 'Show if unread', l.list === 'labelShowIfUnread')}${it('list', 'labelHide', 'Hide', l.list === 'labelHide')}<hr>
+      <p class="mx-h">In message list</p>${it('msg', 'show', 'Show', l.msg !== 'hide')}${it('msg', 'hide', 'Hide', l.msg === 'hide')}<hr>
+      <button type="button" role="menuitem" data-mlabact="edit">${mico('compose')}<span>Edit</span></button>
+      <button type="button" role="menuitem" data-mlabact="delete">${mico('trash')}<span>Delete label</span></button>
+      <button type="button" role="menuitem" data-mlabact="sub">${mico('label')}<span>Add sublabel</span></button>`;
+    document.body.appendChild(m);
+    const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(r.right + 4, innerWidth - w - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(r.top, innerHeight - h - 8)) + 'px';
+    if (r.right + 4 + w * 2 > innerWidth) m.classList.add('mx-left');
+    m.addEventListener('mouseover', ev => { const sd = ev.target.closest('.mx-sub')?.querySelector('.mx-side'); if (!sd || sd.dataset.ok) return; sd.dataset.ok = '1'; const q = sd.getBoundingClientRect(); if (q.bottom > innerHeight - 8) sd.style.top = (innerHeight - 8 - q.bottom - 6) + 'px'; });
+    m.addEventListener('click', async ev => {
+      const b = ev.target.closest('[data-mlabact]'); if (!b) return;
+      const act = b.dataset.mlabact, v = b.dataset.v; ctxClose();
+      if (act === 'edit') { labelSheet(l); return; }
+      if (act === 'sub') { labelSheet(null, l.name); return; }
+      if (act === 'delete') {
+        const kids = (mail.info?.labels || []).filter(x => x.name.startsWith(l.name + '/'));
+        if (!await confirmBox(`Delete the label “${l.name}”${kids.length ? ` and its ${kids.length} sublabel${kids.length > 1 ? 's' : ''}` : ''}? Only the label${kids.length ? 's are' : ' is'} removed: the emails stay in Gmail.`, 'Delete label')) return;
+        try { await api('DELETE', '/api/mail/labels/' + l.id); toast('Label deleted'); if (mail.box === 'L:' + l.id || kids.some(x => mail.box === 'L:' + x.id)) { mail.box = 'inbox'; mail.list = null; loadMail(); } labelsReload(); } catch (er) { toast(er.message); }
+        return;
+      }
+      // color / dónde se ve: al momento en el panel, y se guarda en Gmail
+      const key = act === 'color' ? 'color' : act, old = l[key];
+      l[key] = v; if (act === 'color') l.text = ''; navRefresh(); if (act !== 'list' && view === 'mail') mailRender();
+      try { await api('PATCH', '/api/mail/labels/' + l.id, { [key]: v }); } catch (er) { l[key] = old; navRefresh(); if (view === 'mail') mailRender(); toast(er.message); }
+    });
+  }
+  document.addEventListener('click', e => {
+    if (view !== 'mail') return;
+    const mb = e.target.closest('[data-mlabmenu]');
+    if (mb) { e.preventDefault(); e.stopPropagation(); const l = (mail.info?.labels || []).find(x => x.id === mb.dataset.mlabmenu); if (l) { if ($('#m-ctx') && mb.classList.contains('open')) { ctxClose(); return; } labelMenu(mb, l); mb.classList.add('open'); } return; }
+    const fd = e.target.closest('[data-mlabfold]');
+    if (fd) { const n = fd.dataset.mlabfold; labFold.has(n) ? labFold.delete(n) : labFold.add(n); try { localStorage.setItem('hz-labfold', JSON.stringify([...labFold])); } catch {} navRefresh(); return; }
+    if (e.target.closest('[data-mlabmore]')) { mail.labMore = !mail.labMore; navRefresh(); return; }
+    if (e.target.closest('[data-mlabnew]')) { labelSheet(null); return; }
+  }, true);
   // acciones según la carpeta (como Gmail: en la papelera «Restore», en spam «Not spam»)
   function mailBulkBtns(cls = '') {
     const b = (act, label) => `<button type="button" class="ic m-act${cls}" data-mbulk="${act}" title="${label}" aria-label="${label}">${mico(act)}</button>`;
@@ -4525,7 +4632,7 @@
           <label class="m-ck" title="Select"><input type="checkbox" data-msel="${esc(t.id)}" ${mail.sel.has(t.id) ? 'checked' : ''} aria-label="Select"><span></span></label>
           <button type="button" class="m-star${t.starred ? ' on' : ''}" data-mstar="${esc(t.id)}" title="${t.starred ? 'Unstar' : 'Star'}" aria-label="${t.starred ? 'Unstar' : 'Star'}" aria-pressed="${!!t.starred}">${t.starred ? '★' : '☆'}</button>
           <span class="m-from">${t.draft && mail.box !== 'sent' ? '<em>Draft</em> ' : ''}${esc(mailWho(t.from) || (t.draft ? '(no recipient)' : '(no sender)'))}${t.count > 1 ? ` <i>${t.count}</i>` : ''}</span>
-          <span class="m-subj">${(t.labels || []).map(lab).filter(Boolean).slice(0, 3).map(l => `<span class="m-ltag" style="--c:${esc(l.color || '#8b8f98')}">${esc(l.name)}</span>`).join('')}<b>${esc(t.subject || '(no subject)')}</b><span> — ${esc(t.snippet.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&'))}</span></span>
+          <span class="m-subj">${(t.labels || []).map(lab).filter(l => l && l.msg !== 'hide').slice(0, 3).map(l => `<span class="m-ltag" style="--c:${esc(l.color || '#8b8f98')}">${esc(l.name)}</span>`).join('')}<b>${esc(t.subject || '(no subject)')}</b><span> — ${esc(t.snippet.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&'))}</span></span>
           <span class="m-clip" aria-label="${t.files ? 'Has attachments' : ''}">${t.files ? '⎘' : ''}</span>
           <span class="m-rowseen">${mail.box === 'sent' || mail.box === 'drafts' ? '' : mailSeenAvs(t, t.at)}</span>
           <span class="m-date">${esc(mailDate(t.at))}</span>
@@ -5229,7 +5336,7 @@
   }
   setInterval(checkNewMail, 30e3); setTimeout(checkNewMail, 4000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNewMail(); });
-  const ctxClose = () => { $('#m-ctx')?.remove(); $$('.mrow.ctx').forEach(r => r.classList.remove('ctx')); };
+  const ctxClose = () => { $('#m-ctx')?.remove(); $$('.mrow.ctx').forEach(r => r.classList.remove('ctx')); $$('.m-lmenu.open').forEach(b => b.classList.remove('open')); };
   document.addEventListener('contextmenu', e => {
     const row = view === 'mail' && !e.shiftKey && e.target.closest?.('.mrow[data-mth]');
     ctxClose();
@@ -5307,7 +5414,7 @@
     if (id) hoverT = setTimeout(() => fetchThread(id).catch(() => {}), 250);
   });
   document.addEventListener('submit', e => {
-    if (e.target.id === 'm-search') { e.preventDefault(); mail.q = e.target.elements.q.value.trim(); mail.off = 0; mail.list = null; mail.open = null; mail.thread = null; mail.sel = new Set(); mailRender(); loadMail(); return; }
+    if (e.target.id === 'm-search') { e.preventDefault(); clearTimeout(mailQT); const q = e.target.elements.q.value.trim(); if (q === mail.q) { mail.list = null; mailRender(); loadMail(); } else mailSearch(q); return; }
     if (e.target.id === 'm-compose') { e.preventDefault(); if (!busy && !mailTest()) sendMail(e.target); }
   });
 
@@ -5556,10 +5663,15 @@
       return;
     }
   }, true);
-  // buscador del correo: al dejarlo vacío (borrar o la ✕) vuelve a la bandeja sin tener que pulsar Enter
+  // buscador del correo: busca mientras escribes (al parar un momento) y, si lo borras, vuelve a la bandeja al instante
+  let mailQT = 0;
+  const mailSearch = q => { clearTimeout(mailQT); if (q === mail.q) return; mail.q = q; mail.off = 0; mail.list = null; mail.open = null; mail.thread = null; mail.sel = new Set(); mailRender(); loadMail(); };
   document.addEventListener('input', e => {
-    if (e.target.name !== 'q' || !e.target.closest('#m-search') || e.target.value.trim() || !mail.q) return;
-    mail.q = ''; mail.off = 0; mail.list = null; mail.open = null; mail.thread = null; mail.sel = new Set(); mailRender(); loadMail();
+    if (e.target.name !== 'q' || !e.target.closest('#m-search')) return;
+    const q = e.target.value.trim();
+    clearTimeout(mailQT);
+    if (!q) { mailSearch(''); return; }
+    mailQT = setTimeout(() => { if ($('#m-search input')?.value.trim() === q) mailSearch(q); }, 450);
   });
   document.addEventListener('input', e => {
     if (e.target.id !== 'ch-gq') return;

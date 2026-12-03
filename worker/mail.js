@@ -119,14 +119,16 @@ let foldersCache = null;
 async function folders(env, fresh) {
   if (!fresh && foldersCache && foldersCache.at > Date.now() - 20e3) return foldersCache.v;
   const list = (await gmail(env, '/labels')).labels || [];
-  const user = list.filter(l => l.type === 'user' && l.labelListVisibility !== 'labelHide').sort((a, b) => a.name.localeCompare(b.name)).slice(0, 40);
+  // todas las etiquetas propias (también las ocultas: el panel las pone en «More», como Gmail)
+  const user = list.filter(l => l.type === 'user').sort((a, b) => a.name.localeCompare(b.name)).slice(0, 90);
   const ids = ['INBOX', 'STARRED', 'IMPORTANT', 'DRAFT', 'SPAM', 'TRASH', ...user.map(l => l.id)];
   const [got, prim] = await Promise.all([gmailBatch(env, ids.map(id => `/labels/${encodeURIComponent(id)}`)),
     gmail(env, '/threads?maxResults=500&q=' + encodeURIComponent('in:inbox category:primary is:unread')).catch(() => null)]);
   const n = Object.fromEntries(ids.map((id, i) => [id, got[i] || {}]));
   const v = {
     counts: { inbox: n.INBOX.threadsUnread || 0, drafts: n.DRAFT.messagesTotal || 0, spam: n.SPAM.threadsUnread || 0, important: n.IMPORTANT.threadsUnread || 0, primary: prim ? (prim.threads || []).length : null },
-    labels: user.map(l => ({ id: l.id, name: l.name, unread: n[l.id]?.threadsUnread || 0, color: l.color?.backgroundColor || '' })),
+    labels: user.map(l => ({ id: l.id, name: l.name, unread: n[l.id]?.threadsUnread || 0, color: l.color?.backgroundColor || '', text: l.color?.textColor || '',
+      list: l.labelListVisibility || 'labelShow', msg: l.messageListVisibility || 'show' })),
   };
   foldersCache = { at: Date.now(), v };
   return v;
@@ -136,6 +138,64 @@ const ACTS = {
   star: { addLabelIds: ['STARRED'] }, unstar: { removeLabelIds: ['STARRED'] }, spam: { addLabelIds: ['SPAM'], removeLabelIds: ['INBOX'] },
   notspam: { addLabelIds: ['INBOX'], removeLabelIds: ['SPAM'] }, important: { addLabelIds: ['IMPORTANT'] }, unimportant: { removeLabelIds: ['IMPORTANT'] },
 };
+// colores de etiqueta que Gmail acepta (los de su menú «Color de etiqueta»)
+export const LABEL_COLORS = ['#000000', '#434343', '#666666', '#999999', '#cccccc', '#efefef', '#f3f3f3', '#ffffff',
+  '#fb4c2f', '#ffad47', '#fad165', '#16a766', '#43d692', '#4a86e8', '#a479e2', '#f691b3',
+  '#f6c5be', '#ffe6c7', '#fef1d1', '#b9e4d0', '#c6f3de', '#c9daf8', '#e4d7f5', '#fcdee8',
+  '#efa093', '#ffd6a2', '#fce8b3', '#89d3b2', '#a0eac9', '#a4c2f4', '#d0bcf1', '#fbc8d9',
+  '#e66550', '#ffbc6b', '#fcda83', '#44b984', '#68dfa9', '#6d9eeb', '#b694e8', '#f7a7c0',
+  '#cc3a21', '#eaa041', '#f2c960', '#149e60', '#3dc789', '#3c78d8', '#8e63ce', '#e07798',
+  '#ac2b16', '#cf8933', '#d5ae49', '#0b804b', '#2a9c68', '#285bac', '#653e9b', '#b65775',
+  '#822111', '#a46a21', '#aa8831', '#076239', '#1a764d', '#1c4587', '#41236d', '#83334c'];
+const lightBg = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150; };
+const LABEL_NAME = s => String(s || '').replace(/[\u0000-\u001f]/g, '').replace(/\s*\/\s*/g, '/').replace(/^\/+|\/+$/g, '').trim().slice(0, 200);
+// etiquetas: crear, cambiar (nombre con sus subetiquetas, color, dónde se ven) y eliminar
+async function labelsApi(env, req, p, m, audit) {
+  const mt = p.match(/^\/api\/mail\/labels(?:\/([\w-]{1,80}))?$/);
+  if (!mt) return null;
+  const all = (await gmail(env, '/labels')).labels || [], mine = all.filter(l => l.type === 'user');
+  const taken = (name, skip) => all.some(l => l.id !== skip && l.name.toLowerCase() === name.toLowerCase());
+  const done = r => { foldersCache = null; return r; };
+  if (!mt[1] && m === 'POST') {
+    const b = await req.json().catch(() => ({})), name = LABEL_NAME(b.name);
+    if (!name) throw new MailError(400, 'Give the label a name.');
+    if (taken(name)) throw new MailError(409, `The label “${name}” already exists.`);
+    const l = await post(env, '/labels', { name, labelListVisibility: 'labelShow', messageListVisibility: 'show' });
+    await audit(`Created the Mail label “${name}”`);
+    return done({ ok: true, id: l.id });
+  }
+  const lab = mine.find(l => l.id === mt[1]);
+  if (!lab) throw new MailError(404, 'That label no longer exists.');
+  if (m === 'DELETE') {
+    const kids = mine.filter(l => l.name.startsWith(lab.name + '/'));   // sus subetiquetas se van con ella (si no, quedarían sueltas como «padre/hija»)
+    for (const l of [...kids.reverse(), lab]) await gmail(env, `/labels/${l.id}`, { method: 'DELETE' });
+    await audit(`Deleted the Mail label “${lab.name}”${kids.length ? ` and its ${kids.length} sublabel${kids.length > 1 ? 's' : ''}` : ''} (the emails were not deleted)`);
+    return done({ ok: true });
+  }
+  if (m !== 'PATCH') throw new MailError(405, 'Not allowed.');
+  const b = await req.json().catch(() => ({})), body = {};
+  if ('list' in b) { if (!['labelShow', 'labelShowIfUnread', 'labelHide'].includes(b.list)) throw new MailError(400, 'Unknown option.'); body.labelListVisibility = b.list; }
+  if ('msg' in b) { if (!['show', 'hide'].includes(b.msg)) throw new MailError(400, 'Unknown option.'); body.messageListVisibility = b.msg; }
+  if ('color' in b) {
+    if (b.color == null || b.color === '') body.color = { backgroundColor: null, textColor: null };
+    else { const c = String(b.color).toLowerCase(); if (!LABEL_COLORS.includes(c)) throw new MailError(400, 'Gmail does not accept that colour.'); body.color = { backgroundColor: c, textColor: lightBg(c) ? '#000000' : '#ffffff' }; }
+  }
+  let renamed = null;
+  if ('name' in b) {
+    const name = LABEL_NAME(b.name);
+    if (!name) throw new MailError(400, 'Give the label a name.');
+    if (name.toLowerCase().startsWith(lab.name.toLowerCase() + '/')) throw new MailError(400, 'A label can’t go inside itself.');
+    if (name !== lab.name) { if (taken(name, lab.id)) throw new MailError(409, `The label “${name}” already exists.`); body.name = name; renamed = name; }
+  }
+  if (Object.keys(body).length) await gmail(env, `/labels/${lab.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // como en Gmail: al cambiar el nombre (o moverla dentro de otra), sus subetiquetas van con ella
+  if (renamed) {
+    for (const k of mine.filter(l => l.name.startsWith(lab.name + '/')))
+      await gmail(env, `/labels/${k.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: renamed + k.name.slice(lab.name.length) }) }).catch(() => {});
+    await audit(`Renamed the Mail label “${lab.name}” to “${renamed}”`);
+  }
+  return done({ ok: true });
+}
 const ACT_LOG = { archive: 'Archived', trash: 'Moved to the Gmail trash', untrash: 'Restored from the trash', spam: 'Reported as spam', notspam: 'Marked as not spam', move: 'Moved' };
 async function templates(env) {
   const row = await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'mail_templates'").first().catch(() => null);
@@ -216,6 +276,7 @@ export async function mailApi(req, env, s, url, audit) {
     return { me: who.me, from: who.from, contact: who.contact, name: who.name, signature: who.signature, unread: counts.inbox, counts, labels: f.labels, mine_since: MAIL_MINE_SINCE };
   }
   if (p === '/api/mail/new' && m === 'GET') return newMail(env);
+  if (p.startsWith('/api/mail/labels')) { const r = await labelsApi(env, req, p, m, audit); if (r) return r; }
   // prueba del filtro de entrada (solo owners): qué decidiría con correos que ya están en el Gmail (no mueve nada)
   if (p === '/api/mail/sorttest' && m === 'POST') {
     if (!s.owner) throw new MailError(403, 'Only owners.');

@@ -5,6 +5,7 @@
    - Carpetas (Inbox, Starred, Important, Sent, Drafts, Spam, Trash, All mail), etiquetas propias, pestañas de Gmail
      (Primary/Promotions/Social/Updates), acciones en lote, firma de Gmail y plantillas (guardadas en el panel).
    - El servidor casi no procesa nada (plan gratis = poca CPU): el navegador descodifica los correos y monta el mensaje. */
+import { readMail, sortMail } from './inbound.js';
 import { horizonToken, dropHorizonToken } from './gdocs.js';
 
 export class MailError extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -215,6 +216,23 @@ export async function mailApi(req, env, s, url, audit) {
     return { me: who.me, from: who.from, contact: who.contact, name: who.name, signature: who.signature, unread: counts.inbox, counts, labels: f.labels, mine_since: MAIL_MINE_SINCE };
   }
   if (p === '/api/mail/new' && m === 'GET') return newMail(env);
+  // prueba del filtro de entrada (solo owners): qué decidiría con correos que ya están en el Gmail (no mueve nada)
+  if (p === '/api/mail/sorttest' && m === 'POST') {
+    if (!s.owner) throw new MailError(403, 'Only owners.');
+    const b = await req.json().catch(() => ({}));
+    const out = [];
+    for (const id of (Array.isArray(b.ids) ? b.ids : []).map(String).filter(x => ID.test(x)).slice(0, 25)) {
+      try {
+        const t = await gmail(env, `/threads/${id}?format=minimal`);
+        const msg = (t.messages || []).find(x => !(x.labelIds || []).includes('SENT')) || (t.messages || [])[0];
+        const raw = await gmail(env, `/messages/${msg.id}?format=raw`);
+        const b64 = raw.raw.slice(0, 340000).replace(/-/g, '+').replace(/_/g, '/'), bytes = Uint8Array.from(atob(b64.slice(0, b64.length - (b64.length % 4))), c => c.charCodeAt(0));
+        const mm = readMail(bytes), d = await sortMail(env, mm);
+        out.push({ id, from: mm.from, subject: mm.subject, text: mm.text.slice(0, 120), verdict: d.v, why: d.why });
+      } catch (e) { out.push({ id, error: e.message }); }
+    }
+    return { results: out };
+  }
   if (p === '/api/mail/threads' && m === 'GET') {
     const boxId = String(url.searchParams.get('box') || 'inbox');
     const box = BOXES[boxId] || (/^L:[\w-]+$/.test(boxId) ? { labels: [boxId.slice(2)] } : BOXES.inbox);

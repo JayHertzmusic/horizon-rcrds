@@ -5,6 +5,7 @@
    - Panel: /admin (owners) y /team (equipo) con login de Google; /api/* comprueba el rol en cada cambio.
    - La sincronización con SoundCloud (GitHub Actions) se identifica con el token OIDC que GitHub da a ese
      workflow: no hay claves guardadas en ningún sitio. */
+import { inboundMail } from './inbound.js';
 import STATIC_FILES from './static-files.json';
 import { FORM_SCHEMA, FORM_LINK_COLUMNS, FormError, formsApi, publicFormsApi, formsCount, formsUnseen, gformHook, shortLinkForm } from './forms.js';
 import { CONTRACT_SCHEMA, CONTRACT_COLUMNS, SIGNER_COLUMNS, ContractError, contractsApi, signApi, checkDriveFiles } from './contracts.js';
@@ -857,6 +858,8 @@ async function api(req, env, p, ctx) {
 }
 
 export default {
+  // correo a contact@ / demos@ / contracts@: se decide aquí si es una persona (bandeja, nunca spam) o basura, y se mete en el Gmail
+  async email(message, env) { await inboundMail(message, env); },
   // cada 30 min: fotos de SoundCloud del equipo al día
   async scheduled(event, env, ctx) {
     // segundo cron (15 y 45): solo estadísticas de los releases (cada cron tiene su propio límite de peticiones)

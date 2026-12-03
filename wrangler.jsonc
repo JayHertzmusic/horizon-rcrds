@@ -30,6 +30,7 @@
     // (solo responde con la clave GFORM_SECRET)
     "GSCRIPT_URL": "https://script.google.com/macros/s/AKfycbx0olV05UBMEDQa6OSkmIdDP8X05DhJdsEqYsfgTG2brDf0VFiLAa9PShqlJUYTYT2R/exec"
   },
+  "ai": { "binding": "AI" },
   "send_email": [{ "name": "MAIL", "destination_address": "contacthorizonids@gmail.com" }],
   // fotos de SoundCloud del equipo: se miran cada 30 minutos
   "triggers": { "crons": ["*/30 * * * *", "15,45 * * * *"] },

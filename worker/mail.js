@@ -202,6 +202,41 @@ async function templates(env) {
   try { const v = JSON.parse(row?.value || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
+// buscar trozos de palabra: Gmail solo encuentra palabras enteras («1001» no encuentra «1001tracklists»).
+// Guardamos las palabras que salen en asunto / remitente / destinatario / vista previa de los correos que se listan
+// y al buscar «1001» se pregunta a Gmail por {1001 1001tracklists 1001recordings …}.
+let wordsReady = false;
+async function wordsTable(DB) {
+  if (wordsReady) return;
+  await DB.prepare('CREATE TABLE IF NOT EXISTS mail_words (w TEXT PRIMARY KEY)').run();
+  wordsReady = true;
+}
+const WORD_RX = /[\p{L}\p{N}]{3,40}/gu;
+async function saveWords(env, texts) {
+  const set = new Set();
+  for (const t of texts) for (const w of String(t || '').toLowerCase().replace(/&#?\w+;/g, ' ').match(WORD_RX) || []) set.add(w);
+  if (!set.size) return;
+  await wordsTable(env.DB);
+  await env.DB.prepare('INSERT OR IGNORE INTO mail_words (w) SELECT value FROM json_each(?)').bind(JSON.stringify([...set].slice(0, 3000))).run();
+}
+const threadTexts = t => (t.messages || []).flatMap(x => [x.snippet, ...(x.payload?.headers || []).filter(h => /^(from|to|cc|subject)$/i.test(h.name)).map(h => h.value)]);
+async function widenQuery(env, q) {
+  // solo palabras sueltas (sin «from:», comillas, «-» ni {}); el resto se pasa tal cual
+  const parts = q.match(/"[^"]*"|\S+/g) || [];
+  if (!parts.some(p => /^[\p{L}\p{N}]{2,40}$/u.test(p))) return q;
+  try { await wordsTable(env.DB); } catch { return q; }
+  const out = [];
+  for (const p of parts.slice(0, 8)) {
+    if (!/^[\p{L}\p{N}]{2,40}$/u.test(p)) { out.push(p); continue; }
+    const lo = p.toLowerCase();
+    const r = await env.DB.prepare("SELECT w FROM mail_words WHERE w LIKE ? ESCAPE '\\' AND w <> ? ORDER BY (w LIKE ? ESCAPE '\\') DESC, length(w) LIMIT 25")
+      .bind('%' + lo + '%', lo, lo + '%').all().catch(() => ({ results: [] }));
+    const more = (r.results || []).map(x => x.w);
+    out.push(more.length ? `{${[lo, ...more].join(' ')}}` : p);
+  }
+  return out.concat(parts.slice(8)).join(' ');
+}
+
 // quién del team ha abierto cada correo (at = la última vez) y quién lo ha contestado desde el panel (replied)
 let seenReady = false;
 async function seenTable(DB) {
@@ -294,11 +329,22 @@ export async function mailApi(req, env, s, url, audit) {
     }
     return { results: out };
   }
+  // rellenar las palabras de búsqueda con el correo que ya hay (solo owners; de 20 en 20 conversaciones, despacio para no gastar el cupo de Gmail)
+  if (p === '/api/mail/wordsfill' && m === 'POST') {
+    if (!s.owner) throw new MailError(403, 'Only owners.');
+    const b = await req.json().catch(() => ({})), page = String(b.page || '').replace(/[^\w-]/g, '').slice(0, 80);
+    const n = Math.max(5, Math.min(50, Number(b.n) || 20)), j = await gmail(env, `/threads?maxResults=${n}&q=${encodeURIComponent('-in:trash -in:spam')}${page ? '&pageToken=' + page : ''}`);
+    const got = await gmailBatch(env, (j.threads || []).map(t => `/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject`));
+    await saveWords(env, got.filter(Boolean).flatMap(threadTexts));
+    return { done: (j.threads || []).length, next: j.nextPageToken || '' };
+  }
   if (p === '/api/mail/threads' && m === 'GET') {
     const boxId = String(url.searchParams.get('box') || 'inbox');
-    const box = BOXES[boxId] || (/^L:[\w-]+$/.test(boxId) ? { labels: [boxId.slice(2)] } : BOXES.inbox);
-    const cat = boxId === 'inbox' && CATS[url.searchParams.get('cat')] ? CATS[url.searchParams.get('cat')] : '';
-    const q = [box.q || '', String(url.searchParams.get('q') || '').slice(0, 200)].filter(Boolean).join(' ');
+    const userQ = String(url.searchParams.get('q') || '').trim().slice(0, 200);
+    // al buscar se busca en todo el correo (como Gmail: enviados, etiquetas, archivados…), menos en Spam / Papelera
+    const box = userQ && boxId !== 'spam' && boxId !== 'trash' ? BOXES.all : BOXES[boxId] || (/^L:[\w-]+$/.test(boxId) ? { labels: [boxId.slice(2)] } : BOXES.inbox);
+    const cat = !userQ && boxId === 'inbox' && CATS[url.searchParams.get('cat')] ? CATS[url.searchParams.get('cat')] : '';
+    const q = [box.q || '', userQ ? await widenQuery(env, userQ) : ''].filter(Boolean).join(' ');
     const page = String(url.searchParams.get('page') || '').replace(/[^\w-]/g, '').slice(0, 80);
     const n = Math.max(5, Math.min(25, Number(url.searchParams.get('n')) || 12));
     const qs = [`maxResults=${n}`, ...(box.labels || []).concat(cat ? [cat] : []).map(l => 'labelIds=' + encodeURIComponent(l)), q ? 'q=' + encodeURIComponent(q) : '', page ? 'pageToken=' + page : '', box.st ? 'includeSpamTrash=true' : ''].filter(Boolean).join('&');
@@ -309,6 +355,7 @@ export async function mailApi(req, env, s, url, audit) {
     const need = list.filter(t => !known.has(key(t)));
     const all = await gmailBatch(env, [...need.map(t => `/threads/${t.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`), '/labels/INBOX']);
     const lab = all.pop(), got = Object.fromEntries(all.filter(Boolean).map(t => [t.id, t]));
+    await saveWords(env, all.filter(Boolean).flatMap(threadTexts)).catch(() => {});
     const row = (t, k) => {
       const msgs = t.messages || [], first = msgs[0] || {}, last = msgs[msgs.length - 1] || {};
       const other = [...msgs].reverse().find(x => !(x.labelIds || []).some(l => l === 'SENT' || l === 'DRAFT')) || last;

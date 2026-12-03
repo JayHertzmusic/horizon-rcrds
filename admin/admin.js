@@ -4487,7 +4487,8 @@
       api('GET', '/api/mail/info?fresh=1' + mq()).then(i => { mail.info = i; if (view === 'mail') { const n = $('.m-nav'); if (n) { n.outerHTML = mailNav(); sizeMail(); } } else if (view === 'home' && !editing && !$('#sheet')?.open) render(); }).catch(() => {});
     }, Math.max(1500, 10000 - (Date.now() - infoAt)));
   };
-  const mailWho = s => { const m = String(s || '').match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/); return m ? (m[1].trim() || m[2]) : String(s || '').trim(); };
+  // como Gmail: el nombre; si el correo viene sin nombre, lo de antes de la @ («psprojectofficial@gmail.com» → «psprojectofficial»)
+  const mailWho = s => { const m = String(s || '').match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/), a = m ? m[2] : String(s || '').trim(); return (m && m[1].trim()) || (/^[^\s@,]+@[^\s@,]+$/.test(a) ? a.split('@')[0] : a); };
   const mailAddr = s => (String(s || '').match(/<([^>]+)>/) || [, String(s || '')])[1].trim();
   function mailDate(t, long) {
     const d = new Date(t), today = new Date();

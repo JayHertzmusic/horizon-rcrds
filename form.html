@@ -557,7 +557,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
           <ol class="x-steps">${steps.map((st, i) => `<li data-go="${i}"><span class="n"><b>${i + 1}</b></span><span class="t">${esc(plain(st.title) || 'Step ' + (i + 1))}</span><small>${qCount(st)}</small></li>`).join('')}</ol>
           <div class="xa-prog"><div><i id="x-bar"></i></div><small id="x-pct">0% done</small></div>
           ${form.description ? `<details class="xa-about"><summary>About this form</summary><p>${linky(form.description)}</p></details>` : ''}
-          <p class="x-note">This link is personal: it only works for you, once, on this device.</p>
+          <p class="x-note">This link is personal: it only works for you, once, on up to 3 devices.</p>
         </aside>
         <section class="xa-main">
           <form id="f" novalidate>
@@ -726,7 +726,29 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   }
   // formulario cerrado: una página como la de la web (demos cerradas) en vez de «Not available»
   function closedPage(msg) {
-    const demos = /demo submissions are closed/i.test(msg || ''), none = /does not exist/i.test(msg || '');
+    // enlace personal con problema (otro dispositivo, ya usado, caducado, cancelado, no válido): se dice el motivo real.
+    // Antes caía en «This form is closed», que confundía al artista (2026-12-04, DERREL abrió en otro móvil/navegador)
+    const m = String(msg || '');
+    const link = /another device/i.test(m) ? ['Link locked', 'LINK <span>LOCKED.</span>']
+      : /already been used/i.test(m) ? ['Already sent', 'ALREADY <span>SENT.</span>']
+      : /expired/i.test(m) ? ['Link expired', 'LINK <span>EXPIRED.</span>']
+      : /cancelled/i.test(m) ? ['Link cancelled', 'LINK <span>CANCELLED.</span>']
+      : /not valid|is private/i.test(m) ? ['Link not valid', 'LINK NOT <span>VALID.</span>']
+      : !/closed right now|not available|does not exist|demo submissions are closed/i.test(m) ? ['Something went wrong', 'TRY <span>AGAIN.</span>'] : null;
+    if (link) {
+      const lead = /another device/i.test(m)
+        ? 'This link is personal and has already been opened on 3 other devices or browsers. Open it again on one of them, or ask HORIZON RCRDS for a new link.'
+        : /^(failed to fetch|load failed|networkerror)/i.test(m) || !m ? 'We could not load the form. Check your connection and open the link again.' : m;
+      document.documentElement.classList.add('is-closed');
+      root.innerHTML = `<section class="cl-page">
+      <span class="cl-tag"><i></i>${link[0]}</span>
+      <h1>${link[1]}</h1>
+      <p class="cl-lead">${esc(lead)}</p>
+      <a class="cl-back" href="/">← Back to HORIZON RCRDS</a>
+    </section>`;
+      return;
+    }
+    const demos = /demo submissions are closed/i.test(m), none = /does not exist/i.test(m);
     const follow = (href, icon, name, sub, c) => `<a class="cl-btn" href="${href}" target="_blank" rel="noopener noreferrer" style="--pc:${c}"><span class="cl-ico">${icon}</span><span><b>${name}</b><small>${sub}</small></span></a>`;
     const SC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15.5v-3M5 16.5v-6M8 16.5v-8M11 16.5V7.5c4.5-1.8 8 .6 8.6 4.4A2.6 2.6 0 0 1 19.5 17H11"/></svg>';
     const IG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6"/></svg>';

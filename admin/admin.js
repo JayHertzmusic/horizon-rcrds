@@ -2619,7 +2619,7 @@
             ${l.url && live ? '<button type="button" class="btn ghost sm" data-lk="copy">Copy link</button>' : ''}
             ${l.used_at && l.response_id ? '<button type="button" class="btn ghost sm" data-lk="resp">See answers</button>' : ''}
             ${ed && !l.used_at ? `<button type="button" class="btn ghost sm" data-lk="extend" title="30 more days">+30 days</button>` : ''}
-            ${ed && l.state === 'opened' ? '<button type="button" class="btn ghost sm" data-lk="reset" title="If the artist changed phone or browser: the link can be opened again on a new device">New device</button>' : ''}
+            ${ed && l.state === 'opened' ? '<button type="button" class="btn ghost sm" data-lk="reset" title="If the artist already used their 3 devices or browsers: the link can be opened again on new ones">New device</button>' : ''}
             ${ed && live ? '<button type="button" class="btn ghost sm" data-lk="revoke">Cancel</button>' : ''}
             ${ed ? '<button type="button" class="btn ghost sm danger-txt" data-lk="delete">Delete</button>' : ''}
           </div>` : ''}
@@ -2638,7 +2638,7 @@
     return `
       <button type="button" class="back" data-act="form-resp-back">← ${esc(f.title)}</button>
       <div class="head"><div><p class="eyebrow">Private form</p><h1>PERSONAL LINKS <span class="count">${(all || []).length}</span></h1></div></div>
-      <p class="info lead">Each link is for one artist: it only works on the first device that opens it, only to send <b>${esc(f.title)}</b> once, and for 30 days. A release with several artists: add each artist — each one gets their own link to fill in the whole form.</p>
+      <p class="info lead">Each link is for one artist: it works on up to 3 devices or browsers, only to send <b>${esc(f.title)}</b> once, and for 30 days. A release with several artists: add each artist — each one gets their own link to fill in the whole form.</p>
       <div class="lk-bar">${ed ? `<form id="lk-new" class="lk-new" novalidate>
         <input name="note" maxlength="120" required placeholder="Artist name" aria-label="Artist name (required)" autocomplete="off">
         <button type="button" class="btn ghost" data-lk="co-add">Add artist</button>

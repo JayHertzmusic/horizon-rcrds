@@ -90,6 +90,7 @@ async function seenBy(DB, ids) {
   return out;
 }
 const LINK_DAYS = 30;
+const MAX_LINK_DEVICES = 3;   // dispositivos/navegadores distintos que pueden abrir un mismo enlace personal
 const sha = async v => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)))].map(b => b.toString(16).padStart(2, '0')).join('');
 // código de los enlaces personales: corto (10 letras, sin las que se confunden: 0 O 1 l I), unos 3·10¹⁷ posibles
 const SHORT = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -784,11 +785,16 @@ export async function publicFormsApi(req, env, url) {
     if (link.used_at) throw new FormError(410, 'This link has already been used to send the form. Ask HORIZON RCRDS if you need a new one.');
     if (link.expires_at < now()) throw new FormError(410, 'This link has expired. Ask HORIZON RCRDS for a new one.');
     if (!/^[\w-]{20,80}$/.test(dev)) throw new FormError(400, 'Please open the link again.');
+    // hasta MAX_LINK_DEVICES dispositivos/navegadores por enlace (2026-12-04: antes solo 1 y el artista que lo abría
+    // desde el correo y luego desde Chrome se quedaba bloqueado). «device» guarda las huellas separadas por comas.
     const dh = await sha(dev + ':' + link.hash);
-    if (link.device && link.device !== dh) throw new FormError(403, 'This link is personal and has already been opened on another device. Open it on the device where you opened it first, or ask HORIZON RCRDS for a new one.');
-    if (!link.device) {
-      const r = await DB.prepare('UPDATE form_links SET device = ?, opened_at = ? WHERE hash = ? AND device IS NULL').bind(dh, now(), link.hash).run();
-      if (!r.meta.changes) throw new FormError(403, 'This link is personal and has already been opened on another device.');
+    const seen = String(link.device || '').split(',').filter(Boolean);
+    if (!seen.includes(dh)) {
+      if (seen.length >= MAX_LINK_DEVICES) throw new FormError(403, `This link is personal and has already been opened on ${MAX_LINK_DEVICES} other devices. Open it on one of them, or ask HORIZON RCRDS for a new one.`);
+      // condicional sobre el valor leído: si otro dispositivo entra a la vez, uno de los dos reintenta
+      const r = await DB.prepare('UPDATE form_links SET device = ?, opened_at = COALESCE(opened_at, ?) WHERE hash = ? AND COALESCE(device, \'\') = ?')
+        .bind([...seen, dh].join(','), now(), link.hash, link.device || '').run();
+      if (!r.meta.changes) throw new FormError(409, 'Please open the link again.');
     }
   }
   if (req.method === 'GET') {

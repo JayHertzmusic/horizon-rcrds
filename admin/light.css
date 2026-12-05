@@ -402,6 +402,7 @@ html.light .tp-key.view { border: 1px solid rgba(0, 0, 0, 0.3); }
 html.light .tp-row:hover { background: rgba(0, 0, 0, 0.04); }
 html.light .tp-ch { border: 1px solid rgba(0, 0, 0, 0.22); }
 html.light .tp-ch.edit { border-color: rgba(0, 0, 0, 0.55); background: rgba(0, 0, 0, 0.12); color: #000000; }
+html.light .rp-back:hover { background: rgba(0, 0, 0, 0.06); color: #000000; }
 
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }

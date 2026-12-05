@@ -623,7 +623,7 @@
   }
   const rpOpts = (name, lv, list) => `<div class="rp-opts" role="radiogroup">${list.map(([v, t, d]) => `
     <label class="rp-opt"><input type="radio" name="${esc(name)}" value="${v}" ${v === lv ? 'checked' : ''}><span class="rp-dot"></span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></label>`).join('')}</div>`;
-  const rpHead = (icon, title, d, crumb) => `<div class="rp-h">${navIcon(icon)}<div>${crumb ? `<span class="rp-crumb">${esc(crumb)} /</span>` : ''}<h3>${esc(title)}</h3><p>${esc(d)}</p></div></div>`;
+  const rpHead = (icon, title, d, crumb) => `${crumb ? `<button type="button" class="rp-back" data-act="rp-pick" data-sec="${esc(icon)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back to ${esc(crumb)}</button>` : ""}<div class="rp-h">${navIcon(icon)}<div>${crumb ? `<span class="rp-crumb">${esc(crumb)} /</span>` : ''}<h3>${esc(title)}</h3><p>${esc(d)}</p></div></div>`;
   function rpPanes(r, sec, first) {
     const pane = (key, html) => `<section class="rp-pane" data-pane="${esc(key)}"${key === first ? '' : ' hidden'}>${html}</section>`;
     const subs = rpSubs(r, sec.id);

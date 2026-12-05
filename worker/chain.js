@@ -159,8 +159,8 @@ export async function chainApi(req, env, s, url, audit) {
     const st = await chainSettings(env);
     // cada uno recibe solo lo de las pestañas que tiene
     const seeMem = !!lvl('members'), seeGates = !!lvl('gates');
-    const members = seeMem ? (await DB.prepare('SELECT id, name, permalink, avatar, followers, connected_at, last_action_at, revoked, auth_error FROM sc_members ORDER BY connected_at DESC').all()).results : [];
-    const member_count = (await DB.prepare('SELECT COUNT(*) AS n FROM sc_members WHERE revoked = 0').first())?.n || 0;
+    const members = seeMem ? (await DB.prepare('SELECT id, name, permalink, avatar, followers, connected_at, last_action_at, revoked, auth_error FROM sc_members WHERE revoked = 0 AND auth_error IS NULL ORDER BY connected_at DESC').all()).results : [];   // quien quitó el acceso no sale (vuelve solo si conecta otra vez)
+    const member_count = (await DB.prepare('SELECT COUNT(*) AS n FROM sc_members WHERE revoked = 0 AND auth_error IS NULL').first())?.n || 0;
     const gates = seeGates ? (await DB.prepare('SELECT g.*, (SELECT COUNT(*) FROM sc_unlocks u WHERE u.release_id = g.release_id) AS unlocks FROM sc_gates g').all()).results
       .map(g => ({ ...g, actions: parse(g.actions) || st.actions, active: !!g.active, file: !!g.file })) : [];
     const blocked = seeMem ? (await DB.prepare('SELECT id, name, permalink, avatar, followers, at FROM sc_blocked ORDER BY at DESC').all()).results : [];
@@ -247,8 +247,8 @@ export async function chainApi(req, env, s, url, audit) {
     }
     const ids = Array.isArray(body.members) ? body.members.map(x => Number(x)).filter(Boolean) : null;
     const members = (ids?.length
-      ? await DB.prepare(`SELECT id FROM sc_members WHERE revoked = 0 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()
-      : await DB.prepare('SELECT id FROM sc_members WHERE revoked = 0').all()).results;
+      ? await DB.prepare(`SELECT id FROM sc_members WHERE revoked = 0 AND auth_error IS NULL AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()
+      : await DB.prepare('SELECT id FROM sc_members WHERE revoked = 0 AND auth_error IS NULL').all()).results;
     if (!members.length) throw new ChainError(400, 'No connected accounts to support this track yet.');
     // orgánico: cada acción a una hora distinta y al azar dentro del periodo elegido (no todas de golpe)
     const spreadH = Math.max(0, Math.min(168, Number(body.spread_hours) || 0)), spreadMs = spreadH * 3600e3;

@@ -845,7 +845,7 @@
   // plays y seguidores públicos (YouTube, SoundCloud): el servidor los pone al día cada 30 min; aquí se piden cada 5 min mientras miras Home
   let stats = null, statsAt = 0;
   // Visitas de la web (abajo en Home): 5 totales; el que se pulsa enseña su gráfica
-  let visits = null, visitsPer = 'd30';
+  let visits = null, visitsPer = 'd30', visitsMenu = false;
   const VISIT_PER = [['today', 'Today'], ['d7', 'Last 7 days'], ['d30', 'Last 30 days'], ['m12', 'Last 12 months'], ['all', 'All time']];
   function visitsBox() {
     if (!visits) return `<section class="hm-box hm-visits"><div class="hm-vt"><p class="hm-vh">Website visits</p></div><p class="hm-empty">Loading…</p></section>`;
@@ -858,9 +858,13 @@
     const N = list.length, every = per === 'today' ? 3 : per === 'd7' ? 1 : per === 'd30' ? 5 : per === 'm12' ? 1 : Math.max(1, Math.ceil(N / 12));
     const nowH = Date.now() - new Date().getTimezoneOffset() * 60e3;
     const bars = list.map((x, i) => `<span class="ch-bar${per === 'today' && x.t > nowH ? ' fut' : ''}" tabindex="0" data-tip="${esc(lab(x))}|${x.v}|v" aria-label="${esc(lab(x))}: ${x.v} visits"><i style="height:${(x.v / yMax * 100).toFixed(2)}%"></i>${(N - 1 - i) % every === 0 ? `<em${i === N - 1 && N > 12 ? ' class="end"' : ''}>${esc(tick(x))}</em>` : ''}</span>`).join('');
-    const u = visits.visitors || {}, sub = k => u[k] != null ? `<small>${fmtN(u[k])} visitor${u[k] === 1 ? '' : 's'}</small>` : '<small>visits</small>';
+    const u = visits.visitors || {}, tot = visits.total[per] || 0, vis = u[per];
+    const pl = (n, w) => `<b>${fmtN(n)}</b><small>${w}${n === 1 ? '' : 's'}</small>`;
     return `<section class="hm-box hm-visits" aria-label="Website visits">
-      <div class="hm-vt" role="tablist" aria-label="Period"><p class="hm-vh">Website visits</p>${VISIT_PER.map(([k, l]) => `<button type="button" role="tab" class="hm-vk${per === k ? ' on' : ''}" data-vper="${k}" aria-selected="${per === k}"><span>${l}</span><b>${fmtN(visits.total[k])}</b>${sub(k)}</button>`).join('')}</div>
+      <div class="hm-vt"><p class="hm-vh">Website visits</p>
+        <p class="hm-vs">${pl(tot, 'visit')}${vis != null ? `<i></i>${pl(vis, 'visitor')}` : ''}</p>
+        <div class="hm-vdd${visitsMenu ? ' open' : ''}"><button type="button" class="hm-vbtn" data-vmenu aria-haspopup="listbox" aria-expanded="${visitsMenu}">${VISIT_PER.find(x => x[0] === per)[1]}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <ul class="hm-vlist" role="listbox" aria-label="Period">${VISIT_PER.map(([k, l]) => `<li><button type="button" role="option" class="${per === k ? 'on' : ''}" data-vper="${k}" aria-selected="${per === k}">${l}</button></li>`).join('')}</ul></div></div>
       <div class="ch-plot hm-vplot">
         <div class="ch-grid">${grid.map(v => `<span style="bottom:${(v / yMax * 100).toFixed(2)}%"><em>${fmtN(v)}</em></span>`).join('')}</div>
         <div class="ch-bars${N > 40 ? ' dense' : ''}">${bars}</div>
@@ -876,8 +880,10 @@
   }
   addEventListener('resize', () => { if (view === 'home') homeFit(); });
   document.addEventListener('click', e => {
-    const b = e.target.closest?.('[data-vper]'); if (!b) return;
-    visitsPer = b.dataset.vper;
+    const m = e.target.closest?.('[data-vmenu]'), b = e.target.closest?.('[data-vper]');
+    if (!m && !b) { if (visitsMenu) { visitsMenu = false; document.querySelector('.hm-vdd')?.classList.remove('open'); } return; }
+    if (m) { visitsMenu = !visitsMenu; const dd = document.querySelector('.hm-vdd'); dd?.classList.toggle('open', visitsMenu); dd?.querySelector('[data-vmenu]')?.setAttribute('aria-expanded', visitsMenu); return; }
+    visitsPer = b.dataset.vper; visitsMenu = false;
     const box = document.querySelector('.hm-visits'); if (box) { const t = document.createElement('div'); t.innerHTML = visitsBox(); box.replaceWith(t.firstElementChild); }
   });
   async function loadStats() {

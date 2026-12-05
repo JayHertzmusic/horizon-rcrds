@@ -418,9 +418,14 @@ html.light .gs-hi b { color: #000000; }
 html.light .gs-sw.on { color: #0c0c0c; }
 html.light .gs-nums > * { background: rgba(0, 0, 0, 0.02); }
 html.light .gs-nums b { color: #000000; }
-html.light .hm-vk:hover { background: rgba(0, 0, 0, 0.03); }
-html.light .hm-vk.on { border-color: rgba(0, 0, 0, 0.14); background: rgba(0, 0, 0, 0.05); color: #000000; }
-html.light .hm-vk.on b { color: #000000; }
+html.light .hm-vs b { color: #000000; }
+html.light .hm-vs i { background: rgba(0, 0, 0, 0.14); }
+html.light .hm-vbtn { border: 1px solid rgba(0, 0, 0, 0.14); background: rgba(0, 0, 0, 0.04); color: #000000; }
+html.light .hm-vbtn:hover { background: rgba(0, 0, 0, 0.08); border-color: rgba(0, 0, 0, 0.24); }
+html.light .hm-vdd.open .hm-vbtn { background: rgba(0, 0, 0, 0.08); border-color: rgba(0, 0, 0, 0.24); }
+html.light .hm-vlist { border: 1px solid rgba(0, 0, 0, 0.14); background: #ebebeb; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.165); }
+html.light .hm-vlist button:hover { background: rgba(0, 0, 0, 0.06); color: #000000; }
+html.light .hm-vlist button.on { color: #000000; background: rgba(0, 0, 0, 0.08); }
 html.light .gt-mp3 { background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(0, 0, 0, 0.22); color: #000000; }
 
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }

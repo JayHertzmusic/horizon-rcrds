@@ -2281,18 +2281,24 @@ main:has(.spf) { padding-bottom: 0; }
 /* Home → Website visits: abajo, a todo lo ancho. Título y los 5 totales en una fila (el pulsado manda en la gráfica) */
 .hm-vcell { grid-column: 1 / -1; }
 .hm-visits { display: grid; gap: 8px; padding: 12px 20px 10px; }
-.hm-vt { display: flex; align-items: center; gap: 6px; }
+.hm-vt { display: flex; align-items: center; gap: 18px; }
 .hm-vh { margin: 0 auto 0 0; font: 700 11px/1 'Barlow', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--faint); }
-.hm-vk { display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 8px; padding: 6px 12px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--faint); text-align: left; font: inherit; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
-.hm-vk span { grid-column: 1 / -1; font: 700 9.5px/1.4 'Barlow', sans-serif; letter-spacing: .2em; text-transform: uppercase; }
-.hm-vk b { font: 700 19px/1.1 'Barlow', sans-serif; color: var(--text); font-variant-numeric: tabular-nums; }
-.hm-vk small { font-size: 11px; color: var(--faint); white-space: nowrap; }
-.hm-vk:hover { background: rgba(255, 255, 255, .03); }
-.hm-vk.on { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: #fff; }
-.hm-vk.on b { color: #fff; }
+.hm-vs { display: flex; align-items: baseline; gap: 6px; margin: 0; }
+.hm-vs b { font: 700 19px/1 'Barlow', sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.hm-vs small { font-size: 11px; color: var(--faint); }
+.hm-vs i { width: 1px; height: 14px; margin: 0 8px; align-self: center; background: rgba(255, 255, 255, .14); }
+.hm-vdd { position: relative; }
+.hm-vbtn { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 160px; padding: 8px 10px 8px 14px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; background: rgba(255, 255, 255, .04); color: #fff; font: 700 10px/1.2 'Barlow', sans-serif; letter-spacing: .18em; text-transform: uppercase; cursor: pointer; transition: background .2s, border-color .2s; }
+.hm-vbtn:hover, .hm-vdd.open .hm-vbtn { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .24); }
+.hm-vbtn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.hm-vdd.open .hm-vbtn svg { transform: rotate(180deg); }
+.hm-vlist { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 20; min-width: 100%; margin: 0; padding: 5px; list-style: none; border: 1px solid rgba(255, 255, 255, .14); border-radius: 10px; background: #141414; box-shadow: 0 14px 34px rgba(0, 0, 0, .55); opacity: 0; transform: translateY(4px); pointer-events: none; transition: opacity .16s, transform .16s; }
+.hm-vdd.open .hm-vlist { opacity: 1; transform: none; pointer-events: auto; }
+.hm-vlist button { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); text-align: left; font: 700 10px/1.2 'Barlow', sans-serif; letter-spacing: .18em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.hm-vlist button:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+.hm-vlist button.on { color: #fff; background: rgba(255, 255, 255, .08); }
 .ch-plot.hm-vplot { height: 110px; margin: 2px 0 20px 30px; }
 .ch-bar.fut i { opacity: .25; }
-@media (max-width: 1100px) { .hm-vt { flex-wrap: wrap; } .hm-vh { flex: 1 0 100%; margin-bottom: 4px; } }
 /* Downloads: los que ya tienen MP3 subido llevan su marca aunque el gate esté apagado (y no se apagan tanto) */
 .gt-mp3 { position: absolute; top: 7px; right: 7px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px 3px 5px; border-radius: 4px; background: rgba(0, 0, 0, .72); border: 1px solid rgba(255, 255, 255, .22); color: #fff; font: 700 9px/1 'Barlow', sans-serif; letter-spacing: .16em; }
 .gt-mp3 svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }

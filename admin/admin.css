@@ -2013,3 +2013,26 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .field.rf-off label { color: rgba(255, 255, 255, .35); }
 /* Gates: ajustes en solo lectura (rol con View) */
 .ch-fs { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* Edit role: mismo contenido, estilo más cuidado (icono por sección, selector en píldora, filas suaves) */
+.role-form .perm-list { border-top: 0; margin-top: 4px; }
+.role-form .perm-list > .perm-row { padding: 6px 10px; margin: 0 -10px; border-bottom: 0; border-radius: 10px; transition: background .15s; }
+.role-form .perm-list > .perm-row:hover { background: rgba(255, 255, 255, .035); }
+.role-form .perm-name { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; }
+.role-form .perm-name .tab-i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.role-form .perm-row[data-sec]:has(> .seg input[value=""]:checked) .perm-name { color: var(--muted); font-weight: 500; }
+.role-form .perm-row .grip { width: 0; margin: 0 -10px 0 0; overflow: hidden; opacity: 0; transition: opacity .15s; }
+.role-form .perm-row:hover .grip, .role-form .grip:focus-visible { width: 14px; margin: 0 -4px 0 -6px; opacity: 1; }
+.role-form .seg { gap: 2px; padding: 3px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .06); }
+.role-form .seg span { padding: 5px 13px; border: 0 !important; border-radius: 999px; font-size: 12px; color: var(--faint); transition: background .15s, color .15s; }
+.role-form .seg label:hover input:not(:checked) + span { color: #fff; }
+.role-form .seg input[value=""]:checked + span { background: rgba(255, 255, 255, .12); color: #fff; font-weight: 600; }
+.role-form .seg input[value="view"]:checked + span { background: rgba(255, 255, 255, .22); color: #fff; font-weight: 600; }
+.role-form .seg input[value="edit"]:checked + span { background: #fff; color: #0a0a0a; font-weight: 700; }
+.role-form .pf-count { margin-left: 2px; padding: 2px 9px; border-radius: 999px; background: rgba(255, 255, 255, .06); font-size: 11px; }
+.role-form .pf-arrow { margin-left: -4px; }
+.role-form .perm-forms { margin: 0 0 6px 19px; padding: 2px 0 2px 16px; border-left: 1px solid rgba(255, 255, 255, .1); border-bottom: 0; }
+.role-form .pf-row { padding: 4px 0; }
+.role-form .pf-row .seg span { padding: 3px 10px; font-size: 11px; }
+.role-form .perm-sub { margin: -4px 0 6px 38px; font-size: 12px; color: var(--muted); }
+.role-form .pr-help { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--faint); }

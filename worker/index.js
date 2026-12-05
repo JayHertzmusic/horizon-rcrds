@@ -110,6 +110,7 @@ const ALTERS = [
   ['ALTER TABLE panel_members ADD COLUMN label TEXT'],   // nombre que le pone el owner a cada persona
   ['ALTER TABLE panel_members ADD COLUMN color TEXT'],
   ['ALTER TABLE panel_members ADD COLUMN mail INTEGER NOT NULL DEFAULT 0'],
+  ['ALTER TABLE panel_members ADD COLUMN last_seen INTEGER'],   // última conexión real (cualquier petición con su sesión), no solo al entrar
   // entrar con código: bloqueo tras 5 fallos y máximo de códigos al día (que nadie pueda ir probando códigos sin fin)
   ['ALTER TABLE panel_email_codes ADD COLUMN lock_until INTEGER NOT NULL DEFAULT 0'],
   ['ALTER TABLE panel_email_codes ADD COLUMN day_at INTEGER NOT NULL DEFAULT 0'],
@@ -204,7 +205,7 @@ function need(s, sec, act) {
   if (can(s, sec, act)) return;
   const label = SECTIONS.find(x => x.id === sec)?.label || sec;
   const what = { view: 'view', edit: 'edit', delete: 'delete or exclude' }[act] || act;
-  throw new HttpError(403, `Your role is not allowed to ${what} in ${label}.`);
+  throw new HttpError(403, `You are not allowed to ${what} in ${label}.`);
 }
 
 /* ---------------- Firmas (Google y GitHub) ---------------- */
@@ -288,6 +289,7 @@ async function session(req, env) {
     await env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(hash).run();
     throw new HttpError(401, 'You no longer have access to this panel.');
   }
+  if (!who.owner) { const t = now(); await env.DB.prepare('UPDATE panel_members SET last_seen = ? WHERE email = ? AND COALESCE(last_seen, 0) < ?').bind(t, s.email, t - 60e3).run().catch(() => {}); }   // como mucho una escritura por minuto
   const pf = await env.DB.prepare('SELECT p.avatar, p.soundcloud, COALESCE(p.color, m.color) AS color FROM (SELECT ? AS email) e LEFT JOIN panel_profiles p ON p.email = e.email LEFT JOIN panel_members m ON m.email = e.email').bind(s.email).first();
   return { hash, area: s.area, email: s.email, picture: pf?.avatar ? avatarUrl(pf.avatar) : s.picture || '', color: pf?.color || '', soundcloud: pf?.soundcloud || '', ...who, name: who.label || s.name || '' };
 }
@@ -480,12 +482,12 @@ function checkChange(s, old, next, uploads, removes) {
   for (const f of uploads) {
     if (PROTECTED[f]) { need(s, PROTECTED[f], 'edit'); continue; }
     const secs = [...(newRefs.get(f) || [])];
-    if (!secs.length) throw new HttpError(403, `Your role can’t upload ${f}.`);
+    if (!secs.length) throw new HttpError(403, `You can’t upload ${f}.`);
     if (!secs.some(sec => can(s, sec, 'edit'))) need(s, secs[0], 'edit');
   }
   for (const f of removes) {
     const secs = [...(oldRefs.get(f) || [])];
-    if (PROTECTED[f] || !secs.length || newRefs.has(f)) throw new HttpError(403, `Your role can’t delete ${f}.`);
+    if (PROTECTED[f] || !secs.length || newRefs.has(f)) throw new HttpError(403, `You can’t delete ${f}.`);
     if (!secs.some(sec => can(s, sec, 'edit') || can(s, sec, 'delete'))) need(s, secs[0], 'delete');
   }
 }
@@ -508,7 +510,7 @@ function cleanSite(k, v) {
 const RELEASE_ID = /^[a-z0-9][a-z0-9-]{1,40}$/;
 /* Publicar: un cambio = listas nuevas + archivos subidos + archivos que ya no se usan. */
 async function publish(req, env, s) {
-  if (!s.sync && !anyCan(s, 'edit') && !anyCan(s, 'delete')) throw new HttpError(403, 'Your role can only view.');
+  if (!s.sync && !anyCan(s, 'edit') && !anyCan(s, 'delete')) throw new HttpError(403, 'You can only view.');
   let form;
   try { form = await req.formData(); } catch { throw new HttpError(400, 'Invalid request.'); }
   const meta = parse(form.get('meta')) || {};
@@ -572,7 +574,7 @@ async function team(req, env, s, p) {
   const body = m === 'POST' ? parse(await req.text()) || {} : null;
   if (p === '/api/team' && m === 'GET') {
     const [members, roles] = await Promise.all([
-      DB.prepare(`SELECT m.email, m.label, m.mail, m.perms, m.forms, COALESCE(p.color, m.color) AS color, m.name, COALESCE(${AVATAR_SQL}, m.picture) AS picture, p.soundcloud, m.added_at, m.last_login FROM panel_members m LEFT JOIN panel_profiles p ON p.email = m.email ORDER BY m.added_at`).all(),
+      DB.prepare(`SELECT m.email, m.label, m.mail, m.perms, m.forms, COALESCE(p.color, m.color) AS color, m.name, COALESCE(${AVATAR_SQL}, m.picture) AS picture, p.soundcloud, m.added_at, m.last_login, m.last_seen FROM panel_members m LEFT JOIN panel_profiles p ON p.email = m.email ORDER BY m.added_at`).all(),
     ]);
     for (const x of members.results) { const f = parse(x.forms); x.perms = normPerms(parse(x.perms)); x.forms = f && typeof f === 'object' ? f : {}; }
     const profs = (await DB.prepare(`SELECT p.email, ${AVATAR_SQL} AS picture, p.color FROM panel_profiles p`).all()).results, pics = Object.fromEntries(profs.map(r => [r.email, r.picture])), cols = Object.fromEntries(profs.map(r => [r.email, r.color]));
@@ -789,7 +791,7 @@ async function api(req, env, p, ctx) {
     return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un });
   }
   if (p === '/api/data' && req.method === 'GET') {
-    if (!s.sync && !anyCan(s, 'view')) throw new HttpError(403, 'Your role has no sections yet.');
+    if (!s.sync && !anyCan(s, 'view')) throw new HttpError(403, 'You have no sections yet.');
     // la sincronización con SoundCloud recibe también los números de release del Calendar (los de verdad)
     const cal = s.sync ? (await env.DB.prepare("SELECT cat, artist, title FROM calendar WHERE kind = 'release' AND cat IS NOT NULL AND cat <> ''").all().catch(() => ({ results: [] }))).results : undefined;
     return json({ ...await readData(env), files: await fileList(env), ...(cal ? { calendar: cal } : {}) });

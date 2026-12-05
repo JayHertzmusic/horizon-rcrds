@@ -711,7 +711,10 @@
       return head + (teamErr ? `<p class="login-error" role="alert">${esc(teamErr)}</p><button type="button" class="btn ghost" data-act="team-retry">Retry</button>` : '<p class="info">Loading…</p>');
     }
     const { owners, members } = teamData, pics = teamData.ownerPics || {}, secs = teamData.sections;
-    const seen = t => { if (!t) return 'Never signed in'; const d = Math.floor((Date.now() - new Date(t)) / 864e5); return 'Active ' + (d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })); };
+    // última conexión real (el panel abierto pregunta al servidor cada 15 s); si nunca se guardó, la última vez que entró
+    const seen = m => { const t = m.last_seen || m.last_login; if (!t) return 'Never connected'; const min = Math.floor((Date.now() - t) / 60e3);
+      if (min < 3) return '<i class="tp-on"></i>Online now'; const h = Math.floor(min / 60), d = Math.floor(h / 24);
+      return 'Last seen ' + (min < 60 ? min + ' min ago' : h < 24 ? h + ' h ago' : d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })); };
     const MAIL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
     // lo que tiene cada uno: un icono por sección (relleno = Edit, contorno = View)
     const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return has.length || m.mail
@@ -731,7 +734,7 @@
           return row(e, nm, me ? auth.user.picture : pics[e], oc, me ? 'You' : 'Owner', '<span class="tp-all">All sections</span>', me ? '' : testB); }).join('')}</ol>
         <p class="tp-g">Team <span>${members.length}</span><em><i class="tp-key edit"></i>Edit <i class="tp-key view"></i>View</em></p>
         <ol class="tp-list">${members.length ? members.map(m => { const nm = m.label || m.name || m.email.split('@')[0];
-          return row(m.email, nm, m.picture, m.color || '#ffffff', esc(seen(m.last_login)), access(m), testB + '<button type="button" class="btn ghost sm" data-act="edit-member">Edit</button>'); }).join('')
+          return row(m.email, nm, m.picture, m.color || '#ffffff', seen(m), access(m), testB + '<button type="button" class="btn ghost sm" data-act="edit-member">Edit</button>'); }).join('')
           : '<li class="tp-empty">Nobody yet. Use <b>+ Add person</b> and choose what they can do.</li>'}</ol>
       </div>`;
   }

@@ -140,9 +140,9 @@ async function chainSettings(env) {
 const TAB_NAMES = { gates: 'Downloads', stats: 'Stats', support: 'Support', members: 'Members', settings: 'Settings' };
 export async function chainApi(req, env, s, url, audit) {
   const DB = env.DB, m = req.method, p = url.pathname;
-  if (s.sync || !(s.owner || s.perms?.chain?.view)) throw new ChainError(403, 'Your role has no access to Gates.');
+  if (s.sync || !(s.owner || s.perms?.chain?.view)) throw new ChainError(403, 'You have no access to Gates.');
   const lvl = tab => s.owner ? 'edit' : (s.perms?.chain?.tabs?.[tab] || '');
-  const need = (tab, act = 'view') => { const l = lvl(tab); if (!l || (act === 'edit' && l !== 'edit')) throw new ChainError(403, `Your role can’t ${act === 'edit' ? 'change' : 'see'} Gates → ${TAB_NAMES[tab]}.`); };
+  const need = (tab, act = 'view') => { const l = lvl(tab); if (!l || (act === 'edit' && l !== 'edit')) throw new ChainError(403, `You can’t ${act === 'edit' ? 'change' : 'see'} Gates → ${TAB_NAMES[tab]}.`); };
   // la subida del archivo lee el cuerpo como binario aparte; el resto, JSON
   const body = m === 'POST' && !p.startsWith('/api/chain/file/') ? parse(await req.text()) || {} : null;
 

@@ -257,7 +257,7 @@ function stateOf(kind, it, left, rec, ctx) {
 export async function releaseMailsApi(req, env, s, can, audit) {
   const DB = env.DB, m = req.method;
   /* quien ve el calendario de releases ve los puntitos (sin los emails); solo los owners cambian algo */
-  if (s.sync || !can('view') || (!s.owner && s.perms?.calendar?.mixtapes)) throw new RelMailError(403, 'Your role can’t see the release emails.');
+  if (s.sync || !can('view') || (!s.owner && s.perms?.calendar?.mixtapes)) throw new RelMailError(403, 'You can’t see the release emails.');
   if (m !== 'GET' && !s.owner) throw new RelMailError(403, 'Only owners can change the release emails.');
   if (m === 'GET') {
     const cfg = await getCfg(DB), now = madrid();
@@ -286,7 +286,7 @@ export async function releaseMailsApi(req, env, s, can, audit) {
       if (b.on) await runReleaseMails(env).catch(e => console.error('release mails', e));
       return { ok: true, on: b.on };
     }
-    if (!can('edit')) throw new RelMailError(403, 'Your role can only view the calendar.');
+    if (!can('edit')) throw new RelMailError(403, 'You can only view the calendar.');
     const cal = await DB.prepare("SELECT id, artist, title FROM calendar WHERE id = ? AND kind = 'release'").bind(String(b.cal_id || '')).first();
     if (!cal) throw new RelMailError(404, 'That release is no longer in the calendar.');
     const name = `${cal.artist ? cal.artist + ' - ' : ''}${cal.title}`;

@@ -460,7 +460,7 @@ export async function formsApi(req, env, s, url, audit) {
     if (s.sync) throw new FormError(403, 'Not allowed.');
     if (!s.owner) {
       const cur = b.id ? await DB.prepare('SELECT id, access, public, on_site, button FROM forms WHERE id = ?').bind(String(b.id)).first() : null;
-      if (!cur || formLevel(s, cur) !== 'edit') throw new FormError(403, 'Your role can’t edit this form.');
+      if (!cur || formLevel(s, cur) !== 'edit') throw new FormError(403, 'You can’t edit this form.');
       // abrir / cerrar, salir en la web oficial y el texto de su botón: solo los owners
       Object.assign(b, { public: !!cur.public, on_site: !!cur.on_site, button: cur.button || '' });
     }
@@ -505,7 +505,7 @@ export async function formsApi(req, env, s, url, audit) {
     const canEdit = !s.sync && formLevel(s, f) === 'edit';
     if (m === 'POST') {
       // crear, alargar, anular o borrar enlaces: solo quien puede editar este formulario (con «View» solo se miran)
-      if (!canEdit) throw new FormError(403, 'Your role can only view this form’s links.');
+      if (!canEdit) throw new FormError(403, 'You can only view this form’s links.');
       const b = parse(await req.text()) || {};
       // varios a la vez: anular o borrar (hasta 200)
       if (Array.isArray(b.ids) && (b.action === 'delete' || b.action === 'revoke')) {
@@ -554,7 +554,7 @@ export async function formsApi(req, env, s, url, audit) {
   // plantillas para contestar (aceptar / rechazar). Verlas: quien ve el formulario; cambiarlas y enviar: quien lo puede editar.
   if (mm[2] === 'replies' && m === 'GET') return { templates: await replyTemplates(env, f.id) };
   if (mm[2] === 'replies' && m === 'POST') {
-    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'Your role can’t change the reply templates.');
+    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'You can’t change the reply templates.');
     const b = parse(await req.text()) || {}, cur = await replyTemplates(env, f.id), out = {};
     for (const k of ['accept', 'reject']) out[k] = { subject: clean(b[k]?.subject, 200) || cur[k].subject, body: clean(b[k]?.body, 5000) || cur[k].body };
     await DB.prepare('INSERT OR REPLACE INTO panel_settings (key, value) VALUES (?, ?)').bind('reply_tpl_' + f.id, JSON.stringify(out)).run();
@@ -562,7 +562,7 @@ export async function formsApi(req, env, s, url, audit) {
     return { ok: true, templates: out };
   }
   if (mm[2] === 'reply' && mm[3] && m === 'POST') {
-    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'Your role can’t reply to responses here.');
+    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'You can’t reply to responses here.');
     const rid = Number(mm[3]), b = parse(await req.text()) || {};
     const kind = b.kind === 'accept' ? 'accept' : b.kind === 'reject' ? 'reject' : '';
     if (!kind) throw new FormError(400, 'Accept or reject?');
@@ -610,10 +610,10 @@ export async function formsApi(req, env, s, url, audit) {
   /* demo aceptada → Release Form: un correo por artista (a su email de la demo) con SU enlace personal, aparte del de aceptación.
      Los nombres los manda el panel (salen de la demo, se pueden retocar); los emails salen siempre de la demo. Solo una vez. */
   if (mm[2] === 'rfsend' && mm[3] && m === 'POST') {
-    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'Your role can’t send the Release Form from here.');
+    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'You can’t send the Release Form from here.');
     const rf = await DB.prepare("SELECT * FROM forms WHERE slug = 'release-form'").first();
     if (!rf) throw new FormError(404, 'The Release Form was not found.');
-    if (formLevel(s, rf) !== 'edit') throw new FormError(403, 'Your role can’t create Release Form links.');
+    if (formLevel(s, rf) !== 'edit') throw new FormError(403, 'You can’t create Release Form links.');
     const rid = Number(mm[3]), b = parse(await req.text()) || {};
     const row = await DB.prepare('SELECT data FROM form_responses WHERE id = ? AND form_id = ?').bind(rid, f.id).first();
     if (!row) throw new FormError(404, 'That response no longer exists.');
@@ -726,7 +726,7 @@ export async function formsApi(req, env, s, url, audit) {
     return { ok: true };
   }
   if (mm[2] === 'responses' && mm[3] && m === 'DELETE') {
-    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'Your role can’t delete responses here.');
+    if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'You can’t delete responses here.');
     const name = await respName(DB, f, Number(mm[3]));   // «#n (Artista - Track)», antes de borrarla
     const row = await DB.prepare('SELECT at, data FROM form_responses WHERE id = ? AND form_id = ?').bind(Number(mm[3]), f.id).first();
     const r = await DB.prepare('DELETE FROM form_responses WHERE id = ? AND form_id = ?').bind(Number(mm[3]), f.id).run();

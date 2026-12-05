@@ -80,7 +80,7 @@ export async function streamPublic(req, env) {
 // can(act): permiso del rol en «Stream» (los owners siempre)
 export async function streamApi(req, env, s, url, can, audit, ctx) {
   const p = url.pathname.replace(/\/+$/, '');
-  const need = act => { if (s.sync || !can(act)) throw new StreamError(403, act === 'view' ? 'Your role can’t see Stream.' : 'Your role can’t make changes in Stream.'); };
+  const need = act => { if (s.sync || !can(act)) throw new StreamError(403, act === 'view' ? 'You can’t see Stream.' : 'You can’t make changes in Stream.'); };
   if (p === '/api/stream' && req.method === 'GET') {
     need('view');
     ctx?.waitUntil?.(streamSweep(env).catch(e => console.error('stream sweep', e)));

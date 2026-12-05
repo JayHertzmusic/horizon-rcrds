@@ -2142,6 +2142,7 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .tp-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .tp-empty { padding: 16px 10px; color: var(--muted); font-size: 13px; }
 @media (max-width: 900px) {
-  .tp-row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: 'av who btn' 'av acc btn'; gap: 6px 12px; }
-  .tp-row .av { grid-area: av; } .tp-who { grid-area: who; } .tp-acc { grid-area: acc; } .tp-btns { grid-area: btn; } .tp-seen { display: none; }
+  .tp-row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: 'av who btn' 'av seen btn' 'av acc btn'; gap: 6px 12px; }
+  .tp-row .av { grid-area: av; } .tp-who { grid-area: who; } .tp-acc { grid-area: acc; } .tp-btns { grid-area: btn; } .tp-seen { grid-area: seen; font-size: 12px; }
 }
+.tp-on { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px rgba(61, 220, 132, .7); vertical-align: 1px; }

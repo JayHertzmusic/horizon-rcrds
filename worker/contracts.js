@@ -176,8 +176,8 @@ export async function checkDriveFiles(env) {
 /* Panel (con sesión). can(act) = permiso «contracts» del rol; audit(texto) apunta en el historial. */
 export async function contractsApi(req, env, s, url, can, audit, ctx) {
   const DB = env.DB, m = req.method, p = url.pathname;
-  if (!can('view')) throw new ContractError(403, 'Your role has no Contracts access.');
-  const edit = () => { if (!can('edit') || s.sync) throw new ContractError(403, 'Your role can only view contracts.'); };
+  if (!can('view')) throw new ContractError(403, 'You have no Contracts access.');
+  const edit = () => { if (!can('edit') || s.sync) throw new ContractError(403, 'You can only view contracts.'); };
 
   if (p === '/api/contracts' && m === 'GET') {
     const rows = (await DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all()).results;

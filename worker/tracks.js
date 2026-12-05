@@ -166,7 +166,7 @@ export async function refreshTracks(env, n = 3) {
 
 /* ---------- API del panel ---------- */
 export async function tracksApi(req, env, s, url, can, ctx) {
-  if (!can('view')) throw new TracksError(403, 'Your role has no Releases access.');
+  if (!can('view')) throw new TracksError(403, 'You have no Releases access.');
   const p = url.pathname, m = req.method;
   // vigilar otra playlist de Spotify (owners)
   if (p === '/api/tracks/watch' && m === 'POST') {

@@ -573,7 +573,7 @@
     return n ? `${n} of ${formsData.forms.length} forms` : 'No forms';
   }
   function roleFormsPick(r) {
-    if (!formsData) loadForms().then(() => { const box = $('#sheet .role-form .perm-forms:not(.perm-chain)'), sum = $('#sheet .role-form [data-sec=forms] .pf-count'); if (box) box.innerHTML = roleFormRows(r); if (sum) sum.textContent = roleFormsSummary(r); });
+    if (!formsData) loadForms().then(() => { const box = $('#sheet .role-form .perm-forms:not(.perm-chain)'), sum = $('#sheet .role-form [data-sec=forms] .pf-count'); if (box) box.innerHTML = roleFormRows(r); if (sum) sum.textContent = roleFormsSummary(r); const rf = $('#sheet .rp-form'); if (rf) rpRefresh(rf); });
     return `<div class="perm-forms" hidden>${roleFormRows(r)}</div>`;
   }
   // Gates en un rol: cada pestaña con su nivel (Stats solo se puede ver)
@@ -583,22 +583,69 @@
   const roleChainPick = r => `<div class="perm-forms perm-chain" hidden>${CHAIN_TABS.map(([k, l]) => { const lv = roleChainLevel(r, k); return `
       <div class="perm-row pf-row" data-ctab="${k}"><span class="pf-name">${l}</span><span class="seg" role="radiogroup" aria-label="${l}">${FORM_LEVELS.filter(([v]) => !(k === 'stats' && v === 'edit')).map(([v, lb]) => `
         <label><input type="radio" name="ctab:${k}" value="${v}" ${v === lv ? 'checked' : ''}><span>${lb}</span></label>`).join('')}</span></div>`; }).join('')}</div>`;
+  // Edit role: a la izquierda las secciones (con lo que tiene cada una); a la derecha la elegida, explicando qué permite cada nivel
+  const ROLE_INFO = {
+    releases: ['The release catalogue of the site.', 'Sees every release and its stats.', 'Adds, changes and deletes releases on the site.'],
+    radio: ['The mixtapes of the site.', 'Sees every mixtape.', 'Adds, changes and deletes mixtapes on the site.'],
+    playlists: ['The playlists of the site.', 'Sees every playlist.', 'Adds, changes and deletes playlists on the site.'],
+    player: ['The track that plays on the home page.', 'Sees which track is playing.', 'Changes the track that plays on the home page.'],
+    contracts: ['Artist contracts and signatures.', 'Sees the contracts and who has signed.', 'Creates contracts and sends them to sign.'],
+    calendar: ['Dates of upcoming releases and mixtapes.', 'Sees the calendar.', 'Adds, moves and deletes dates.'],
+    stream: ['The live stream page (/stream).', 'Sees the stream settings.', 'Runs the stream: files, data and going live.'],
+  };
+  const CHAIN_INFO = { gates: ['Releases with a download gate.', 'Turns gates on or off, uploads and deletes the MP3s.'], stats: ['Downloads per day and top tracks.', ''], support: ['Reposts and likes queued from the chain.', 'Queues reposts and likes, runs or clears the queue.'], members: ['SoundCloud accounts that joined the chain.', 'Removes, blocks and unblocks accounts.'], settings: ['Horizon profile, actions and consent notice.', 'Changes those settings.'] };
+  const LV_NAME = { '': 'None', view: 'View', edit: 'Edit' };
+  const roleSeg = (name, lv, opts, label) => `<span class="seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([v, l]) => `<label><input type="radio" name="${esc(name)}" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>`;
+  document.addEventListener('change', e => { const f = e.target.closest?.('.rp-form'); if (f) rpRefresh(f); });
+  document.addEventListener('keydown', e => { const it = e.target.closest?.('.rp-item'); if (it && (e.key === 'Enter' || e.key === ' ') && e.target === it) { e.preventDefault(); it.click(); } });
+  // lo que tiene cada sección (en la lista de la izquierda)
+  function rpBadge(form, id) {
+    if (id === 'forms' || id === 'chain') {
+      const rows = [...form.querySelectorAll(id === 'forms' ? '.pf-row[data-form]' : '.pf-row[data-ctab]')], n = rows.filter(x => x.querySelector('input:checked')?.value).length;
+      return [rows.length ? `${n}/${rows.length}` : '—', n ? (rows.some(x => x.querySelector('input:checked')?.value === 'edit') ? 'edit' : 'view') : ''];
+    }
+    const v = form.querySelector(`input[name="${id}"]:checked`)?.value || '';
+    return [id === 'calendar' && v && form.querySelector('input[name="cal_mix"]')?.checked ? `${LV_NAME[v]} · Mixtapes` : LV_NAME[v], v];
+  }
+  function rpRefresh(form) {
+    form.querySelectorAll('.rp-item').forEach(it => { const [txt, lv] = rpBadge(form, it.dataset.sec), b = it.querySelector('.rp-lv'); b.textContent = txt; b.dataset.lv = lv; });
+  }
+  function rpPane(r, sec, on) {
+    const head = d => `<div class="rp-h">${navIcon(sec.id)}<div><h3>${esc(sec.label)}</h3><p>${esc(d)}</p></div></div>`;
+    let body;
+    if (sec.id === 'forms') {
+      body = head('Choose, form by form, what this role can do.') + `<div class="rp-legend"><span><b>View</b> reads the responses</span><span><b>Edit</b> also edits the form, replies to demos and makes links</span></div>${roleFormsPick(r).replace(' hidden', '')}`;
+    } else if (sec.id === 'chain') {
+      body = head('Choose, tab by tab, what this role can do in Gates.') + `<div class="perm-forms perm-chain">${CHAIN_TABS.map(([k, l]) => { const lv = roleChainLevel(r, k), [d, e] = CHAIN_INFO[k]; return `
+        <div class="perm-row pf-row" data-ctab="${k}"><span class="pf-name"><b>${l}</b><small>${esc(d)}${e ? ` <i>Edit: ${esc(e)}</i>` : ' <i>View only.</i>'}</small></span>${roleSeg('ctab:' + k, lv, FORM_LEVELS.filter(([v]) => !(k === 'stats' && v === 'edit')), l)}</div>`; }).join('')}</div>`;
+    } else {
+      const info = ROLE_INFO[sec.id] || ['', 'Can look.', 'Can create, change and delete.'], lv = levelOf(r, sec);
+      body = head(info[0]) + `<div class="rp-opts" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.filter(([v]) => !v || sec.actions.includes(v)).map(([v, l]) => `
+        <label class="rp-opt"><input type="radio" name="${esc(sec.id)}" value="${v}" ${v === lv ? 'checked' : ''}><span class="rp-dot"></span><span><b>${l}</b><small>${esc(v === '' ? `No access. ${sec.label} doesn’t show in their menu.` : v === 'view' ? info[1] + ' Can’t change anything.' : info[2])}</small></span></label>`).join('')}</div>
+        ${sec.id === 'calendar' ? `<label class="rp-switch perm-sub"${lv ? '' : ' hidden'}><input type="checkbox" name="cal_mix" ${r.perms?.calendar?.mixtapes ? 'checked' : ''}><span class="rp-sw"></span><span><b>Mixtapes only</b><small>They only see and change mixtape dates — no releases or contracts.</small></span></label>` : ''}`;
+    }
+    return `<section class="rp-pane" data-pane="${esc(sec.id)}"${on ? '' : ' hidden'}>${body}</section>`;
+  }
   function roleSheet(r) {
-    const isNew = !r.id;
-    return sheet(`
-      <form class="role-form" data-role="${esc(r.id || '')}" novalidate>
+    const isNew = !r.id, secs = teamData.sections, first = secs[0]?.id;
+    const grpOf = id => (NAV_GROUPS.find(([, ids]) => ids.includes(id)) || ['Other'])[0];
+    const nav = [...NAV_GROUPS.map(([g]) => g), 'Other'].map(g => { const mine = secs.filter(sec => grpOf(sec.id) === g); return mine.length ? `<div class="rp-grp"><p class="rp-g">${esc(g)}</p>${mine.map(sec => `
+      <div class="perm-row rp-item${sec.id === first ? ' on' : ''}" data-sec="${esc(sec.id)}" data-act="rp-pick" role="tab" tabindex="0" aria-selected="${sec.id === first}"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to change the menu order">${GRIP_SVG}</button>${navIcon(sec.id)}<span class="rp-n">${esc(sec.label)}</span><span class="rp-lv"></span></div>`).join('')}</div>` : ''; }).join('');
+    const ms = isNew ? [] : teamData.members.filter(m => m.role_id === r.id);
+    const d = sheet(`
+      <form class="role-form rp-form" data-role="${esc(r.id || '')}" novalidate>
         <div class="sheet-head"><h2>${isNew ? 'New role' : 'Edit role'}</h2><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
-        <input name="name" class="role-name" value="${esc(r.name || '')}" maxlength="40" placeholder="Role name (e.g. A&R)" aria-label="Role name" autocomplete="off">
-        <div class="perm-list">${teamData.sections.map(sec => { const lv = levelOf(r, sec); return `
-          ${sec.id === 'chain' ? `<div class="perm-row pf-head" data-sec="chain"><span class="perm-name"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to reorder">${GRIP_SVG}</button>${navIcon(sec.id)}${esc(sec.label)}<button type="button" class="pf-arrow" data-act="pf-toggle" aria-expanded="false" aria-label="Choose which tabs" title="Choose which tabs"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button><span class="pf-count muted sm-txt">${roleChainSummary(r)}</span></span><span class="seg" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.map(([v, l]) => `
-            <label><input type="radio" name="chain" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span></div>${roleChainPick(r)}` : sec.id === 'forms' ? `<div class="perm-row pf-head" data-sec="forms"><span class="perm-name"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to reorder">${GRIP_SVG}</button>${navIcon(sec.id)}${esc(sec.label)}<button type="button" class="pf-arrow" data-act="pf-toggle" aria-expanded="false" aria-label="Choose which forms" title="Choose which forms"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button><span class="pf-count muted sm-txt">${roleFormsSummary(r)}</span></span><span class="seg" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.map(([v, l]) => `
-            <label><input type="radio" name="forms" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span></div>${roleFormsPick(r)}` : `<div class="perm-row" data-sec="${esc(sec.id)}"><span class="perm-name"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to reorder">${GRIP_SVG}</button>${navIcon(sec.id)}${esc(sec.label)}</span><span class="seg" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.filter(([v]) => !v || sec.actions.includes(v)).map(([v, l]) => `
-            <label><input type="radio" name="${esc(sec.id)}" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span></div>${sec.id === 'calendar' ? `<label class="check perm-sub"${lv ? '' : ' hidden'}><input type="checkbox" name="cal_mix" ${r.perms?.calendar?.mixtapes ? 'checked' : ''}> <span>Mixtapes only</span></label>` : ''}`}`; }).join('')}
+        <div class="rp-top"><input name="name" class="role-name" value="${esc(r.name || '')}" maxlength="40" placeholder="Role name (e.g. A&R)" aria-label="Role name" autocomplete="off">
+          <span class="rp-who">${isNew ? 'New role' : ms.length ? `Used by ${ms.map(m => `<b style="color:${esc(m.color || '#fff')}">${esc(m.label || m.name || m.email.split('@')[0])}</b>`).join(', ')}` : 'Nobody has this role yet'}</span></div>
+        <div class="rp">
+          <div class="perm-list rp-nav" role="tablist">${nav}</div>
+          <div class="rp-body">${secs.map(sec => rpPane(r, sec, sec.id === first)).join('')}</div>
         </div>
-        <p class="info sm-txt pr-help"><b>View</b> only look · <b>Edit</b> create, change and delete · Owners always have everything</p>
         <p class="ed-error" role="alert" hidden></p>
-        <div class="confirm-actions">${isNew ? '' : '<button type="button" class="btn danger push-l" data-act="delete-role">Delete role</button>'}<button type="submit" class="btn primary">${isNew ? 'Create role' : 'Save'}</button></div>
+        <div class="confirm-actions"><span class="rp-foot muted sm-txt">Owners always have everything.</span>${isNew ? '' : '<button type="button" class="btn danger" data-act="delete-role">Delete role</button>'}<button type="submit" class="btn primary">${isNew ? 'Create role' : 'Save'}</button></div>
       </form>`);
+    rpRefresh(d.querySelector('.rp-form'));
+    return d;
   }
   function memberSheet(m) {
     const roles = teamData.roles, isNew = !m;
@@ -1823,7 +1870,7 @@
 
   const GRIP_SVG = '<svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>';
   /* Orden de las secciones: se arrastra por el asa (o flechas del teclado sobre ella) */
-  const saveOrder = list => list.classList.contains('forms-list') ? saveFormOrder(list) : saveSectionOrder(list);
+  const saveOrder = list => list.classList.contains('forms-list') ? saveFormOrder(list) : saveSectionOrder(list.closest('.perm-list') || list);
   async function saveFormOrder(list) {
     const ids = [...list.querySelectorAll('.row.fm')].map(x => x.dataset.form);
     if (ids.join() === formsData.forms.map(f => f.id).join()) return;
@@ -1838,7 +1885,7 @@
     b?.click();
   });
   async function saveSectionOrder(list) {
-    const ids = [...list.querySelectorAll('.perm-row')].map(x => x.dataset.sec);
+    const ids = [...list.querySelectorAll('.perm-row[data-sec]')].map(x => x.dataset.sec);
     if (ids.join() === (auth.sections || []).map(x => x.id).join()) return;
     try {
       const r = await api('POST', '/api/team/sections', { ids });
@@ -1852,7 +1899,7 @@
     const g = e.target.closest('.grip');
     if (!g || e.button) return;
     e.preventDefault();
-    const row = g.closest('.perm-row, .row.fm'), list = row.parentElement, sel = row.classList.contains('fm') ? '.row.fm' : '.perm-row';
+    const row = g.closest('.perm-row, .row.fm'), list = row.parentElement, sel = row.classList.contains('fm') ? '.row.fm' : ':scope > .perm-row';
     row.classList.add('dragging'); list.classList.add('sorting');
     let lastY = e.clientY, raf = 0;
     const place = () => {
@@ -1949,6 +1996,13 @@
       case 'open-role': { const r = teamData.roles.find(x => x.id === t.closest('[data-role]').dataset.role); if (r) roleSheet(r); break; }
       case 'new-role': roleSheet({ perms: {} }); break;
       case 'sheet-close': closeSheet(); break;
+      case 'rp-pick': {
+        if (e.target.closest('.grip')) break;
+        const f = t.closest('.rp-form');
+        f.querySelectorAll('.rp-item').forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+        f.querySelectorAll('.rp-pane').forEach(p => { p.hidden = p.dataset.pane !== t.dataset.sec; });
+        break;
+      }
       case 'pf-toggle': {
         const box = t.closest('.pf-head').nextElementSibling, open = box.hidden;
         box.hidden = !open; t.setAttribute('aria-expanded', String(open)); t.classList.toggle('open', open);

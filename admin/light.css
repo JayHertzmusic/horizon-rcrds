@@ -364,14 +364,33 @@ html.light .cal-mail .cm-link:hover { color: #000000; }
 html.light .cal-mail .cm-x:hover { color: #000000; }
 html.light .field label .rf-to { accent-color: #000000; }
 html.light .field.rf-off label { color: rgba(0, 0, 0, 0.35); }
-html.light .role-form .perm-list > .perm-row:hover { background: rgba(0, 0, 0, 0.035); }
-html.light .role-form .seg { background: rgba(0, 0, 0, 0.06); }
-html.light .role-form .seg label:hover input:not(:checked) + span { color: #000000; }
-html.light .role-form .seg input[value=""]:checked + span { background: rgba(0, 0, 0, 0.12); color: #000000; }
-html.light .role-form .seg input[value="view"]:checked + span { background: rgba(0, 0, 0, 0.22); color: #000000; }
-html.light .role-form .seg input[value="edit"]:checked + span { background: #000000; color: #f5f5f5; }
-html.light .role-form .pf-count { background: rgba(0, 0, 0, 0.06); }
-html.light .role-form .perm-forms { border-left: 1px solid rgba(0, 0, 0, 0.1); }
+html.light .rp-nav { background: rgba(0, 0, 0, 0.02); }
+html.light .rp-item:hover { background: rgba(0, 0, 0, 0.04); color: #000000; }
+html.light .rp-item.on { background: rgba(0, 0, 0, 0.09); color: #000000; }
+html.light .rp-item:focus-visible { outline: 2px solid #000000; }
+html.light .rp-lv { background: rgba(0, 0, 0, 0.05); }
+html.light .rp-lv[data-lv="view"] { color: #000000; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.054); }
+html.light .rp-lv[data-lv="edit"] { color: #f5f5f5; background: #000000; }
+html.light .rp-h .tab-i { stroke: #000000; }
+html.light .rp-h h3 { color: #000000; }
+html.light .rp-opt:hover { border-color: rgba(0, 0, 0, 0.25); }
+html.light .rp-switch:hover { border-color: rgba(0, 0, 0, 0.25); }
+html.light .rp-opt b { color: #000000; }
+html.light .rp-switch b { color: #000000; }
+html.light .rp-dot { border: 1.5px solid rgba(0, 0, 0, 0.35); }
+html.light .rp-opt:has(input:checked) { border-color: #000000; background: rgba(0, 0, 0, 0.05); }
+html.light .rp-opt:has(input:checked) .rp-dot { border-color: #000000; background: #000000; box-shadow: inset 0 0 0 3.5px rgba(0, 0, 0, 0.18); }
+html.light .rp-opt:has(input:focus-visible) { outline: 2px solid #000000; }
+html.light .rp-switch:has(input:focus-visible) { outline: 2px solid #000000; }
+html.light .rp-sw { background: rgba(0, 0, 0, 0.15); }
+html.light .rp-sw::after { background: #000000; }
+html.light .rp-legend b { color: #000000; }
+html.light .rp-body .pf-row:has(input[value="view"]:checked) { border-color: rgba(0, 0, 0, 0.35); }
+html.light .rp-body .pf-row:has(input[value="edit"]:checked) { border-color: rgba(0, 0, 0, 0.35); }
+html.light .rp-body .pf-name { color: #000000; }
+html.light .rp-body .seg { background: rgba(0, 0, 0, 0.06); }
+html.light .rp-body .seg input:checked + span { background: rgba(0, 0, 0, 0.14); color: #000000; }
+html.light .rp-body .seg input[value="edit"]:checked + span { background: #000000; color: #f5f5f5; }
 
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }

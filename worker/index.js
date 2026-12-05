@@ -567,6 +567,12 @@ async function publish(req, env, s) {
   return json({ version });
 }
 
+/* nombre de la cuenta de Google de cada uno (última sesión); se saltan los que son solo el principio del email */
+async function googleNames(DB) {
+  const ns = (await DB.prepare("SELECT email, name FROM panel_sessions WHERE name IS NOT NULL AND name <> '' AND name <> substr(email, 1, instr(email, '@') - 1) ORDER BY created_at").all()).results, names = Object.fromEntries(ns.map(r => [r.email, r.name]));
+  return names;
+}
+
 /* ---------------- Equipo (solo owners) ---------------- */
 async function team(req, env, s, p) {
   if (!s.owner || s.sync) throw new HttpError(403, 'Only owners can manage the team.');
@@ -578,7 +584,9 @@ async function team(req, env, s, p) {
     ]);
     for (const x of members.results) { const f = parse(x.forms); x.perms = normPerms(parse(x.perms)); x.forms = f && typeof f === 'object' ? f : {}; }
     const profs = (await DB.prepare(`SELECT p.email, ${AVATAR_SQL} AS picture, p.color FROM panel_profiles p`).all()).results, pics = Object.fromEntries(profs.map(r => [r.email, r.picture])), cols = Object.fromEntries(profs.map(r => [r.email, r.color]));
-    return json({ owners: owners(env), ownerPics: Object.fromEntries(owners(env).map(e => [e, pics[e] || ''])), ownerColors: Object.fromEntries(owners(env).map(e => [e, cols[e] || ''])), sections: await sections(env), members: members.results });
+    // nombre de cada owner: el de su cuenta de Google (última sesión), no el del email
+    const names = await googleNames(DB);
+    return json({ owners: owners(env), ownerNames: Object.fromEntries(owners(env).map(e => [e, names[e] || ''])), ownerPics: Object.fromEntries(owners(env).map(e => [e, pics[e] || ''])), ownerColors: Object.fromEntries(owners(env).map(e => [e, cols[e] || ''])), sections: await sections(env), members: members.results });
   }
   if (p === '/api/team/audit' && m === 'GET') {
     // historial completo, de 100 en 100 (before = id del último que ya se ve), de todos o de una persona
@@ -591,7 +599,8 @@ async function team(req, env, s, p) {
     const members = (await DB.prepare('SELECT email, COALESCE(label, name) AS name FROM panel_members').all()).results;
     const seen = (await DB.prepare('SELECT a.email, (SELECT name FROM panel_audit x WHERE x.email = a.email ORDER BY x.id DESC LIMIT 1) AS name FROM panel_audit a GROUP BY a.email').all()).results;
     const map = new Map();
-    for (const e of owners(env)) map.set(e, { email: e, name: seen.find(x => x.email === e)?.name || '', owner: true });
+    const gn = await googleNames(DB);
+    for (const e of owners(env)) map.set(e, { email: e, name: gn[e] || seen.find(x => x.email === e)?.name || '', owner: true });
     for (const m of members) map.set(m.email, { email: m.email, name: m.name || '' });
     for (const x of seen) if (!map.has(x.email) && x.email !== 'sync@github') map.set(x.email, { email: x.email, name: x.name || '' });
     if (seen.some(x => x.email === 'sync@github')) map.set('sync@github', { email: 'sync@github', name: 'Sync SoundCloud' });

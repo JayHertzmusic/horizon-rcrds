@@ -730,7 +730,7 @@
     return `${head}
       <div class="tp">
         <p class="tp-g">Owners <span>${owners.length}</span><em>Everything, always</em></p>
-        <ol class="tp-list">${owners.map(e => { const me = e === auth.user.email, nm = me ? auth.user.name || e.split('@')[0] : e.split('@')[0], oc = (teamData.ownerColors || {})[e] || '#ffffff';
+        <ol class="tp-list">${owners.map(e => { const me = e === auth.user.email, nm = (teamData.ownerNames || {})[e] || (me ? auth.user.name : '') || e.split('@')[0], oc = (teamData.ownerColors || {})[e] || '#ffffff';
           return row(e, nm, me ? auth.user.picture : pics[e], oc, me ? 'You' : 'Owner', '<span class="tp-all">All sections</span>', me ? '' : testB); }).join('')}</ol>
         <p class="tp-g">Team <span>${members.length}</span><em><i class="tp-key edit"></i>Edit <i class="tp-key view"></i>View</em></p>
         <ol class="tp-list">${members.length ? members.map(m => { const nm = m.label || m.name || m.email.split('@')[0];
@@ -1978,7 +1978,7 @@
         if (!e || !td) return;
         const m = td.members.find(x => x.email === e), isOwner = td.owners.includes(e);
         if (!m && !isOwner) return;
-        const nm = m ? m.label || m.name || e.split('@')[0] : e.split('@')[0];
+        const nm = m ? m.label || m.name || e.split('@')[0] : (td.ownerNames || {})[e] || e.split('@')[0];
         const all = Object.fromEntries(['releases', 'radio', 'playlists', 'player', 'forms', 'contracts', 'calendar'].map(k => [k, { view: true, edit: true, delete: true }]));
 
         preview = isOwner

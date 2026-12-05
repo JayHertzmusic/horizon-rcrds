@@ -29,8 +29,11 @@ const SECTIONS = [
   { id: 'forms', label: 'Forms', actions: ['view', 'edit', 'delete'] },
   { id: 'contracts', label: 'Contracts', actions: ['view', 'edit'] },
   { id: 'calendar', label: 'Calendar', actions: ['view', 'edit'] },
+  { id: 'chain', label: 'Gates', actions: ['view', 'edit'] },
   { id: 'stream', label: 'Stream', actions: ['view', 'edit'] },
 ];
+// Gates en un rol: el owner elige cada pestaña (None / View / Edit). Stats solo se puede ver.
+const CHAIN_TABS = ['gates', 'stats', 'support', 'members', 'settings'];
 // Datos de la web: nombre en la API → archivo público y sección del panel
 const DATA = {
   releases: { file: 'releases.json', sec: 'releases' },
@@ -158,9 +161,14 @@ function normPerms(p) {
   }
   // Calendar: el rol solo ve (y cambia) los mixtapes
   if (out.calendar?.view && p?.calendar?.mixtapes) out.calendar.mixtapes = true;
+  // Gates: solo las pestañas que el owner haya elegido; la sección se abre si hay alguna
+  const t = p?.chain?.tabs, tabs = {};
+  if (t && typeof t === 'object') for (const k of CHAIN_TABS) { const v = t[k]; if (v === 'edit' && k !== 'stats') tabs[k] = 'edit'; else if (v === 'view' || v === 'edit') tabs[k] = 'view'; }
+  const lv = Object.values(tabs);
+  out.chain = { view: lv.length > 0, edit: lv.includes('edit'), tabs };
   return out;
 }
-const fullPerms = () => Object.fromEntries(SECTIONS.map(s => [s.id, Object.fromEntries(s.actions.map(a => [a, true]))]));
+const fullPerms = () => { const o = Object.fromEntries(SECTIONS.map(s => [s.id, Object.fromEntries(s.actions.map(a => [a, true]))])); o.chain.tabs = Object.fromEntries(CHAIN_TABS.map(k => [k, k === 'stats' ? 'view' : 'edit'])); return o; };
 async function resolve(env, email) {
   if (owners(env).includes(email)) return { owner: true, role: { id: 'owner', name: 'Owner' }, perms: fullPerms() };
   const m = await env.DB.prepare('SELECT m.email, m.role_id, m.label, m.mail, r.name AS role_name, r.perms, r.forms FROM panel_members m LEFT JOIN panel_roles r ON r.id = m.role_id WHERE m.email = ?').bind(email).first();

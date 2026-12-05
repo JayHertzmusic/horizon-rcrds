@@ -386,7 +386,7 @@
 
   const VIEWS = ['releases', 'radio', 'playlists', 'player'];
   // secciones en el orden que eligen los owners
-  const ORDER = () => (auth?.sections || []).map(x => x.id).concat(['releases', 'radio', 'playlists', 'player', 'forms', 'contracts', 'calendar', 'stream']).filter((v, i, a) => a.indexOf(v) === i);
+  const ORDER = () => (auth?.sections || []).map(x => x.id).concat(['releases', 'radio', 'playlists', 'player', 'forms', 'contracts', 'calendar', 'chain', 'stream']).filter((v, i, a) => a.indexOf(v) === i);
   const canTab = v => v === 'forms' ? showForms() : can(v);
   // (alguien con solo Mail entra directo a Mail)
   const hasHome = () => VIEWS.some(v => can(v));
@@ -496,7 +496,7 @@
             const vs = ORDER().filter(canTab); if (canMail()) { const i = vs.indexOf('forms'); vs.splice(i < 0 ? vs.length : i, 0, 'mail'); }
             if (vs.includes('forms')) { if (linksId()) vs.splice(vs.indexOf('forms') + 1, 0, 'links'); if (!formsData && !formsErr) setTimeout(loadForms, 0); }
             if (vs.includes('player')) vs.splice(vs.indexOf('player'), 1);   // Player: desde Home (solo owners)
-            if (MODE === 'admin' && u.owner && !preview) vs.push('chain', 'team', 'log');
+            if (MODE === 'admin' && u.owner && !preview) vs.push('team', 'log');
             const label = v => v === 'links' ? 'Links' : v === 'mail' ? 'Mail' : v === 'team' ? 'Team' : v === 'log' ? 'History' : names[v];
             const left = [...vs];
             const out = NAV_GROUPS.map(([g, ids]) => { const mine = left.filter(v => ids.includes(v)); mine.forEach(v => left.splice(left.indexOf(v), 1)); return mine.length ? `<p class="tab-g">${g}</p>${mine.map(v => tab(v, label(v))).join('')}` : ''; }).join('');
@@ -573,9 +573,16 @@
     return n ? `${n} of ${formsData.forms.length} forms` : 'No forms';
   }
   function roleFormsPick(r) {
-    if (!formsData) loadForms().then(() => { const box = $('#sheet .role-form .perm-forms'), sum = $('#sheet .role-form .pf-count'); if (box) box.innerHTML = roleFormRows(r); if (sum) sum.textContent = roleFormsSummary(r); });
+    if (!formsData) loadForms().then(() => { const box = $('#sheet .role-form .perm-forms:not(.perm-chain)'), sum = $('#sheet .role-form [data-sec=forms] .pf-count'); if (box) box.innerHTML = roleFormRows(r); if (sum) sum.textContent = roleFormsSummary(r); });
     return `<div class="perm-forms" hidden>${roleFormRows(r)}</div>`;
   }
+  // Gates en un rol: cada pestaña con su nivel (Stats solo se puede ver)
+  const CHAIN_TABS = [['gates', 'Downloads'], ['stats', 'Stats'], ['support', 'Support'], ['members', 'Members'], ['settings', 'Settings']];
+  const roleChainLevel = (r, k) => r.perms?.chain?.tabs?.[k] || '';
+  function roleChainSummary(r) { const n = CHAIN_TABS.filter(([k]) => roleChainLevel(r, k)).length; return n ? `${n} of ${CHAIN_TABS.length} tabs` : 'No tabs'; }
+  const roleChainPick = r => `<div class="perm-forms perm-chain" hidden>${CHAIN_TABS.map(([k, l]) => { const lv = roleChainLevel(r, k); return `
+      <div class="perm-row pf-row" data-ctab="${k}"><span class="pf-name">${l}</span><span class="seg" role="radiogroup" aria-label="${l}">${FORM_LEVELS.filter(([v]) => !(k === 'stats' && v === 'edit')).map(([v, lb]) => `
+        <label><input type="radio" name="ctab:${k}" value="${v}" ${v === lv ? 'checked' : ''}><span>${lb}</span></label>`).join('')}</span></div>`; }).join('')}</div>`;
   function roleSheet(r) {
     const isNew = !r.id;
     return sheet(`
@@ -583,11 +590,12 @@
         <div class="sheet-head"><h2>${isNew ? 'New role' : 'Edit role'}</h2><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
         <input name="name" class="role-name" value="${esc(r.name || '')}" maxlength="40" placeholder="Role name (e.g. A&R)" aria-label="Role name" autocomplete="off">
         <div class="perm-list">${teamData.sections.map(sec => { const lv = levelOf(r, sec); return `
-          ${sec.id === 'forms' ? `<div class="perm-row pf-head" data-sec="forms"><span class="perm-name"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to reorder">${GRIP_SVG}</button>${esc(sec.label)}<button type="button" class="pf-arrow" data-act="pf-toggle" aria-expanded="false" aria-label="Choose which forms" title="Choose which forms"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button><span class="pf-count muted sm-txt">${roleFormsSummary(r)}</span></span><span class="seg" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.map(([v, l]) => `
+          ${sec.id === 'chain' ? `<div class="perm-row pf-head" data-sec="chain"><span class="perm-name"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to reorder">${GRIP_SVG}</button>${esc(sec.label)}<button type="button" class="pf-arrow" data-act="pf-toggle" aria-expanded="false" aria-label="Choose which tabs" title="Choose which tabs"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button><span class="pf-count muted sm-txt">${roleChainSummary(r)}</span></span><span class="seg" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.map(([v, l]) => `
+            <label><input type="radio" name="chain" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span></div>${roleChainPick(r)}` : sec.id === 'forms' ? `<div class="perm-row pf-head" data-sec="forms"><span class="perm-name"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to reorder">${GRIP_SVG}</button>${esc(sec.label)}<button type="button" class="pf-arrow" data-act="pf-toggle" aria-expanded="false" aria-label="Choose which forms" title="Choose which forms"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg></button><span class="pf-count muted sm-txt">${roleFormsSummary(r)}</span></span><span class="seg" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.map(([v, l]) => `
             <label><input type="radio" name="forms" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span></div>${roleFormsPick(r)}` : `<div class="perm-row" data-sec="${esc(sec.id)}"><span class="perm-name"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to reorder">${GRIP_SVG}</button>${esc(sec.label)}</span><span class="seg" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.filter(([v]) => !v || sec.actions.includes(v)).map(([v, l]) => `
             <label><input type="radio" name="${esc(sec.id)}" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span></div>${sec.id === 'calendar' ? `<label class="check perm-sub"${lv ? '' : ' hidden'}><input type="checkbox" name="cal_mix" ${r.perms?.calendar?.mixtapes ? 'checked' : ''}> <span>Mixtapes only <span class="muted">(they don’t see releases or contracts)</span></span></label>` : ''}`}`; }).join('')}
         </div>
-        <p class="info sm-txt"><b>View</b>: only look. <b>Edit</b>: create, change and delete. For Forms, use the arrow to choose which forms and what they can do in each. Drag ⋮⋮ to change the order of the sections. Owners always have everything.</p>
+        <p class="info sm-txt"><b>View</b>: only look. <b>Edit</b>: create, change and delete. For Forms and Gates, use the arrow to choose which forms or tabs and what they can do in each. Drag ⋮⋮ to change the order of the sections. Owners always have everything.</p>
         <p class="ed-error" role="alert" hidden></p>
         <div class="confirm-actions">${isNew ? '' : '<button type="button" class="btn danger push-l" data-act="delete-role">Delete role</button>'}<button type="submit" class="btn primary">${isNew ? 'Create role' : 'Save'}</button></div>
       </form>`);
@@ -720,6 +728,9 @@
       for (const a of sec.actions) perms[sec.id][a] = lv >= rank[a];
     }
     if (perms.calendar?.view && form.querySelector('input[name="cal_mix"]')?.checked) perms.calendar.mixtapes = true;
+    const tabs = {};
+    form.querySelectorAll('.pf-row[data-ctab]').forEach(row => { const v = row.querySelector('input:checked')?.value; if (v) tabs[row.dataset.ctab] = v; });
+    perms.chain = { ...(perms.chain || {}), tabs };
     return perms;
   }
   // tu foto de perfil: se recorta cuadrada (256 px) en el navegador y se sube
@@ -1725,10 +1736,10 @@
     if (view === 'mail' && !canMail()) view = firstView();
     if (view === 'home' && !hasHome()) view = firstView();
     if (view === 'player' && !isOwnerNow()) view = firstView();
-    if (view !== 'home' && view !== 'mail' && view !== 'team' && view !== 'log' && view !== 'chain' && view !== 'none' && view !== 'forms' && view !== 'contracts' && !can(view)) { view = firstView(); editing = null; }
+    if (view !== 'home' && view !== 'mail' && view !== 'team' && view !== 'log' && view !== 'none' && view !== 'forms' && view !== 'contracts' && !can(view)) { view = firstView(); editing = null; }
     if (view === 'contracts' && !can('contracts')) view = firstView();
     if (view === 'calendar' && !can('calendar')) view = firstView();
-    if ((view === 'team' || view === 'log' || view === 'chain') && (preview || !(MODE === 'admin' && auth.user.owner))) view = firstView();
+    if ((view === 'team' || view === 'log') && (preview || !(MODE === 'admin' && auth.user.owner))) view = firstView();
     if (!preview) try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* nada */ }
     queueMicrotask(savePlace);   // (después de pintar: el estado ya está puesto)
     let inner;
@@ -1939,7 +1950,7 @@
       case 'new-role': roleSheet({ perms: {} }); break;
       case 'sheet-close': closeSheet(); break;
       case 'pf-toggle': {
-        const box = t.closest('.role-form').querySelector('.perm-forms'), open = box.hidden;
+        const box = t.closest('.pf-head').nextElementSibling, open = box.hidden;
         box.hidden = !open; t.setAttribute('aria-expanded', String(open)); t.classList.toggle('open', open);
         break;
       }
@@ -2078,7 +2089,7 @@
       if (!name) { box.textContent = 'Give the role a name.'; box.hidden = false; form.elements.name.focus(); return; }
       const id = form.dataset.role || undefined;
       const forms = {};
-      form.querySelectorAll('.pf-row').forEach(row => { const v = row.querySelector('input:checked')?.value; if (v) forms[row.dataset.form] = v; });
+      form.querySelectorAll('.pf-row[data-form]').forEach(row => { const v = row.querySelector('input:checked')?.value; if (v) forms[row.dataset.form] = v; });
       if (!form.querySelector('.pf-row') && !form.querySelector('.pf-wait')) { /* sin formularios */ }
       teamAction(() => api('POST', '/api/team/roles', { id, name, perms: rolePerms(form), forms }), id ? 'Role saved' : 'Role created', box);
       return;
@@ -2111,14 +2122,14 @@
     if (t.id === 'ed-file' && t.files[0]) { setCover(t.files[0]); t.value = ''; }
     if (t.id === 'me-photo' && t.files[0]) { setMyPhoto(t.files[0]); t.value = ''; }
     if (t.id === 'me-color') setMyColor(t.value);
-    if (t.name === 'forms' && t.closest?.('.role-form')) {
-      const f = t.closest('.role-form'), arrow = f.querySelector('.pf-arrow'), box = f.querySelector('.perm-forms');
+    if ((t.name === 'forms' || t.name === 'chain') && t.closest?.('.role-form')) {
+      const head = t.closest('.pf-head'), arrow = head.querySelector('.pf-arrow'), box = head.nextElementSibling;
       if (t.value) { box.hidden = false; arrow.classList.add('open'); arrow.setAttribute('aria-expanded', 'true'); }
     }
     if (t.name === 'calendar' && t.closest?.('.role-form')) { const sub = t.closest('.role-form').querySelector('.perm-sub'); if (sub) sub.hidden = !t.value; }
     if (t.closest?.('.pf-row')) {
-      const f = t.closest('.role-form'), sum = f?.querySelector('.pf-count'), rows = [...f.querySelectorAll('.pf-row')];
-      if (sum) { const n = rows.filter(r => r.querySelector('input:checked')?.value).length; sum.textContent = n ? `${n} of ${rows.length} forms` : 'No forms'; }
+      const ch = !!t.closest('.pf-row').dataset.ctab, f = t.closest('.role-form'), sum = f?.querySelector(`[data-sec=${ch ? 'chain' : 'forms'}] .pf-count`), rows = [...f.querySelectorAll(ch ? '.pf-row[data-ctab]' : '.pf-row[data-form]')];
+      if (sum) { const n = rows.filter(r => r.querySelector('input:checked')?.value).length; sum.textContent = n ? `${n} of ${rows.length} ${ch ? 'tabs' : 'forms'}` : ch ? 'No tabs' : 'No forms'; }
     }
     if (t.id === 'mx-file' && t.files[0]) { setMixAudio(t.files[0]); t.value = ''; }
     if (t.id === 'f-sc') scFill(!editing?.key);
@@ -5421,10 +5432,13 @@
   /* ---------------- Chain: download gates + cadena de SoundCloud (solo owners) ---------------- */
   let chainData = null, chainErr = '', chainLoading = false, chainOpen = null;   // chainOpen = release cuyos desbloqueos se ven
   let chainTab = 'gates', chainGateQ = '';   // pestaña dentro de Chain y búsqueda de releases en Gates
+  // nivel en cada pestaña de Gates (owner: todo; rol: lo que eligió el owner; en Test, lo del rol probado)
+  const chLv = k => preview ? (preview.perms?.chain?.tabs?.[k] || '') : auth?.user?.owner ? 'edit' : (auth?.user?.perms?.chain?.tabs?.[k] || '');
+  const chEdit = k => chLv(k) === 'edit';
   async function loadChain() {
     if (chainLoading) return;
     chainLoading = true;
-    try { chainData = await api('GET', '/api/chain'); chainData.queue = await api('GET', '/api/chain/queue').catch(() => ({ actions: [], counts: {} })); chainErr = ''; }
+    try { chainData = await api('GET', '/api/chain'); chainData.queue = chLv('support') ? await api('GET', '/api/chain/queue').catch(() => ({ actions: [], counts: {} })) : { actions: [], counts: {} }; chainErr = ''; }
     catch (e) { chainErr = e.message; if (e.status === 401) { chainLoading = false; logout(e.message); return; } }
     chainLoading = false;
     if (view === 'chain') render();
@@ -5435,7 +5449,9 @@
     const st = chainData.settings;
     const warn = !st.connected ? '<p class="login-error" role="alert">The SoundCloud app is not connected (missing keys). Downloads can’t run yet.</p>' : '';
     const onN = chainData.gates.filter(g => g.active).length, memN = chainData.members.filter(m => !m.revoked).length, qN = chainData.queue?.counts?.queued || 0;
-    const tab = (id, label, count) => `<button type="button" role="tab" class="${chainTab === id ? 'on' : ''}" data-chtab="${id}">${label}${count != null ? `<span>${count}</span>` : ''}</button>`;
+    const mine = CHAIN_TABS.map(([k]) => k).filter(k => chLv(k));
+    if (!mine.includes(chainTab)) chainTab = mine[0] || 'gates';
+    const tab = (id, label, count) => mine.includes(id) ? `<button type="button" role="tab" class="${chainTab === id ? 'on' : ''}" data-chtab="${id}">${label}${count != null ? `<span>${count}</span>` : ''}</button>` : '';
     return `
       <div class="head"><div><p class="eyebrow">SoundCloud</p><h1>GATES</h1></div></div>
       ${warn}
@@ -5448,7 +5464,7 @@
   function chainSettingsHtml() {
     const st = chainData.settings, A = st.actions || {};
     return `
-      <form id="ch-settings" class="editor ch-set">
+      <form id="ch-settings" class="editor ch-set"><fieldset class="ch-fs"${chEdit('settings') ? '' : ' disabled'}>
         <div class="field"><label for="ch-hz">Horizon SoundCloud profile <span class="muted">(the account fans will follow)</span></label>
           <input id="ch-hz" name="horizon_url" value="${esc(st.horizon_url || '')}" placeholder="https://soundcloud.com/horizonrcrds" autocomplete="off" spellcheck="false">
           ${st.horizon_id ? '<span class="muted sm-txt">Connected ✓</span>' : ''}</div>
@@ -5460,16 +5476,17 @@
           </div></div>
         <div class="field"><label for="ch-notice">Consent notice <span class="muted">(shown to the fan before connecting — it must say what you do on their account)</span></label>
           <textarea id="ch-notice" name="notice" rows="4" maxlength="2000">${esc(st.notice || '')}</textarea></div>
-        <div class="ed-actions"><button type="submit" class="btn primary">Save settings</button></div>
-      </form>`;
+        ${chEdit('settings') ? '<div class="ed-actions"><button type="submit" class="btn primary">Save settings</button></div>' : ''}
+      </fieldset></form>`;
   }
   function chainGatesHtml() {
     const gateOf = id => chainData.gates.find(g => g.release_id === id) || {};
     const q = chainGateQ.trim().toLowerCase();
     const releases = (repo?.releases || []).filter(r => !q || `${r.artist || ''} ${r.title || ''} ${catOf(r)}`.toLowerCase().includes(q));
+    const ed = chEdit('gates');
     const totalDl = chainData.gates.reduce((a, g) => a + (g.downloads || 0), 0), totalUn = chainData.gates.reduce((a, g) => a + (g.unlocks || 0), 0), onN = chainData.gates.filter(g => g.active).length;
     return `
-      <p class="info sm-txt">Turn a gate on for a release and upload the MP3 fans get (320 kbps, under 25 MB). The track is taken from the release’s own SoundCloud link automatically.</p>
+      <p class="info sm-txt">${ed ? '' : 'You can see the gates but not change them. '}Turn a gate on for a release and upload the MP3 fans get (320 kbps, under 25 MB). The track is taken from the release’s own SoundCloud link automatically.</p>
       ${onN ? `<div class="ch-queue"><span><b>${totalDl}</b> download${totalDl === 1 ? '' : 's'} · <b>${totalUn}</b> connect${totalUn === 1 ? '' : 's'} · ${onN} active gate${onN === 1 ? '' : 's'}</span></div>` : ''}
       <div class="field ch-search"><input id="ch-gq" placeholder="Search releases by artist, track or number…" value="${esc(chainGateQ)}" autocomplete="off"></div>
       <ol class="list ch-gates">
@@ -5478,16 +5495,16 @@
             ${imgTag(r.image, 'thumb')}
             <span class="meta"><b>${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b>
               <span>${esc(catOf(r))}${g.file ? ` · <span class="ok-txt">MP3 ✓${g.file_size ? ' ' + (g.file_size / 1048576).toFixed(1) + ' MB' : ''}</span>` : ' · <span class="muted">no file</span>'}${g.active ? ` · <b>${g.downloads || 0}</b> download${(g.downloads || 0) === 1 ? '' : 's'}${g.unlocks ? ` · <button type="button" class="link" data-ch="unlocks">${g.unlocks} connect${g.unlocks === 1 ? '' : 's'}</button>` : ''}` : ''}</span></span>
-            <label class="pub-sw${g.active ? ' on' : ''}" title="${g.active ? 'Gate on' : 'Gate off'}"><input type="checkbox" data-ch="toggle" ${g.active ? 'checked' : ''} hidden><span class="pub-knob"></span>${g.active ? 'On' : 'Off'}</label>
+            ${ed ? `<label class="pub-sw${g.active ? ' on' : ''}" title="${g.active ? 'Gate on' : 'Gate off'}"><input type="checkbox" data-ch="toggle" ${g.active ? 'checked' : ''} hidden><span class="pub-knob"></span>${g.active ? 'On' : 'Off'}</label>` : `<span class="tag ${g.active ? 'ok' : 'off'}">${g.active ? 'On' : 'Off'}</span>`}
             <span class="row-btns">
-              <button type="button" class="btn ghost sm" data-ch="file">${g.file ? 'Replace MP3' : 'Upload MP3'}</button>
-              ${g.file ? '<button type="button" class="btn ghost sm danger-txt" data-ch="file-del">Delete MP3</button>' : ''}
+              ${ed ? `<button type="button" class="btn ghost sm" data-ch="file">${g.file ? 'Replace MP3' : 'Upload MP3'}</button>` : ''}
+              ${ed && g.file ? '<button type="button" class="btn ghost sm danger-txt" data-ch="file-del">Delete MP3</button>' : ''}
               ${g.active ? `<a class="btn ghost sm" href="${SITE}download/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">Open ↗</a>` : ''}
             </span>
             ${chainEditLink === r.id ? `<div class="ch-track ch-link"><span class="slug-pre">${esc(location.host)}/download/</span><input data-ch="link" value="${esc(r.id)}" maxlength="40" autocomplete="off" spellcheck="false"><button type="button" class="btn primary sm" data-ch="link-save">Save link</button><button type="button" class="btn ghost sm" data-ch="link-cancel">Cancel</button>
               <p class="muted sm-txt">Letters, numbers and “-”. It also changes the release page link. Old links keep working and open the new one.</p></div>`
               : `<div class="ch-dl"><span class="muted">${esc(location.host)}/download/<b>${esc(r.id)}</b></span>${can('releases', 'edit') ? '<button type="button" class="link" data-ch="link-edit">Edit link</button>' : ''}</div>`}
-            ${g.active && noLink ? `<div class="ch-track"><input data-ch="track" value="${esc(g.track_url || '')}" placeholder="This release has no SoundCloud link — paste the track link for like + repost" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost sm" data-ch="track-save">Save link</button></div>` : ''}
+            ${ed && g.active && noLink ? `<div class="ch-track"><input data-ch="track" value="${esc(g.track_url || '')}" placeholder="This release has no SoundCloud link — paste the track link for like + repost" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost sm" data-ch="track-save">Save link</button></div>` : ''}
           </li>`; }).join('') || `<li class="empty">${q ? 'No releases match.' : 'No releases.'}</li>`}
       </ol>`;
   }
@@ -5499,11 +5516,11 @@
     const cnt = document.querySelector('[data-chtab=gates] span'); if (cnt) cnt.textContent = chainData.gates.filter(x => x.active).length;
   }
   function chainSupportHtml() {
-    const memN = chainData.members.filter(m => !m.revoked).length;
+    const memN = chainData.member_count ?? chainData.members.filter(m => !m.revoked).length, ed = chEdit('support');
     const qc = chainData.queue?.counts || {}, pend = qc.queued || 0, done = qc.done || 0, fail = qc.failed || 0, acts = (chainData.queue?.actions || []).slice(0, 30);
     return `
       <p class="info sm-txt">Repost and/or like any SoundCloud track — a Horizon release or anyone in the chain — from every connected account. They agreed to this when they joined.</p>
-      <form id="ch-promote" class="editor ch-set">
+      ${ed ? `<form id="ch-promote" class="editor ch-set">
         <div class="field"><label for="ch-ptrack">SoundCloud track link</label><input id="ch-ptrack" name="track_url" placeholder="https://soundcloud.com/artist/track" autocomplete="off" spellcheck="false"></div>
         <div class="ch-acts">
           <label class="check"><input type="checkbox" name="repost" checked> <span>Repost</span></label>
@@ -5513,9 +5530,9 @@
         <div class="field"><label for="ch-spread">Spread over time <span class="muted">(so it looks organic, not all at once)</span></label>
           <select id="ch-spread" name="spread"><option value="6">A few hours</option><option value="24" selected>About a day</option><option value="72">A few days</option><option value="168">A week</option><option value="0">Right away</option></select></div>
         <div class="ed-actions"><button type="submit" class="btn primary" ${memN ? '' : 'disabled'}>Queue support</button></div>
-      </form>
+      </form>` : ''}
       ${(pend + done + fail) ? `<div class="ch-queue"><span>${pend} queued · ${done} done${fail ? ' · ' + fail + ' failed' : ''}</span>
-        <span class="row-btns">${pend ? '<button type="button" class="btn ghost sm" data-ch="run">Run due now</button><button type="button" class="btn ghost sm danger-txt" data-ch="clear">Clear queued</button>' : ''}</span></div>` : ''}
+        <span class="row-btns">${pend && ed ? '<button type="button" class="btn ghost sm" data-ch="run">Run due now</button><button type="button" class="btn ghost sm danger-txt" data-ch="clear">Clear queued</button>' : ''}</span></div>` : ''}
       ${acts.length ? `<ol class="list ch-acts-list">${acts.map(x => `<li class="row">
           <span class="meta"><b>${esc(x.type === 'repost' ? 'Repost' : x.type === 'like' ? 'Like' : x.type)} · ${esc(x.name || 'account')}</b>
             <span>${x.status === 'queued' ? `Scheduled · ${esc(fmtDate(x.scheduled_at))}` : `${esc(fmtDate(x.done_at || x.scheduled_at))}${x.error ? ` · ${esc(x.error)}` : ''}`}</span></span>
@@ -5609,8 +5626,8 @@
             ${m.avatar ? `<img class="ch-av" src="${esc(m.avatar)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="ch-av ph">${esc((m.name || '?').trim()[0] || '?').toUpperCase()}</span>`}
             <span class="meta"><b>${esc(m.name || ('#' + m.id))}</b><span>${m.followers != null ? nfmt(m.followers) + ' followers · ' : ''}joined ${esc(fmtDate(m.connected_at))}${m.revoked ? ' · <span class="danger-txt">disconnected</span>' : ''}</span></span>
             <a class="btn ghost sm" href="${esc(scProfile(m))}" target="_blank" rel="noopener">SoundCloud ↗</a>
-            <button type="button" class="btn ghost sm danger-txt" data-ch="member-block" data-mid="${esc(m.id)}">Block</button>
-            <button type="button" class="btn ghost sm danger-txt" data-ch="member-remove" data-mid="${esc(m.id)}">Remove</button>
+            ${chEdit('members') ? `<button type="button" class="btn ghost sm danger-txt" data-ch="member-block" data-mid="${esc(m.id)}">Block</button>
+            <button type="button" class="btn ghost sm danger-txt" data-ch="member-remove" data-mid="${esc(m.id)}">Remove</button>` : ''}
           </li>`).join('') : '<li class="empty">Nobody has connected yet.</li>'}
       </ol>
       ${(chainData.blocked || []).length ? `
@@ -5621,7 +5638,7 @@
             ${m.avatar ? `<img class="ch-av" src="${esc(m.avatar)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="ch-av ph">${esc((m.name || '?').trim()[0] || '?').toUpperCase()}</span>`}
             <span class="meta"><b>${esc(m.name || ('#' + m.id))}</b><span>${m.followers != null ? nfmt(m.followers) + ' followers · ' : ''}blocked ${esc(fmtDate(m.at))}</span></span>
             <a class="btn ghost sm" href="${esc(scProfile(m))}" target="_blank" rel="noopener">SoundCloud ↗</a>
-            <button type="button" class="btn ghost sm" data-ch="member-unblock" data-mid="${esc(m.id)}">Unblock</button>
+            ${chEdit('members') ? `<button type="button" class="btn ghost sm" data-ch="member-unblock" data-mid="${esc(m.id)}">Unblock</button>` : ''}
           </li>`).join('')}
       </ol>` : ''}`;
   }
@@ -5781,6 +5798,7 @@
     if (e.target.id !== 'ch-file') return;
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file || !chainFileFor) return;
+    if (preview) { toast(`You are testing ${preview.name}: nothing is saved.`); chainFileFor = null; return; }
     if (file.size > 25 * 1048576) { toast('The MP3 must be under 25 MB (use 320 kbps, not WAV).'); return; }
     busy = true;
     try { await authFetch(`/api/chain/file/${encodeURIComponent(chainFileFor)}?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'audio/mpeg' }, body: file }); toast('MP3 uploaded'); chainData = null; await loadChain(); }

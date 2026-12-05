@@ -136,23 +136,30 @@ async function chainSettings(env) {
   };
 }
 
-/* ---------------- Panel (solo owners) ---------------- */
+/* ---------------- Panel (owners, y los roles con las pestañas de Gates que el owner elija) ---------------- */
+const TAB_NAMES = { gates: 'Downloads', stats: 'Stats', support: 'Support', members: 'Members', settings: 'Settings' };
 export async function chainApi(req, env, s, url, audit) {
   const DB = env.DB, m = req.method, p = url.pathname;
-  if (!s.owner || s.sync) throw new ChainError(403, 'Only owners can manage the SoundCloud chain.');
+  if (s.sync || !(s.owner || s.perms?.chain?.view)) throw new ChainError(403, 'Your role has no access to Gates.');
+  const lvl = tab => s.owner ? 'edit' : (s.perms?.chain?.tabs?.[tab] || '');
+  const need = (tab, act = 'view') => { const l = lvl(tab); if (!l || (act === 'edit' && l !== 'edit')) throw new ChainError(403, `Your role can’t ${act === 'edit' ? 'change' : 'see'} Gates → ${TAB_NAMES[tab]}.`); };
   // la subida del archivo lee el cuerpo como binario aparte; el resto, JSON
   const body = m === 'POST' && !p.startsWith('/api/chain/file/') ? parse(await req.text()) || {} : null;
 
   if (p === '/api/chain' && m === 'GET') {
     const st = await chainSettings(env);
-    const members = (await DB.prepare('SELECT id, name, permalink, avatar, followers, connected_at, last_action_at, revoked FROM sc_members ORDER BY connected_at DESC').all()).results;
-    const gates = (await DB.prepare('SELECT g.*, (SELECT COUNT(*) FROM sc_unlocks u WHERE u.release_id = g.release_id) AS unlocks FROM sc_gates g').all()).results
-      .map(g => ({ ...g, actions: parse(g.actions) || st.actions, active: !!g.active, file: !!g.file }));
-    const blocked = (await DB.prepare('SELECT id, name, permalink, avatar, followers, at FROM sc_blocked ORDER BY at DESC').all()).results;
-    return { settings: st, members, gates, blocked };
+    // cada uno recibe solo lo de las pestañas que tiene
+    const seeMem = !!lvl('members'), seeGates = !!lvl('gates');
+    const members = seeMem ? (await DB.prepare('SELECT id, name, permalink, avatar, followers, connected_at, last_action_at, revoked FROM sc_members ORDER BY connected_at DESC').all()).results : [];
+    const member_count = (await DB.prepare('SELECT COUNT(*) AS n FROM sc_members WHERE revoked = 0').first())?.n || 0;
+    const gates = seeGates ? (await DB.prepare('SELECT g.*, (SELECT COUNT(*) FROM sc_unlocks u WHERE u.release_id = g.release_id) AS unlocks FROM sc_gates g').all()).results
+      .map(g => ({ ...g, actions: parse(g.actions) || st.actions, active: !!g.active, file: !!g.file })) : [];
+    const blocked = seeMem ? (await DB.prepare('SELECT id, name, permalink, avatar, followers, at FROM sc_blocked ORDER BY at DESC').all()).results : [];
+    return { settings: st, members, member_count, gates, blocked };
   }
   // ajustes generales: aviso, cuenta de Horizon a seguir, acciones por defecto
   if (p === '/api/chain/settings' && m === 'POST') {
+    need('settings', 'edit');
     if ('notice' in body) await setSetting(env, 'sc_notice', clean(body.notice, 2000) || DEFAULT_NOTICE);
     if ('horizon_url' in body) {
       const u = clean(body.horizon_url, 300);
@@ -165,6 +172,7 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // gate de un release: activar, track, acciones y aviso propio (opcional)
   if (p === '/api/chain/gate' && m === 'POST') {
+    need('gates', 'edit');
     const rid = clean(body.release_id, 80);
     if (!rid) throw new ChainError(400, 'Which release?');
     const existing = await DB.prepare('SELECT track_url, track_id FROM sc_gates WHERE release_id = ?').bind(rid).first();
@@ -185,6 +193,7 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // borrar el MP3 subido de un release
   if (p.startsWith('/api/chain/file/') && m === 'DELETE') {
+    need('gates', 'edit');
     const rid = clean(decodeURIComponent(p.slice('/api/chain/file/'.length)), 80);
     const g = await DB.prepare('SELECT file, file_name FROM sc_gates WHERE release_id = ?').bind(rid).first();
     if (!g?.file) throw new ChainError(404, 'This release has no MP3.');
@@ -195,6 +204,7 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // subir el archivo del extended (MP3) al KV
   if (p.startsWith('/api/chain/file/') && m === 'POST') {
+    need('gates', 'edit');
     const rid = clean(decodeURIComponent(p.slice('/api/chain/file/'.length)), 80);
     const type = (req.headers.get('Content-Type') || '').split(';')[0];
     if (type !== 'audio/mpeg') throw new ChainError(400, 'Upload an MP3 file.');
@@ -213,6 +223,7 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // dar support a un track (de la cadena o de fuera): repost + like desde las cuentas conectadas
   if (p === '/api/chain/promote' && m === 'POST') {
+    need('support', 'edit');
     const trackUrl = clean(body.track_url, 300);
     if (!trackUrl) throw new ChainError(400, 'Paste the SoundCloud track link to support.');
     const trackId = await resolveTrack(env, trackUrl);
@@ -243,16 +254,18 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // estado de la cola de acciones y procesar un lote ahora
   if (p === '/api/chain/queue' && m === 'GET') {
+    need('support');
     const rows = (await DB.prepare(`SELECT a.id, a.type, a.target, a.status, a.scheduled_at, a.done_at, a.error, m.name, m.permalink FROM sc_actions a LEFT JOIN sc_members m ON m.id = a.member_id ORDER BY a.id DESC LIMIT 200`).all()).results;
     const counts = Object.fromEntries((await DB.prepare('SELECT status, COUNT(*) AS n FROM sc_actions GROUP BY status').all()).results.map(c => [c.status, c.n]));
     return { actions: rows, counts };
   }
-  if (p === '/api/chain/run' && m === 'POST') { const processed = await runChainActions(env, 30); return { ok: true, processed }; }
-  if (p === '/api/chain/clear' && m === 'POST') { await DB.prepare("DELETE FROM sc_actions WHERE status = 'queued'").run(); await audit('Cleared the queued chain actions'); return { ok: true }; }
+  if (p === '/api/chain/run' && m === 'POST') { need('support', 'edit'); const processed = await runChainActions(env, 30); return { ok: true, processed }; }
+  if (p === '/api/chain/clear' && m === 'POST') { need('support', 'edit'); await DB.prepare("DELETE FROM sc_actions WHERE status = 'queued'").run(); await audit('Cleared the queued chain actions'); return { ok: true }; }
 
   // sacar a alguien de la cadena: se borran su cuenta conectada (y sus tokens) y sus acciones pendientes.
   // Sus descargas/connects pasados siguen contando en las estadísticas.
   if (p === '/api/chain/member/remove' && m === 'POST') {
+    need('members', 'edit');
     const id = Number(body.id);
     const mem = id ? await DB.prepare('SELECT name FROM sc_members WHERE id = ?').bind(id).first() : null;
     if (!mem) throw new ChainError(404, 'That account is not in the chain.');
@@ -265,6 +278,7 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // bloquear: se saca de la cadena (como Remove) y además no puede volver a conectar. Solo para quien el owner elija.
   if (p === '/api/chain/member/block' && m === 'POST') {
+    need('members', 'edit');
     const id = Number(body.id);
     const mem = id ? await DB.prepare('SELECT id, name, permalink, avatar, followers FROM sc_members WHERE id = ?').bind(id).first() : null;
     if (!mem) throw new ChainError(404, 'That account is not in the chain.');
@@ -277,6 +291,7 @@ export async function chainApi(req, env, s, url, audit) {
     return { ok: true };
   }
   if (p === '/api/chain/member/unblock' && m === 'POST') {
+    need('members', 'edit');
     const id = Number(body.id);
     const b = id ? await DB.prepare('SELECT name FROM sc_blocked WHERE id = ?').bind(id).first() : null;
     if (!b) throw new ChainError(404, 'That account is not blocked.');
@@ -286,6 +301,7 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // estadísticas: descargas y connects con fecha de los últimos N días (el panel los agrupa por día en su hora local)
   if (p === '/api/chain/stats' && m === 'GET') {
+    need('stats');
     // days=all → todo el historial
     const all = url.searchParams.get('days') === 'all';
     const days = all ? null : Math.max(7, Math.min(365, Number(url.searchParams.get('days')) || 90)), since = all ? 0 : now() - (days + 1) * 86400e3;
@@ -299,6 +315,7 @@ export async function chainApi(req, env, s, url, audit) {
   }
   // quién desbloqueó un release
   if (p === '/api/chain/unlocks' && m === 'GET') {
+    need('gates');
     const rid = clean(url.searchParams.get('release') || '', 80);
     const rows = (await DB.prepare(`SELECT u.at, m.name, m.permalink, m.avatar, m.followers FROM sc_unlocks u LEFT JOIN sc_members m ON m.id = u.member_id
        ${rid ? 'WHERE u.release_id = ?' : ''} ORDER BY u.id DESC LIMIT 500`).bind(...(rid ? [rid] : [])).all()).results;

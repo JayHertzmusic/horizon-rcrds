@@ -2011,3 +2011,5 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .field label .rf-to { width: auto; min-height: 0; margin: 0 6px 0 0; vertical-align: -2px; accent-color: #fff; cursor: pointer; }
 .field.rf-off input[name="n"] { opacity: .35; cursor: not-allowed; }
 .field.rf-off label { color: rgba(255, 255, 255, .35); }
+/* Gates: ajustes en solo lectura (rol con View) */
+.ch-fs { display: contents; border: 0; margin: 0; padding: 0; min-width: 0; }

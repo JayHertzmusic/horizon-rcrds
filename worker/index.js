@@ -12,7 +12,7 @@ import { CONTRACT_SCHEMA, CONTRACT_COLUMNS, SIGNER_COLUMNS, ContractError, contr
 import { EmailMessage } from 'cloudflare:email';
 import { loginCodeMail } from './contract-mail.js';
 import { CALENDAR_SCHEMA, CalendarError, calendarApi, discordCalendarHook, presaveHook, calendarCover } from './calendar.js';
-import { CHAIN_SCHEMA, ChainError, chainApi, scOauth, chainPublic, runChainActions } from './chain.js';
+import { CHAIN_SCHEMA, ChainError, chainApi, scOauth, chainPublic, runChainActions, keepChainTokens } from './chain.js';
 import { horizonToken } from './gdocs.js';
 import { MailError, mailApi } from './mail.js';
 import { refreshStats, statsApi } from './stats.js';
@@ -130,6 +130,7 @@ const ALTERS = [
   ...CONTRACT_COLUMNS.map(c => [`ALTER TABLE contracts ADD COLUMN ${c}`]),
   ...SIGNER_COLUMNS.map(c => [`ALTER TABLE contract_signers ADD COLUMN ${c}`]),
   ['ALTER TABLE sc_gates ADD COLUMN downloads INTEGER NOT NULL DEFAULT 0'],
+  ['ALTER TABLE sc_members ADD COLUMN auth_error TEXT'],   // SoundCloud no quiso renovar su acceso (motivo); se borra al volver a conectar
   ['ALTER TABLE form_responses ADD COLUMN gseen INTEGER'],   // última vez que la respuesta se vio en su Google Form (si luego falta allí, es que se borró)
   ['ALTER TABLE gform_del ADD COLUMN tries INTEGER NOT NULL DEFAULT 0'],   // veces que se pidió al script borrar esa respuesta en Google   // conteo de descargas reales por release
 ];
@@ -847,7 +848,7 @@ export default {
     ctx.waitUntil(fillSpotify(env).catch(e => console.error('spotify fill', e)));
     ctx.waitUntil(streamSweep(env, true).catch(e => console.error('stream sweep', e)));   // Stream: Auto-clean y papelera vieja
     ctx.waitUntil(ensureSchema(env).then(() => runReleaseMails(env)).catch(e => console.error('release mails', e)));   // correos a los artistas (Content / Pre-save / Release day)
-    ctx.waitUntil(runChainActions(env, 12).catch(e => console.error('chain actions', e)));   // reposts/likes de la cadena que ya toquen (pocos por vuelta: orgánico y dentro del límite)
+    ctx.waitUntil(keepChainTokens(env).then(() => runChainActions(env, 12)).catch(e => console.error('chain actions', e)));   // antes, renovar las sesiones de SoundCloud que están por caducar   // reposts/likes de la cadena que ya toquen (pocos por vuelta: orgánico y dentro del límite)
   },
   async fetch(req, env, ctx) {
     const url = new URL(req.url), p = url.pathname;

@@ -74,13 +74,20 @@ async function appToken(env) {
   return t.j.access_token;
 }
 // token de un miembro, renovándolo si está a punto de caducar
-async function memberToken(env, m) {
-  if (m.token_exp && m.token_exp > now() + 60e3) return m.access_token;
+// La llave de renovación de SoundCloud sirve UNA vez: si dos procesos renuevan a la vez, el segundo falla aunque la cuenta esté bien.
+// Por eso, si falla, se vuelve a leer la cuenta (puede que otro ya la renovase) y solo entonces se da por perdida, guardando el motivo.
+async function memberToken(env, m, force) {
+  if (!force && m.token_exp && m.token_exp > now() + 60e3) return m.access_token;
   if (!m.refresh_token) return m.access_token;
   const t = await tokenExchange(env, { grant_type: 'refresh_token', refresh_token: m.refresh_token });
-  if (!t.ok) throw new ChainError(401, 'SoundCloud access expired. The artist needs to connect again.');
+  if (!t.ok) {
+    const cur = await env.DB.prepare('SELECT access_token, refresh_token, token_exp FROM sc_members WHERE id = ?').bind(m.id).first();
+    if (cur && cur.refresh_token !== m.refresh_token && cur.token_exp > now() + 60e3) { Object.assign(m, cur); return cur.access_token; }
+    await env.DB.prepare('UPDATE sc_members SET auth_error = ? WHERE id = ?').bind(String(t.log || 'refused').slice(0, 200), m.id).run().catch(() => {});
+    throw new ChainError(401, `SoundCloud would not renew this account’s access (${t.log || 'refused'}). They need to connect again.`);
+  }
   const j = t.j, exp = now() + (j.expires_in || 3600) * 1000;
-  await env.DB.prepare('UPDATE sc_members SET access_token = ?, refresh_token = COALESCE(?, refresh_token), token_exp = ? WHERE id = ?')
+  await env.DB.prepare('UPDATE sc_members SET access_token = ?, refresh_token = COALESCE(?, refresh_token), token_exp = ?, auth_error = NULL WHERE id = ?')
     .bind(j.access_token, j.refresh_token || null, exp, m.id).run();
   m.access_token = j.access_token; m.token_exp = exp;
   return j.access_token;
@@ -152,7 +159,7 @@ export async function chainApi(req, env, s, url, audit) {
     const st = await chainSettings(env);
     // cada uno recibe solo lo de las pestañas que tiene
     const seeMem = !!lvl('members'), seeGates = !!lvl('gates');
-    const members = seeMem ? (await DB.prepare('SELECT id, name, permalink, avatar, followers, connected_at, last_action_at, revoked FROM sc_members ORDER BY connected_at DESC').all()).results : [];
+    const members = seeMem ? (await DB.prepare('SELECT id, name, permalink, avatar, followers, connected_at, last_action_at, revoked, auth_error FROM sc_members ORDER BY connected_at DESC').all()).results : [];
     const member_count = (await DB.prepare('SELECT COUNT(*) AS n FROM sc_members WHERE revoked = 0').first())?.n || 0;
     const gates = seeGates ? (await DB.prepare('SELECT g.*, (SELECT COUNT(*) FROM sc_unlocks u WHERE u.release_id = g.release_id) AS unlocks FROM sc_gates g').all()).results
       .map(g => ({ ...g, actions: parse(g.actions) || st.actions, active: !!g.active, file: !!g.file })) : [];
@@ -259,10 +266,11 @@ export async function chainApi(req, env, s, url, audit) {
   // estado de la cola de acciones y procesar un lote ahora
   if (p === '/api/chain/queue' && m === 'GET') {
     need('support');
-    const rows = (await DB.prepare(`SELECT a.id, a.type, a.target, a.status, a.scheduled_at, a.done_at, a.error, m.name, m.permalink FROM sc_actions a LEFT JOIN sc_members m ON m.id = a.member_id ORDER BY a.id DESC LIMIT 200`).all()).results;
+    const rows = (await DB.prepare(`SELECT a.id, a.type, a.target, a.release_id, a.status, a.scheduled_at, a.done_at, a.error, m.name, m.permalink FROM sc_actions a LEFT JOIN sc_members m ON m.id = a.member_id ORDER BY a.id DESC LIMIT 500`).all()).results;
+    const tracks = (await DB.prepare('SELECT release_id, track_url, actions, accounts, at, by FROM sc_support ORDER BY id DESC LIMIT 200').all()).results;
     const counts = Object.fromEntries((await DB.prepare('SELECT status, COUNT(*) AS n FROM sc_actions GROUP BY status').all()).results.map(c => [c.status, c.n]));
     const support = (await DB.prepare('SELECT release_id, MAX(at) AS at, COUNT(*) AS n FROM sc_support WHERE release_id IS NOT NULL GROUP BY release_id').all()).results;
-    return { actions: rows, counts, support };
+    return { actions: rows, counts, support, tracks };
   }
   if (p === '/api/chain/run' && m === 'POST') { need('support', 'edit'); const processed = await runChainActions(env, 30); return { ok: true, processed }; }
   if (p === '/api/chain/clear' && m === 'POST') { need('support', 'edit'); await DB.prepare("DELETE FROM sc_actions WHERE status = 'queued'").run(); await audit('Cleared the queued chain actions'); return { ok: true }; }
@@ -372,7 +380,7 @@ export async function scOauth(req, env, url) {
       await DB.prepare(`INSERT INTO sc_members (id, name, permalink, avatar, followers, city, access_token, refresh_token, token_exp, scope, connected_at, revoked)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
          ON CONFLICT(id) DO UPDATE SET name = excluded.name, permalink = excluded.permalink, avatar = excluded.avatar, followers = excluded.followers,
-           access_token = excluded.access_token, refresh_token = COALESCE(excluded.refresh_token, sc_members.refresh_token), token_exp = excluded.token_exp, revoked = 0`)
+           access_token = excluded.access_token, refresh_token = COALESCE(excluded.refresh_token, sc_members.refresh_token), token_exp = excluded.token_exp, revoked = 0, auth_error = NULL`)
         .bind(member.id, clean(me.username || me.full_name, 120), me.permalink_url || '', me.avatar_url || '', me.followers_count || 0, clean(me.city, 80),
           member.access_token, member.refresh_token, exp, tj.scope || '', now()).run();
 
@@ -441,6 +449,11 @@ export async function chainPublic(req, env, url) {
 }
 
 /* ---------------- Cron: acciones programadas de la cadena (fase 2) ---------------- */
+export async function keepChainTokens(env, max = 8) {
+  const rows = (await env.DB.prepare("SELECT * FROM sc_members WHERE revoked = 0 AND refresh_token IS NOT NULL AND auth_error IS NULL AND COALESCE(token_exp, 0) < ? ORDER BY token_exp LIMIT ?").bind(now() + 45 * 60e3, max).all()).results;
+  for (const m of rows) await memberToken(env, m, true).catch(() => {});
+  return rows.length;
+}
 export async function runChainActions(env, max = 20) {
   const due = (await env.DB.prepare("SELECT * FROM sc_actions WHERE status = 'queued' AND scheduled_at <= ? ORDER BY scheduled_at LIMIT ?").bind(now(), max).all()).results;
   for (const a of due) {

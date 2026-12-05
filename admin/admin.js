@@ -5479,6 +5479,7 @@
   }
   const scProfile = m => m.permalink || (m.name ? 'https://soundcloud.com/' + m.name : '#');
   function chainPage() {
+    if (chainTab === 'support') setTimeout(() => chainCatRefresh(), 0);
     if (!chainData) { if (!chainErr) setTimeout(loadChain, 0); return `<div class="head"><div><p class="eyebrow">SoundCloud</p><h1>GATES</h1></div></div>${chainErr ? `<p class="login-error" role="alert">${esc(chainErr)}</p>` : '<p class="info">Loading…</p>'}`; }
     const st = chainData.settings;
     const warn = !st.connected ? '<p class="login-error" role="alert">The SoundCloud app is not connected (missing keys). Downloads can’t run yet.</p>' : '';
@@ -5549,64 +5550,73 @@
     const fresh = tmp.querySelector('.ch-gates'); if (fresh) el.replaceWith(fresh);
     const cnt = document.querySelector('[data-chtab=gates] span'); if (cnt) cnt.textContent = chainData.gates.filter(x => x.active).length;
   }
-  function chainSupportHtml() {
-    const memN = chainData.member_count ?? chainData.members.filter(m => !m.revoked).length, ed = chEdit('support');
-    const qc = chainData.queue?.counts || {}, pend = qc.queued || 0, done = qc.done || 0, fail = qc.failed || 0, acts = (chainData.queue?.actions || []).slice(0, 30);
-    return `
-      <p class="info sm-txt">Repost and/or like SoundCloud tracks from every connected account. Pick tracks from the Horizon catalogue, paste any other link, or both. They agreed to this when they joined.</p>
-      ${ed ? `<form id="ch-promote" class="editor ch-set ch-sup">
-        ${chainCatalogHtml()}
-        <div class="ch-sup-side">
-        <div class="field"><label for="ch-ptrack">Other SoundCloud link <span class="muted">(optional)</span></label><input id="ch-ptrack" name="track_url" placeholder="https://soundcloud.com/artist/track" autocomplete="off" spellcheck="false"></div>
-        <div class="ch-acts">
-          <label class="check"><input type="checkbox" name="repost" checked> <span>Repost</span></label>
-          <label class="check"><input type="checkbox" name="like" checked> <span>Like</span></label>
-          <span class="muted sm-txt">From all ${memN} connected account(s)</span>
-        </div>
-        <div class="field"><label for="ch-spread">Spread over time <span class="muted">(looks organic)</span></label>
-          <select id="ch-spread" name="spread"><option value="6">A few hours</option><option value="24" selected>About a day</option><option value="72">A few days</option><option value="168">A week</option><option value="0">Right away</option></select></div>
-        <div class="ed-actions"><button type="submit" class="btn primary" ${memN ? '' : 'disabled'}>Queue support</button></div>
-        </div>
-      </form>` : ''}
-      ${(pend + done + fail) ? `<div class="ch-queue"><span>${pend} queued · ${done} done${fail ? ' · ' + fail + ' failed' : ''}</span>
-        <span class="row-btns">${pend && ed ? '<button type="button" class="btn ghost sm" data-ch="run">Run due now</button><button type="button" class="btn ghost sm danger-txt" data-ch="clear">Clear queued</button>' : ''}</span></div>` : ''}
-      ${acts.length ? `<ol class="list ch-acts-list">${acts.map(x => `<li class="row">
-          <span class="meta"><b>${esc(x.type === 'repost' ? 'Repost' : x.type === 'like' ? 'Like' : x.type)} · ${esc(x.name || 'account')}</b>
-            <span>${x.status === 'queued' ? `Scheduled · ${esc(fmtDate(x.scheduled_at))}` : `${esc(fmtDate(x.done_at || x.scheduled_at))}${x.error ? ` · ${esc(x.error)}` : ''}`}</span></span>
-          <span class="tag ${x.status === 'done' ? 'ok' : x.status === 'queued' ? '' : 'off'}">${x.status === 'done' ? 'Done' : x.status === 'queued' ? 'Queued' : x.status === 'failed' ? 'Failed' : 'Skipped'}</span>
-        </li>`).join('')}</ol>` : ''}`;
-  }
-  // catálogo de Horizon en Support: sale de Releases (si se añade un release con link de SoundCloud, aparece solo)
+  // Support: el catálogo de Horizon (sale de Releases: un release nuevo con link de SoundCloud aparece solo),
+  // se marcan los tracks y abajo una barra con qué hacer. Sin historial de acciones (solo un aviso si hay cola).
   let chainCatQ = '';
   const chainCatSel = new Set();
-  const supAgo = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  const supAgo = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? d + 'd ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); };
+  const CHECK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function chainCatalogRows() {
     const sup = Object.fromEntries((chainData.queue?.support || []).map(x => [x.release_id, x]));
-    const q = chainCatQ.trim().toLowerCase();
-    const list = (repo?.releases || []).filter(r => !q || `${r.artist || ''} ${r.title || ''} ${catOf(r)} ${r.id}`.toLowerCase().includes(q));
-    return list.map(r => { const s = sup[r.id], ok = !!r.soundcloud_link; return `
-      <label class="ch-cat-row${ok ? '' : ' off'}" title="${ok ? '' : 'This release has no SoundCloud link. Add it in Releases.'}">
-        <input type="checkbox" data-ch="cat" value="${esc(r.id)}" ${ok ? '' : 'disabled'} ${chainCatSel.has(r.id) ? 'checked' : ''}>
-        ${imgTag(r.image, 'thumb')}
-        <span class="ch-cat-t"><b>${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b><span>${esc(catOf(r))}</span></span>
-        <span class="ch-cat-s">${!ok ? 'No SoundCloud link' : s ? 'Supported ' + esc(supAgo(s.at)) + (s.n > 1 ? ' · ' + s.n + '×' : '') : 'Never supported'}</span>
-      </label>`; }).join('') || `<p class="muted sm-txt ch-cat-empty">${q ? 'No releases match.' : 'No releases yet.'}</p>`;
+    const q = chainCatQ.trim().toLowerCase(), ed = chEdit('support');
+    const list = (repo?.releases || []).filter(r => r.soundcloud_link && (!q || `${r.artist || ''} ${r.title || ''} ${catOf(r)} ${r.id}`.toLowerCase().includes(q)));
+    return list.map(r => { const x = sup[r.id]; return `
+      <label class="sp-it${ed ? '' : ' ro'}">
+        ${ed ? `<input type="checkbox" data-ch="cat" value="${esc(r.id)}" ${chainCatSel.has(r.id) ? 'checked' : ''}>` : ''}
+        <span class="sp-cv">${imgTag(r.image, 'sp-img')}<span class="sp-ck">${CHECK_SVG}</span></span>
+        <span class="sp-t"><b>${esc(r.title || '')}</b><span>${esc(r.artist || '')}</span></span>
+        <span class="sp-m"><span>${esc(catOf(r))}</span><span class="${x ? 'yes' : 'no'}">${x ? 'Supported ' + esc(supAgo(x.at)) : 'Never supported'}</span></span>
+      </label>`; }).join('') || `<p class="sp-empty">${q ? 'No tracks match.' : 'No releases with a SoundCloud link yet.'}</p>`;
   }
-  function chainCatalogHtml() {
-    const n = (repo?.releases || []).filter(r => r.soundcloud_link).length;
-    return `<div class="ch-cat">
-      <div class="ch-cat-h"><b>Horizon catalogue</b><span class="muted sm-txt">${n} track${n === 1 ? '' : 's'} on SoundCloud</span>
-        <span class="ch-cat-btns"><button type="button" class="link" data-ch="cat-all">Select all</button><button type="button" class="link" data-ch="cat-none">Clear</button></span></div>
-      <input class="ch-cat-q" id="ch-catq" placeholder="Search by artist, track or number…" value="${esc(chainCatQ)}" autocomplete="off">
-      <div class="ch-cat-list">${chainCatalogRows()}</div>
-      <p class="ch-cat-n sm-txt">${chainCatSel.size ? `<b>${chainCatSel.size}</b> selected` : 'Tick the tracks to support'}</p>
-    </div>`;
+  function chainSupportHtml() {
+    const memN = chainData.member_count ?? chainData.members.filter(m => !m.revoked).length, ed = chEdit('support');
+    const pend = chainData.queue?.counts?.queued || 0;
+    const all = (repo?.releases || []).filter(r => r.soundcloud_link), sup = new Set((chainData.queue?.support || []).map(x => x.release_id)), never = all.filter(r => !sup.has(r.id)).length;
+    return `
+      <div class="sp ${chainSupView}">
+        <div class="sp-top">
+          <div class="sp-h"><b>Horizon catalogue</b><span>${all.length} tracks · ${never} never supported · ${memN} connected account${memN === 1 ? '' : 's'}</span></div>
+          <input id="ch-catq" class="sp-q" placeholder="Search…" value="${esc(chainCatQ)}" autocomplete="off">
+          ${ed ? '<button type="button" class="btn ghost sm" data-ch="cat-all">Select all</button>' : ''}
+          <button type="button" class="btn ghost sm" data-ch="sup-log">History</button>
+        </div>
+        <div class="sp-body ch-cat-list">${chainCatalogRows()}</div>
+        ${ed ? `<form id="ch-promote" class="sp-bar" novalidate>
+          <span class="sp-n"></span>
+          <input name="track_url" class="sp-other" placeholder="+ Other SoundCloud link (optional)" autocomplete="off" spellcheck="false">
+          <label class="sp-chip"><input type="checkbox" name="repost" checked><span>Repost</span></label>
+          <label class="sp-chip"><input type="checkbox" name="like" checked><span>Like</span></label>
+          <select name="spread" class="sp-sel" title="Spread over time, so it looks organic"><option value="6">Over a few hours</option><option value="24" selected>Over a day</option><option value="72">Over a few days</option><option value="168">Over a week</option><option value="0">Right away</option></select>
+          <button type="submit" class="btn primary" ${memN ? '' : 'disabled'}>Send support</button>
+        </form>` : ''}
+      </div>
+      ${pend ? `<p class="sp-queue">${pend} action${pend === 1 ? '' : 's'} waiting to be sent${ed ? ' · <button type="button" class="link" data-ch="run">Send now</button> · <button type="button" class="link danger-txt" data-ch="clear">Cancel them</button>' : ''}</p>` : ''}`;
   }
+  let chainSupView = 'sp-grid';
+  // historial de Support en una ficha aparte (con buscador): qué se mandó, a qué track y cómo fue cada acción
+  let supLogQ = '';
+  function supLogRows() {
+    const q = supLogQ.trim().toLowerCase(), rel = id => (repo?.releases || []).find(r => r.id === id);
+    const nm = x => { const r = rel(x.release_id); return r ? `${r.artist || ''} - ${r.title || ''}` : (x.track_url || x.target || '').replace(/^https?:\/\/(www\.)?soundcloud\.com\//, ''); };
+    const sent = (chainData.queue?.tracks || []).map(x => ({ at: x.at, html: `<li class="sl-row sl-sent"><span class="sl-d">${esc(fmtDate(x.at))}</span><b>${esc(nm(x))}</b><span>${esc((x.actions || '').replace('+', ' + '))} · ${x.accounts} account${x.accounts === 1 ? '' : 's'}</span><span class="tag">Sent</span></li>`, txt: nm(x) + ' sent' }));
+    const acts = (chainData.queue?.actions || []).map(x => ({ at: x.done_at || x.scheduled_at, html: `<li class="sl-row"><span class="sl-d">${esc(fmtDate(x.done_at || x.scheduled_at))}</span><b>${esc(x.name || 'account')}</b><span>${esc(x.type === 'repost' ? 'Repost' : x.type === 'like' ? 'Like' : x.type === 'follow' ? 'Follow' : x.type)}${x.error ? ' · ' + esc(x.error) : ''}</span><span class="tag ${x.status === 'done' ? 'ok' : x.status === 'queued' ? '' : 'off'}">${x.status === 'done' ? 'Done' : x.status === 'queued' ? 'Waiting' : x.status === 'failed' ? 'Failed' : 'Skipped'}</span></li>`, txt: `${x.name} ${x.type} ${x.status} ${x.error || ''}` }));
+    const all = [...sent, ...acts].sort((a, b) => b.at - a.at).filter(x => !q || x.txt.toLowerCase().includes(q));
+    return all.map(x => x.html).join('') || `<li class="sl-empty">${q ? 'Nothing matches.' : 'Nothing sent yet.'}</li>`;
+  }
+  function supLogSheet() {
+    sheet(`<div class="sl">
+      <div class="sheet-head"><h2>Support history</h2><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
+      <input id="sl-q" class="sl-q" placeholder="Search a track, an account, Failed…" value="${esc(supLogQ)}" autocomplete="off">
+      <ol class="sl-list">${supLogRows()}</ol>
+    </div>`);
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'sl-q') { supLogQ = e.target.value; const l = document.querySelector('.sl-list'); if (l) l.innerHTML = supLogRows(); } });
+  document.addEventListener('click', e => { if (e.target.closest?.('[data-ch=sup-log]')) supLogSheet(); });
   function chainCatRefresh(rows) {
-    const box = document.querySelector('.ch-cat'); if (!box) return;
+    const box = document.querySelector('.sp'); if (!box) return;
     if (rows) box.querySelector('.ch-cat-list').innerHTML = chainCatalogRows();   // (solo al buscar: al marcar no se repinta, para no perder el sitio en la lista)
-    box.querySelector('.ch-cat-n').innerHTML = chainCatSel.size ? `<b>${chainCatSel.size}</b> selected` : 'Tick the tracks to support';
-    const b = document.querySelector('#ch-promote [type=submit]'); if (b && !busy) b.textContent = chainCatSel.size > 1 ? `Queue support for ${chainCatSel.size} tracks` : 'Queue support';
+    const n = box.querySelector('.sp-n'); if (n) n.innerHTML = chainCatSel.size ? `<b>${chainCatSel.size}</b> selected <button type="button" class="link" data-ch="cat-none">Clear</button>` : '<span>Tick the tracks to support</span>';
+    const b = document.querySelector('#ch-promote [type=submit]'); if (b && !busy) b.textContent = chainCatSel.size > 1 ? `Send support · ${chainCatSel.size} tracks` : 'Send support';
   }
   document.addEventListener('input', e => { if (e.target.id === 'ch-catq') { chainCatQ = e.target.value; chainCatRefresh(true); } });
   document.addEventListener('change', e => { const c = e.target.closest?.('[data-ch=cat]'); if (!c) return; c.checked ? chainCatSel.add(c.value) : chainCatSel.delete(c.value); chainCatRefresh(); });
@@ -5702,7 +5712,7 @@
         ${chainData.members.length ? chainData.members.map(m => `
           <li class="row ch-member${m.revoked ? ' is-off' : ''}">
             ${m.avatar ? `<img class="ch-av" src="${esc(m.avatar)}" alt="" referrerpolicy="no-referrer" loading="lazy">` : `<span class="ch-av ph">${esc((m.name || '?').trim()[0] || '?').toUpperCase()}</span>`}
-            <span class="meta"><b>${esc(m.name || ('#' + m.id))}</b><span>${m.followers != null ? nfmt(m.followers) + ' followers · ' : ''}joined ${esc(fmtDate(m.connected_at))}${m.revoked ? ' · <span class="danger-txt">disconnected</span>' : ''}</span></span>
+            <span class="meta"><b>${esc(m.name || ('#' + m.id))}</b><span>${m.followers != null ? nfmt(m.followers) + ' followers · ' : ''}joined ${esc(fmtDate(m.connected_at))}${m.revoked ? ' · <span class="danger-txt">disconnected</span>' : m.auth_error ? ' · <span class="danger-txt" title="' + esc(m.auth_error) + '">needs to connect again</span>' : ''}</span></span>
             <a class="btn ghost sm" href="${esc(scProfile(m))}" target="_blank" rel="noopener">SoundCloud ↗</a>
             ${chEdit('members') ? `<button type="button" class="btn ghost sm danger-txt" data-ch="member-block" data-mid="${esc(m.id)}">Block</button>
             <button type="button" class="btn ghost sm danger-txt" data-ch="member-remove" data-mid="${esc(m.id)}">Remove</button>` : ''}

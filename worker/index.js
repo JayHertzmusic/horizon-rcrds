@@ -667,40 +667,6 @@ function mailer(env) {
   };
 }
 
-/* ---------------- Chat del equipo ---------------- */
-async function chat(req, env, s, url) {
-  if (s.sync) throw new HttpError(403, 'Not allowed.');   // todo el equipo tiene el chat
-  const DB = env.DB;
-  if (req.method === 'GET') {
-    const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
-    const rows = after
-      ? (await DB.prepare(`SELECT c.id, c.at, c.email, COALESCE(m.label, c.name) AS name, COALESCE(p.color, m.color) AS color, COALESCE(${AVATAR_SQL}, c.picture) AS picture, c.text, c.deleted FROM chat_messages c LEFT JOIN panel_members m ON m.email = c.email LEFT JOIN panel_profiles p ON p.email = c.email WHERE c.id > ? ORDER BY c.id LIMIT 200`).bind(after).all()).results
-      : (await DB.prepare(`SELECT * FROM (SELECT c.id, c.at, c.email, COALESCE(m.label, c.name) AS name, COALESCE(p.color, m.color) AS color, COALESCE(${AVATAR_SQL}, c.picture) AS picture, c.text, c.deleted FROM chat_messages c LEFT JOIN panel_members m ON m.email = c.email LEFT JOIN panel_profiles p ON p.email = c.email ORDER BY c.id DESC LIMIT 150) ORDER BY id`).all()).results;
-    // borrados recientes (para quitarlos de la pantalla de quien ya los tenía)
-    const gone = after ? (await DB.prepare('SELECT id FROM chat_messages WHERE deleted = 1 AND id <= ? AND id > ? - 300').bind(after, after).all()).results.map(r => r.id) : [];
-    return json({ me: s.email, owner: !!s.owner, messages: rows.filter(r => !r.deleted).map(({ deleted, ...r }) => r), gone });
-  }
-  if (req.method === 'POST') {
-    const b = parse(await req.text()) || {};
-    const text = String(b.text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, 1000);
-    if (!text) throw new HttpError(400, 'Write something.');
-    const r = await DB.prepare('INSERT INTO chat_messages (at, email, name, picture, text) VALUES (?, ?, ?, ?, ?)').bind(now(), s.email, s.name || '', s.picture || '', text).run();
-    return json({ id: r.meta.last_row_id });
-  }
-  if (req.method === 'DELETE') {
-    const id = Number(url.searchParams.get('id')) || 0;
-    const m = await DB.prepare('SELECT email, name, text, deleted FROM chat_messages WHERE id = ?').bind(id).first();
-    if (!m || m.deleted) throw new HttpError(404, 'That message no longer exists.');
-    if (m.email !== s.email && !s.owner) throw new HttpError(403, 'You can only delete your own messages.');
-    // se oculta del chat pero el texto queda guardado y apuntado en el historial
-    await DB.prepare('UPDATE chat_messages SET deleted = 1 WHERE id = ?').bind(id).run();
-    const author = m.email === s.email ? 'their own' : `by ${m.name || m.email}`;
-    await audit(env, s, `Deleted a chat message (${author}): “${String(m.text).replace(/\s+/g, ' ').slice(0, 220)}”`);
-    return json({ ok: true });
-  }
-  throw new HttpError(405, 'Not allowed.');
-}
-
 /* ---------------- API ---------------- */
 async function api(req, env, p, ctx) {
   const url = new URL(req.url);
@@ -811,17 +777,16 @@ async function api(req, env, p, ctx) {
   // ¿ha cambiado algo? (el panel lo pregunta cada pocos segundos: versión de la web, historial y equipo)
   if (p === '/api/live' && req.method === 'GET') {
     const DB = env.DB;
-    // una sola pregunta para todo: el panel solo pide lo demás (contratos, chat…) cuando cambia su huella
-    const [v, a, m, c, k, un] = await Promise.all([
+    // una sola pregunta para todo: el panel solo pide lo demás (contratos…) cuando cambia su huella
+    const [v, a, m, c, un] = await Promise.all([
       DB.prepare("SELECT v FROM site_meta WHERE k = 'version'").first(),
       DB.prepare('SELECT MAX(id) id FROM panel_audit').first(),
       DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(added_at, 0)) a, GROUP_CONCAT(COALESCE(perms, '') || COALESCE(forms, '') || COALESCE(color, '') || COALESCE(label, ''), ',') r FROM panel_members").first(),
       DB.prepare(`SELECT (SELECT COUNT(*) || '|' || COALESCE(MAX(updated_at), 0) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(SUM(length(drive_url)), 0) || '|' || COALESCE(SUM(length(status)), 0) FROM contracts) || '|' ||
         (SELECT COUNT(*) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(MAX(emailed_at), 0) || '|' || COALESCE(SUM(fails), 0) || '|' || COALESCE(SUM(length(COALESCE(email, '')) + length(COALESCE(label, ''))), 0) FROM contract_signers) AS f`).first().catch(() => null),
-      DB.prepare("SELECT COALESCE(MAX(id), 0) || '|' || COALESCE(SUM(deleted), 0) AS f FROM chat_messages").first().catch(() => null),
       s.sync ? null : formsUnseen(env, s).catch(() => null),
     ]);
-    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', chat: k?.f || '', unseen: un });
+    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un });
   }
   if (p === '/api/data' && req.method === 'GET') {
     if (!s.sync && !anyCan(s, 'view')) throw new HttpError(403, 'Your role has no sections yet.');
@@ -830,7 +795,6 @@ async function api(req, env, p, ctx) {
     return json({ ...await readData(env), files: await fileList(env), ...(cal ? { calendar: cal } : {}) });
   }
   if (p === '/api/publish' && req.method === 'POST') return publish(req, env, s);
-  if (p === '/api/chat') return chat(req, env, s, url);
   if (p === '/api/me/avatar') return json(await avatarApi(req, env, s));
   if (p === '/api/me/color') return json(await colorApi(req, env, s));
   if (p === '/api/stats' && req.method === 'GET') return json(await statsApi(env, ctx));   // plays y seguidores públicos (Home)

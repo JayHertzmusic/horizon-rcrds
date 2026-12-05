@@ -416,7 +416,6 @@
   function logout(message = '') {
     if (auth?.token) api('POST', '/api/auth/logout').catch(() => {});
     try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* nada */ }
-    chatStop();
     preview = null;
     $('#m-composer')?.remove();   // (la ventana de redactar de Mail no se queda abierta)
     clearAuth(); auth = null; repo = null; editing = null; setDirtyBase(null); teamData = null; teamErr = '';
@@ -688,7 +687,7 @@
         <p class="mini">Your colour</p>
         <div class="swatches">${SWATCHES.map(c => `<button type="button" class="sw${c === col ? ' on' : ''}" data-act="me-color" data-c="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}
           <label class="sw custom${SWATCHES.includes(col) ? '' : ' on'}" style="--c:${esc(col)}" title="Custom colour"><input type="color" id="me-color" value="${esc(col)}"><span>+</span></label></div>
-        <p class="info sm-txt">Your name shows in this colour in the team, the chat and the history.</p>
+        <p class="info sm-txt">Your name shows in this colour in the team and the history.</p>
       </div>`);
   }
   async function setMyColor(c) {
@@ -711,21 +710,30 @@
       if (!teamErr) setTimeout(loadTeam, 0);
       return head + (teamErr ? `<p class="login-error" role="alert">${esc(teamErr)}</p><button type="button" class="btn ghost" data-act="team-retry">Retry</button>` : '<p class="info">Loading…</p>');
     }
-    const { owners, members } = teamData, pics = teamData.ownerPics || {};
+    const { owners, members } = teamData, pics = teamData.ownerPics || {}, secs = teamData.sections;
+    const seen = t => { if (!t) return 'Never signed in'; const d = Math.floor((Date.now() - new Date(t)) / 864e5); return 'Active ' + (d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })); };
+    const MAIL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+    // lo que tiene cada uno: un icono por sección (relleno = Edit, contorno = View)
+    const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return has.length || m.mail
+      ? has.map(sec => { const lv = levelOf(m, sec); return `<span class="tp-ch ${lv}" title="${esc(sec.label)}: ${lv === 'edit' ? 'can change things' : 'can only look'}">${navIcon(sec.id)}${esc(sec.label)}</span>`; }).join('') + (m.mail ? `<span class="tp-ch mail" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '')
+      : '<span class="tp-none">No access yet</span>'; };
+    const row = (e, nm, pic, col, sub, acc, btns) => `<li class="tp-row tm${btns.includes('edit-member') ? ' click" data-act="edit-member' : ''}" data-email="${esc(e)}">
+        ${avatar(pic, nm, col)}
+        <span class="tp-who"><b class="nm" style="--c:${esc(col)}">${esc(nm)}</b><span>${esc(e)}</span></span>
+        <span class="tp-seen">${sub}</span>
+        <span class="tp-acc">${acc}</span>
+        <span class="tp-btns">${btns}</span></li>`;
+    const testB = '<button type="button" class="btn ghost sm" data-act="preview-person" title="View the panel as this person">Test</button>';
     return `${head}
-      <ol class="list team-list">
-        ${owners.map(e => { const me = e === auth.user.email; const nm = me ? auth.user.name || e.split('@')[0] : e.split('@')[0], oc = (teamData.ownerColors || {})[e] || '#ffffff'; return `<li class="row tm" data-email="${esc(e)}">
-            ${avatar(me ? auth.user.picture : pics[e], nm, oc)}
-            <span class="meta"><b class="nm" style="--c:${esc(oc)}">${esc(nm)}</b><span>${esc(e)}</span></span>
-            <span class="role-tag owner">Owner</span><span class="role-btns">${me ? '' : '<button type="button" class="btn ghost sm" data-act="preview-person" title="View the panel as this person">Test</button>'}</span></li>`; }).join('')}
-        ${members.map(m => { const nm = m.label || m.name || m.email.split('@')[0]; return `
-          <li class="row tm" data-email="${esc(m.email)}">
-            ${avatar(m.picture, nm, m.color)}
-            <span class="meta"><b class="nm" style="--c:${esc(m.color || '#ffffff')}">${esc(nm)}</b><span>${esc(m.email)}${m.last_login ? ' · signed in ' + esc(fmtDate(m.last_login)) : ' · never signed in'}</span></span>
-            <span class="role-tag" style="--c:${esc(m.color || '#ffffff')}">${esc(roleSummary(m))}${m.mail ? ' · Mail' : ''}</span>
-            <span class="role-btns"><button type="button" class="btn ghost sm" data-act="preview-person" title="View the panel as this person">Test</button><button type="button" class="btn ghost sm" data-act="edit-member">Edit</button></span>
-          </li>`; }).join('')}
-      </ol>`;
+      <div class="tp">
+        <p class="tp-g">Owners <span>${owners.length}</span><em>Everything, always</em></p>
+        <ol class="tp-list">${owners.map(e => { const me = e === auth.user.email, nm = me ? auth.user.name || e.split('@')[0] : e.split('@')[0], oc = (teamData.ownerColors || {})[e] || '#ffffff';
+          return row(e, nm, me ? auth.user.picture : pics[e], oc, me ? 'You' : 'Owner', '<span class="tp-all">All sections</span>', me ? '' : testB); }).join('')}</ol>
+        <p class="tp-g">Team <span>${members.length}</span><em><i class="tp-key edit"></i>Edit <i class="tp-key view"></i>View</em></p>
+        <ol class="tp-list">${members.length ? members.map(m => { const nm = m.label || m.name || m.email.split('@')[0];
+          return row(m.email, nm, m.picture, m.color || '#ffffff', esc(seen(m.last_login)), access(m), testB + '<button type="button" class="btn ghost sm" data-act="edit-member">Edit</button>'); }).join('')
+          : '<li class="tp-empty">Nobody yet. Use <b>+ Add person</b> and choose what they can do.</li>'}</ol>
+      </div>`;
   }
   /* ---------------- Historial (solo owners) ---------------- */
   const logState = { who: '', items: [], more: false, people: [], loading: false, err: '', loaded: false };
@@ -1810,7 +1818,6 @@
     magKeep();
     if (view === 'mail') { sizeMail(); fitMail(); fillFrames(); }
     streamSync();
-    chatStart();
     const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream', mail: 'Mail', none: 'Team' };
     document.title = `${unseen.total && !preview ? `(${unseen.total > 99 ? '99+' : unseen.total}) ` : ''}${editing ? (editing.orig?.title || 'New') + ' · ' : ''}${names[view] || ''} — Panel HORIZON RCRDS`;
   }
@@ -2259,7 +2266,7 @@
       }
     } catch { /* sin aviso */ }
   }
-  // todo se pone al día solo con UNA pregunta cada 15 s (también con la pestaña de fondo): respuestas nuevas, contratos, chat,
+  // todo se pone al día solo con UNA pregunta cada 15 s (también con la pestaña de fondo): respuestas nuevas, contratos,
   // lo que publica otro miembro, el equipo y el historial. Lo demás solo se pide cuando su huella cambia (menos peticiones: plan gratis)
   // «done»: la última huella que SÍ se ha puesto al día. Si en ese momento no se podía (estabas editando, ocupado…),
   // se queda pendiente y se hace en la siguiente vuelta (antes se perdía hasta el siguiente cambio)
@@ -2273,7 +2280,6 @@
       if (r.unseen && t0 > unseenAt) checkUnseen(r.unseen);
       if (!done) { done = { ...r }; return; }
       if (r.ct !== done.ct && await checkContracts() !== false) done.ct = r.ct;
-      if (r.chat !== done.chat) { if (chatState.on) chatPoll(); done.chat = r.chat; }
       if (r.team !== done.team) { teamData = null; if (view === 'team' && !$('#sheet')?.open) loadTeam(); done.team = r.team; }
       if (r.audit !== done.audit) {
         // el historial se vuelve a pedir ahora (si lo estás viendo) o al entrar en él (antes se quedaba el viejo)
@@ -5829,145 +5835,6 @@
     try { await authFetch(`/api/chain/file/${encodeURIComponent(chainFileFor)}?name=${encodeURIComponent(file.name)}`, { method: 'POST', headers: { 'Content-Type': 'audio/mpeg' }, body: file }); toast('MP3 uploaded'); chainData = null; await loadChain(); }
     catch (err) { toast(err.message); } finally { busy = false; chainFileFor = null; }
   });
-
-  /* ---------------- Team chat (burbuja abajo a la derecha) ---------------- */
-  const CHAT_SEEN = 'hz_chat_seen';
-  const chatState = { on: false, open: false, timer: 0, last: 0, msgs: new Map(), me: '', owner: false, loading: false, seen: 0 };
-  try { chatState.seen = Number(localStorage.getItem(CHAT_SEEN)) || 0; } catch { /* nada */ }
-  const linkify = t => esc(t).replace(/https?:\/\/[^\s<>"']+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`).replace(/\n/g, '<br>');
-  function chatEl() {
-    let el = $('#chat');
-    if (el) return el;
-    el = document.createElement('div');
-    el.id = 'chat'; el.className = 'chat';
-    el.innerHTML = `
-      <button type="button" class="chat-fab" data-chat="toggle" aria-label="Team chat" aria-expanded="false">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.9 2 11.6c0 2.6 1.4 4.9 3.6 6.5L5 22l4-2.2c.9.2 1.9.4 3 .4 5.5 0 10-3.9 10-8.6S17.5 3 12 3z"/></svg>
-        <span class="chat-badge" hidden></span>
-      </button>
-      <section class="chat-box" hidden aria-label="Team chat">
-        <header class="chat-head"><b>Team chat</b><button type="button" class="chat-x" data-chat="toggle" aria-label="Close">×</button></header>
-        <ol class="chat-list" aria-live="polite"></ol>
-        <form class="chat-form" novalidate>
-          <textarea name="text" rows="1" maxlength="1000" placeholder="Write a message…" aria-label="Message"></textarea>
-          <button type="submit" class="chat-send" aria-label="Send"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg></button>
-        </form>
-      </section>`;
-    document.body.appendChild(el);
-    return el;
-  }
-  function chatBadge() {
-    const el = $('#chat .chat-badge');
-    if (!el) return;
-    const n = [...chatState.msgs.values()].filter(m => m.id > chatState.seen && m.email !== chatState.me).length;
-    el.hidden = !n || chatState.open; el.textContent = n > 9 ? '9+' : String(n);
-  }
-  function chatRender(stick) {
-    const list = $('#chat .chat-list');
-    if (!list) return;
-    const near = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
-    const msgs = [...chatState.msgs.values()].sort((a, b) => a.id - b.id);
-    let prev = null;
-    list.innerHTML = msgs.length ? msgs.map(m => {
-      const mine = m.email === chatState.me, d = new Date(m.at);
-      const same = prev && prev.email === m.email && m.at - prev.at < 5 * 60e3;
-      const day = !prev || new Date(prev.at).toDateString() !== d.toDateString();
-      prev = m;
-      const who = m.name || m.email.split('@')[0];
-      return `${day ? `<li class="chat-day">${esc(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</li>` : ''}
-        <li class="chat-msg${mine ? ' mine' : ''}${same ? ' cont' : ''}" data-id="${m.id}">
-          ${same || mine ? '' : `<span class="chat-av">${m.picture ? `<img src="${esc(m.picture)}" alt="" referrerpolicy="no-referrer">` : esc(who[0].toUpperCase())}</span>`}
-          <div class="chat-bubble">
-            ${same || mine ? '' : `<b class="nm" style="${m.color ? `--c:${esc(m.color)}` : ''}">${esc(who)}</b>`}
-            <p>${linkify(m.text)}</p>
-            <time>${esc(d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</time>
-            ${mine || chatState.owner ? '<button type="button" class="chat-del" data-chat="del" aria-label="Delete message">×</button>' : ''}
-          </div>
-        </li>`;
-    }).join('') : '<li class="chat-empty">No messages yet. Write the first one!</li>';
-    if (stick || near) list.scrollTop = list.scrollHeight;
-  }
-  async function chatPoll() {
-    clearTimeout(chatState.timer);
-    if (!chatState.on) return;
-    if (chatState.loading) { chatState.again = true; return; }   // ya hay una en marcha: se repite al terminar
-    if (!document.hidden) {
-      chatState.loading = true;
-      try {
-        const r = await api('GET', `/api/chat?after=${chatState.last}`);
-        chatState.me = r.me; chatState.owner = r.owner;
-        for (const id of r.gone || []) chatState.msgs.delete(id);
-        for (const m of r.messages) { chatState.msgs.set(m.id, m); chatState.last = Math.max(chatState.last, m.id); }
-        if (r.messages.length || (r.gone || []).length) chatRender(false);
-        if (chatState.open) chatMarkSeen();
-        chatBadge();
-      } catch (e) {
-        if (e.status === 401) { chatState.loading = false; logout(e.message); return; }
-        if (e.status === 403) { chatState.loading = false; chatStop(); return; }
-      }
-      chatState.loading = false;
-      if (chatState.again) { chatState.again = false; return chatPoll(); }
-    }
-    clearTimeout(chatState.timer);   // (nunca dos relojes a la vez: antes se duplicaban y había el doble de peticiones)
-    chatState.timer = setTimeout(chatPoll, chatState.open ? 3000 : 120000);   // cerrado: lo avisa /api/live (esto es solo por si acaso)
-  }
-  function chatMarkSeen() {
-    chatState.seen = chatState.last;
-    try { localStorage.setItem(CHAT_SEEN, String(chatState.seen)); } catch { /* nada */ }
-  }
-  function chatStart() {
-    if (chatState.on || !auth?.user) return;
-    chatState.on = true;
-    chatEl().hidden = false;
-    chatPoll();
-  }
-  function chatStop() {
-    chatState.on = false; chatState.open = false; chatState.again = false; clearTimeout(chatState.timer);
-    chatState.msgs.clear(); chatState.last = 0;
-    $('#chat')?.remove();
-  }
-  function chatToggle(force) {
-    const el = chatEl(), open = force ?? !chatState.open;
-    chatState.open = open;
-    el.classList.toggle('is-open', open);
-    el.querySelector('.chat-box').hidden = !open;
-    el.querySelector('.chat-fab').setAttribute('aria-expanded', String(open));
-    if (open) { chatRender(true); chatMarkSeen(); chatBadge(); el.querySelector('textarea').focus(); chatPoll(); }
-    else chatBadge();
-  }
-  async function chatSend(form) {
-    const ta = form.elements.text, text = ta.value.trim();
-    if (!text) return;
-    ta.disabled = true;
-    try { await api('POST', '/api/chat', { text }); ta.value = ''; ta.style.height = ''; await chatPoll(); chatRender(true); }
-    catch (e) { toast(e.message); }
-    finally { ta.disabled = false; ta.focus(); }
-  }
-  document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-chat]');
-    if (!t) return;
-    if (t.dataset.chat === 'toggle') chatToggle();
-    if (t.dataset.chat === 'del') {
-      const id = Number(t.closest('.chat-msg')?.dataset.id);
-      if (!id || !await confirmBox('Delete this message?', 'Delete')) return;
-      try { await api('DELETE', `/api/chat?id=${id}`); chatState.msgs.delete(id); chatRender(false); } catch (err) { toast(err.message); }
-    }
-  });
-  document.addEventListener('submit', e => {
-    if (!e.target.classList?.contains('chat-form')) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    chatSend(e.target);
-  }, true);
-  document.addEventListener('keydown', e => {
-    const ta = e.target.closest?.('.chat-form textarea');
-    if (ta && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); chatSend(ta.form); }
-    if (e.key === 'Escape' && chatState.open) chatToggle(false);
-  });
-  document.addEventListener('input', e => {
-    const ta = e.target.closest?.('.chat-form textarea');
-    if (ta) { ta.style.height = ''; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
-  });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && chatState.on) chatPoll(); });
 
   /* ---------------- Arranque ---------------- */
   async function boot() {

@@ -5515,7 +5515,7 @@
         ${chEdit('settings') ? '<div class="ed-actions"><button type="submit" class="btn primary">Save settings</button></div>' : ''}
       </fieldset></form>`;
   }
-  // Downloads (opción A, de prueba): el mismo marco que Support. Portadas (las activas primero, con LIVE);
+  // Downloads (opción A, de prueba): el mismo marco que Support. Portadas en el orden del catálogo (con LIVE);
   // al pulsar una se abre su ficha con el interruptor, el MP3, el link y quién conectó.
   let chainGateF = 'all';
   const chGateOf = id => chainData.gates.find(g => g.release_id === id) || {};
@@ -5541,7 +5541,7 @@
       if (chainGateF === 'live' && !on) return false;
       if (chainGateF === 'off' && on) return false;
       return !q || `${r.artist || ''} ${r.title || ''} ${catOf(r)} ${r.id}`.toLowerCase().includes(q);
-    }).sort((a, b) => (chGateOf(b.id).active ? 1 : 0) - (chGateOf(a.id).active ? 1 : 0));   // las activas primero
+    });   // en el orden del catálogo, como Support (el usuario no quiere las activas delante)
     return list.map(r => { const g = chGateOf(r.id), on = !!g.active; return `
       <button type="button" class="sp-it gt-it${on ? ' is-on' : ''}" data-ch="gate-open" data-gid="${esc(r.id)}">
         <span class="sp-cv">${imgTag(r.image, 'sp-img')}${on ? '<span class="gt-live">LIVE</span>' : ''}</span>

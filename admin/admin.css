@@ -2267,3 +2267,7 @@ main:has(.sp) { padding-bottom: 0; }
 .gs-edit input { flex: 1; min-width: 60px; height: 34px; }
 .gs-row .sm-txt { flex: 1 0 100%; margin: 0 0 0 62px; }
 .gs-open { justify-self: stretch; text-align: center; }
+
+/* Support y Downloads: se baja con la rueda, pero sin barra visible (el usuario no quiere verla) */
+.sp-body { scrollbar-width: none; }
+.sp-body::-webkit-scrollbar { display: none; }

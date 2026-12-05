@@ -5553,17 +5553,20 @@
     const memN = chainData.member_count ?? chainData.members.filter(m => !m.revoked).length, ed = chEdit('support');
     const qc = chainData.queue?.counts || {}, pend = qc.queued || 0, done = qc.done || 0, fail = qc.failed || 0, acts = (chainData.queue?.actions || []).slice(0, 30);
     return `
-      <p class="info sm-txt">Repost and/or like any SoundCloud track — a Horizon release or anyone in the chain — from every connected account. They agreed to this when they joined.</p>
-      ${ed ? `<form id="ch-promote" class="editor ch-set">
-        <div class="field"><label for="ch-ptrack">SoundCloud track link</label><input id="ch-ptrack" name="track_url" placeholder="https://soundcloud.com/artist/track" autocomplete="off" spellcheck="false"></div>
+      <p class="info sm-txt">Repost and/or like SoundCloud tracks from every connected account. Pick tracks from the Horizon catalogue, paste any other link, or both. They agreed to this when they joined.</p>
+      ${ed ? `<form id="ch-promote" class="editor ch-set ch-sup">
+        ${chainCatalogHtml()}
+        <div class="ch-sup-side">
+        <div class="field"><label for="ch-ptrack">Other SoundCloud link <span class="muted">(optional)</span></label><input id="ch-ptrack" name="track_url" placeholder="https://soundcloud.com/artist/track" autocomplete="off" spellcheck="false"></div>
         <div class="ch-acts">
           <label class="check"><input type="checkbox" name="repost" checked> <span>Repost</span></label>
           <label class="check"><input type="checkbox" name="like" checked> <span>Like</span></label>
           <span class="muted sm-txt">From all ${memN} connected account(s)</span>
         </div>
-        <div class="field"><label for="ch-spread">Spread over time <span class="muted">(so it looks organic, not all at once)</span></label>
+        <div class="field"><label for="ch-spread">Spread over time <span class="muted">(looks organic)</span></label>
           <select id="ch-spread" name="spread"><option value="6">A few hours</option><option value="24" selected>About a day</option><option value="72">A few days</option><option value="168">A week</option><option value="0">Right away</option></select></div>
         <div class="ed-actions"><button type="submit" class="btn primary" ${memN ? '' : 'disabled'}>Queue support</button></div>
+        </div>
       </form>` : ''}
       ${(pend + done + fail) ? `<div class="ch-queue"><span>${pend} queued · ${done} done${fail ? ' · ' + fail + ' failed' : ''}</span>
         <span class="row-btns">${pend && ed ? '<button type="button" class="btn ghost sm" data-ch="run">Run due now</button><button type="button" class="btn ghost sm danger-txt" data-ch="clear">Clear queued</button>' : ''}</span></div>` : ''}
@@ -5573,6 +5576,47 @@
           <span class="tag ${x.status === 'done' ? 'ok' : x.status === 'queued' ? '' : 'off'}">${x.status === 'done' ? 'Done' : x.status === 'queued' ? 'Queued' : x.status === 'failed' ? 'Failed' : 'Skipped'}</span>
         </li>`).join('')}</ol>` : ''}`;
   }
+  // catálogo de Horizon en Support: sale de Releases (si se añade un release con link de SoundCloud, aparece solo)
+  let chainCatQ = '';
+  const chainCatSel = new Set();
+  const supAgo = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+  function chainCatalogRows() {
+    const sup = Object.fromEntries((chainData.queue?.support || []).map(x => [x.release_id, x]));
+    const q = chainCatQ.trim().toLowerCase();
+    const list = (repo?.releases || []).filter(r => !q || `${r.artist || ''} ${r.title || ''} ${catOf(r)} ${r.id}`.toLowerCase().includes(q));
+    return list.map(r => { const s = sup[r.id], ok = !!r.soundcloud_link; return `
+      <label class="ch-cat-row${ok ? '' : ' off'}" title="${ok ? '' : 'This release has no SoundCloud link. Add it in Releases.'}">
+        <input type="checkbox" data-ch="cat" value="${esc(r.id)}" ${ok ? '' : 'disabled'} ${chainCatSel.has(r.id) ? 'checked' : ''}>
+        ${imgTag(r.image, 'thumb')}
+        <span class="ch-cat-t"><b>${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b><span>${esc(catOf(r))}</span></span>
+        <span class="ch-cat-s">${!ok ? 'No SoundCloud link' : s ? 'Supported ' + esc(supAgo(s.at)) + (s.n > 1 ? ' · ' + s.n + '×' : '') : 'Never supported'}</span>
+      </label>`; }).join('') || `<p class="muted sm-txt ch-cat-empty">${q ? 'No releases match.' : 'No releases yet.'}</p>`;
+  }
+  function chainCatalogHtml() {
+    const n = (repo?.releases || []).filter(r => r.soundcloud_link).length;
+    return `<div class="ch-cat">
+      <div class="ch-cat-h"><b>Horizon catalogue</b><span class="muted sm-txt">${n} track${n === 1 ? '' : 's'} on SoundCloud</span>
+        <span class="ch-cat-btns"><button type="button" class="link" data-ch="cat-all">Select all</button><button type="button" class="link" data-ch="cat-none">Clear</button></span></div>
+      <input class="ch-cat-q" id="ch-catq" placeholder="Search by artist, track or number…" value="${esc(chainCatQ)}" autocomplete="off">
+      <div class="ch-cat-list">${chainCatalogRows()}</div>
+      <p class="ch-cat-n sm-txt">${chainCatSel.size ? `<b>${chainCatSel.size}</b> selected` : 'Tick the tracks to support'}</p>
+    </div>`;
+  }
+  function chainCatRefresh(rows) {
+    const box = document.querySelector('.ch-cat'); if (!box) return;
+    if (rows) box.querySelector('.ch-cat-list').innerHTML = chainCatalogRows();   // (solo al buscar: al marcar no se repinta, para no perder el sitio en la lista)
+    box.querySelector('.ch-cat-n').innerHTML = chainCatSel.size ? `<b>${chainCatSel.size}</b> selected` : 'Tick the tracks to support';
+    const b = document.querySelector('#ch-promote [type=submit]'); if (b && !busy) b.textContent = chainCatSel.size > 1 ? `Queue support for ${chainCatSel.size} tracks` : 'Queue support';
+  }
+  document.addEventListener('input', e => { if (e.target.id === 'ch-catq') { chainCatQ = e.target.value; chainCatRefresh(true); } });
+  document.addEventListener('change', e => { const c = e.target.closest?.('[data-ch=cat]'); if (!c) return; c.checked ? chainCatSel.add(c.value) : chainCatSel.delete(c.value); chainCatRefresh(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-ch=cat-all], [data-ch=cat-none]'); if (!b) return;
+    if (b.dataset.ch === 'cat-none') chainCatSel.clear();
+    else document.querySelectorAll('.ch-cat-list [data-ch=cat]:not(:disabled)').forEach(c => chainCatSel.add(c.value));   // (los que se ven, con la búsqueda)
+    document.querySelectorAll('.ch-cat-list [data-ch=cat]').forEach(c => { c.checked = chainCatSel.has(c.value); });
+    chainCatRefresh();
+  });
   // Stats: descargas por día (en la hora local del navegador) + ranking de tracks
   let chainStats = null, chainStatsDays = 30, chainStatsLoading = false;
   async function loadChainStats() {
@@ -5707,9 +5751,21 @@
       const f = e.target, btn = f.querySelector('[type=submit]');
       busy = true; btn.disabled = true; btn.textContent = 'Queueing…';
       try {
-        const r = await api('POST', '/api/chain/promote', { track_url: f.elements.track_url.value.trim(), repost: f.elements.repost.checked, like: f.elements.like.checked, spread_hours: Number(f.elements.spread.value) });
-        toast(r.spread_hours ? `Queued ${r.actions} action(s) across ${r.members} account(s), spread over ~${r.spread_hours}h` : r.processed ? `Done: ${r.processed} action(s) — see the list below` : 'Nothing new: those accounts already did it');
-        chainData = null; await loadChain();
+        // los tracks marcados del catálogo + el link pegado (si hay), uno detrás de otro
+        const jobs = [...chainCatSel].map(id => (repo?.releases || []).find(r => r.id === id)).filter(r => r?.soundcloud_link).map(r => ({ track_url: r.soundcloud_link, release_id: r.id }));
+        const other = f.elements.track_url.value.trim();
+        if (other) jobs.push({ track_url: other });
+        if (!jobs.length) throw new Error('Tick a track from the catalogue or paste a SoundCloud link.');
+        let acts = 0, accounts = 0, fails = [];
+        for (const [i, j] of jobs.entries()) {
+          btn.textContent = jobs.length > 1 ? `Queueing ${i + 1}/${jobs.length}…` : 'Queueing…';
+          try { const r = await api('POST', '/api/chain/promote', { ...j, repost: f.elements.repost.checked, like: f.elements.like.checked, spread_hours: Number(f.elements.spread.value) }); acts += r.actions; accounts = r.members; }
+          catch (err) { fails.push(err.message); }
+        }
+        const sp = Number(f.elements.spread.value);
+        toast(fails.length === jobs.length ? fails[0] : `Queued ${acts} action(s) on ${jobs.length - fails.length} track(s) across ${accounts} account(s)${sp ? `, spread over ~${sp}h` : ''}${fails.length ? ` · ${fails.length} failed: ${fails[0]}` : ''}`);
+        if (fails.length < jobs.length) { chainCatSel.clear(); chainData = null; await loadChain(); }
+        else { btn.disabled = false; btn.textContent = 'Queue support'; }
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = 'Queue support'; } finally { busy = false; }
       return;
     }

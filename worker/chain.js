@@ -37,6 +37,8 @@ export const CHAIN_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS sc_downloads_at ON sc_downloads (at)`,
   // cuentas bloqueadas por un owner: no pueden volver a conectar (ni entrar en la cadena ni descargar)
   `CREATE TABLE IF NOT EXISTS sc_blocked (id INTEGER PRIMARY KEY, name TEXT, permalink TEXT, avatar TEXT, followers INTEGER, at INTEGER NOT NULL, by TEXT)`,
+  // cada vez que se manda support a un track (para ver en el catálogo cuándo se apoyó cada release)
+  `CREATE TABLE IF NOT EXISTS sc_support (id INTEGER PRIMARY KEY AUTOINCREMENT, release_id TEXT, track_url TEXT NOT NULL, actions TEXT, accounts INTEGER, at INTEGER NOT NULL, by TEXT)`,
 ];
 
 /* ---------------- SoundCloud API ---------------- */
@@ -247,6 +249,8 @@ export async function chainApi(req, env, s, url, audit) {
         .bind(mem.id, type, trackId, at, t, mem.id, type, trackId));
     }
     for (let i = 0; i < ins.length; i += 50) await DB.batch(ins.slice(i, i + 50));
+    const relId = clean(body.release_id, 60) || null;
+    await DB.prepare('INSERT INTO sc_support (release_id, track_url, actions, accounts, at, by) VALUES (?, ?, ?, ?, ?, ?)').bind(relId, trackUrl, acts.join('+'), members.length, t, s.email || '').run();
     await audit(`Queued ${acts.join(' + ')} on ${trackUrl} for ${members.length} chain account(s)${spreadH ? ` over ~${spreadH}h` : ''}`);
     // «Right away»: se hacen ahora mismo (el resto, si hubiera muchas, las sigue la tarea de cada 30 min)
     const processed = spreadH ? 0 : await runChainActions(env, 30);
@@ -257,7 +261,8 @@ export async function chainApi(req, env, s, url, audit) {
     need('support');
     const rows = (await DB.prepare(`SELECT a.id, a.type, a.target, a.status, a.scheduled_at, a.done_at, a.error, m.name, m.permalink FROM sc_actions a LEFT JOIN sc_members m ON m.id = a.member_id ORDER BY a.id DESC LIMIT 200`).all()).results;
     const counts = Object.fromEntries((await DB.prepare('SELECT status, COUNT(*) AS n FROM sc_actions GROUP BY status').all()).results.map(c => [c.status, c.n]));
-    return { actions: rows, counts };
+    const support = (await DB.prepare('SELECT release_id, MAX(at) AS at, COUNT(*) AS n FROM sc_support WHERE release_id IS NOT NULL GROUP BY release_id').all()).results;
+    return { actions: rows, counts, support };
   }
   if (p === '/api/chain/run' && m === 'POST') { need('support', 'edit'); const processed = await runChainActions(env, 30); return { ok: true, processed }; }
   if (p === '/api/chain/clear' && m === 'POST') { need('support', 'edit'); await DB.prepare("DELETE FROM sc_actions WHERE status = 'queued'").run(); await audit('Cleared the queued chain actions'); return { ok: true }; }

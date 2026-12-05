@@ -391,6 +391,9 @@ html.light .rp-body .pf-name { color: #000000; }
 html.light .rp-body .seg { background: rgba(0, 0, 0, 0.06); }
 html.light .rp-body .seg input:checked + span { background: rgba(0, 0, 0, 0.14); color: #000000; }
 html.light .rp-body .seg input[value="edit"]:checked + span { background: #000000; color: #f5f5f5; }
+html.light .rp-subs { border-left: 1px solid rgba(0, 0, 0, 0.12); }
+html.light .rp-link { color: #000000; }
+html.light .rp-link:hover { border-color: rgba(0, 0, 0, 0.25); background: rgba(0, 0, 0, 0.03); }
 
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }

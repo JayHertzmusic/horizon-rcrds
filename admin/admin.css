@@ -2077,3 +2077,37 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .rp-form .rp-h p { margin: 4px 0 0; padding: 0; font: 400 13px/1.4 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .rp-form .rp { min-height: 0; }
 .rp-form .rp-body { padding: 16px 20px; }
+/* Edit role: carpetas (Forms, Gates, Calendar) con sus subapartados; al pasar el ratón nada se mueve, solo se aclara el fondo */
+.rp-form .rp { height: min(470px, calc(100vh - 290px)); }
+.rp-form .rp-nav, .rp-form .rp-body { overflow-y: auto; scrollbar-width: thin; }
+.rp-form .rp-item { position: relative; padding: 6px 10px 6px 16px; transition: background .25s ease, color .25s ease; }
+.rp-form .rp-item .grip, .rp-form .rp-item:hover .grip { position: absolute; left: 1px; top: 50%; width: 12px; height: 20px; margin: -10px 0 0; opacity: 0; transition: opacity .25s ease; }
+.rp-form .rp-item:hover .grip { opacity: .7; }
+.rp-chev { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .6; transition: transform .25s ease; }
+.rp-folder.open .rp-chev { transform: rotate(90deg); }
+.rp-subs { margin: 2px 0 6px 24px; padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, .12); }
+.rp-subs[hidden] { display: none; }
+.rp-form .rp-sub { padding: 5px 10px; font-size: 12.5px; }
+.rp-form .rp-sub[hidden] { display: none; }
+.rp-form .rp-sub .rp-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-crumb { display: block; margin-bottom: 2px; font-size: 11.5px; color: var(--faint); }
+.rp-list { display: grid; gap: 6px; }
+.rp-link { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 0; padding: 11px 14px; border: 1px solid var(--line-2); border-radius: 11px; background: none; box-shadow: none; color: #fff; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; transition: border-color .25s ease, background .25s ease; }
+.rp-link > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-link:hover { border-color: rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .03); }
+.rp-form .rp-opt { transition: border-color .25s ease, background .25s ease; }
+.rp-form .rp-dot { transition: all .25s ease; }
+/* Persona: cabecera con foto, datos en una fila y debajo sus permisos */
+.ps-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ps-head .av { width: 40px; height: 40px; flex: none; }
+.ps-head .muted { display: block; margin-top: 3px; }
+.ps-fields { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.5fr) 56px; gap: 12px; align-items: end; margin-bottom: 14px; }
+.ps-fields.new { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 64px minmax(0, 1.4fr); }
+.ps-f { display: grid; gap: 5px; min-width: 0; }
+.ps-f > span:first-child { font-size: 12px; font-weight: 600; color: var(--muted); }
+.ps-f > span small { font-weight: 400; color: var(--faint); }
+.ps-f input:not([type=color]):not([type=checkbox]) { width: 100%; }
+.ps-c .color-dot.big { display: block; width: 100%; height: 40px; border-radius: 8px; }
+.ps-mail .switch { height: 40px; display: flex; align-items: center; }
+.rp-form.member-form .rp { height: min(420px, calc(100vh - 330px)); }
+@media (max-width: 720px) { .ps-fields, .ps-fields.new { grid-template-columns: 1fr 64px; } }

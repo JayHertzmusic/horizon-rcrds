@@ -118,6 +118,9 @@ const ALTERS = [
   ['ALTER TABLE panel_profiles ADD COLUMN soundcloud TEXT'],   // perfil de SoundCloud (la foto se toma de ahí) y la última foto copiada
   ['ALTER TABLE panel_profiles ADD COLUMN sc_pic TEXT'],
   ['ALTER TABLE panel_roles ADD COLUMN forms TEXT'],
+  // sin roles: cada persona lleva sus propios permisos (se copian del rol que tenía)
+  ['ALTER TABLE panel_members ADD COLUMN forms TEXT'],
+  ['ALTER TABLE panel_members ADD COLUMN perms TEXT', 'UPDATE panel_members SET perms = (SELECT r.perms FROM panel_roles r WHERE r.id = panel_members.role_id), forms = (SELECT r.forms FROM panel_roles r WHERE r.id = panel_members.role_id)'],
   ['ALTER TABLE forms ADD COLUMN google TEXT'],   // Google Form conectado
   ['ALTER TABLE forms ADD COLUMN collab TEXT'],   // preguntas que contestan los artistas invitados de un collab (JSON de ids)
   ...FORM_LINK_COLUMNS.map(c => [`ALTER TABLE form_links ADD COLUMN ${c}`]),
@@ -137,6 +140,18 @@ async function ensureSchema(env) {
   try { if ((await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'schema_sig'").first())?.value === SCHEMA_SIG) { schemaReady = true; return; } } catch { /* base nueva: se crea todo */ }
   await env.DB.batch(ALL_SCHEMA.map(q => env.DB.prepare(q)));
   for (const [q, then] of ALTERS) { try { await env.DB.prepare(q).run(); if (then) await env.DB.prepare(then).run(); } catch { /* ya existe */ } }
+  try {
+    if (!(await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'roles_gone'").first())) {
+      const mem = (await env.DB.prepare('SELECT email, role_id FROM panel_members').all()).results;
+      for (const f of (await env.DB.prepare('SELECT id, access FROM forms').all()).results) {
+        const a = parse(f.access) || {};
+        if (!Array.isArray(a.roles) || !a.roles.length) continue;
+        const emails = [...new Set([...(Array.isArray(a.emails) ? a.emails : []), ...mem.filter(x => a.roles.includes(x.role_id)).map(x => x.email)])];
+        await env.DB.prepare('UPDATE forms SET access = ? WHERE id = ?').bind(JSON.stringify({ roles: [], emails }), f.id).run();
+      }
+      await env.DB.prepare("INSERT OR REPLACE INTO panel_settings (key, value) VALUES ('roles_gone', '1')").run();
+    }
+  } catch (e) { console.error('roles → personas', e); }
   await env.DB.prepare("INSERT OR REPLACE INTO panel_settings (key, value) VALUES ('schema_sig', ?)").bind(SCHEMA_SIG).run();
   schemaReady = true;
 }
@@ -144,6 +159,13 @@ const audit = (env, who, action, detail = '') => env.DB.prepare('INSERT INTO pan
   .bind(now(), who.email, who.name || '', clean(action, 300), clean(detail, 300)).run();
 
 /* ---------------- Permisos ---------------- */
+// permisos que manda el panel: secciones + un nivel por formulario ({ id: 'view' | 'edit' }); «Forms» queda activado si tiene alguno
+function accessFrom(b) {
+  const fm = {};
+  if (b?.forms && typeof b.forms === 'object' && !Array.isArray(b.forms)) for (const [k, v] of Object.entries(b.forms).slice(0, 200)) if (v === 'view' || v === 'edit') fm[String(k)] = v;
+  const lv = Object.values(fm);
+  return { perms: JSON.stringify(normPerms({ ...(b?.perms || {}), forms: { view: lv.length > 0, edit: lv.includes('edit'), delete: false } })), forms: JSON.stringify(fm) };
+}
 // orden de las secciones (lo eligen los owners): menú del panel y ventana de roles
 async function sections(env) {
   const row = await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'section_order'").first().catch(() => null);
@@ -171,10 +193,10 @@ function normPerms(p) {
 const fullPerms = () => { const o = Object.fromEntries(SECTIONS.map(s => [s.id, Object.fromEntries(s.actions.map(a => [a, true]))])); o.chain.tabs = Object.fromEntries(CHAIN_TABS.map(k => [k, k === 'stats' ? 'view' : 'edit'])); return o; };
 async function resolve(env, email) {
   if (owners(env).includes(email)) return { owner: true, role: { id: 'owner', name: 'Owner' }, perms: fullPerms() };
-  const m = await env.DB.prepare('SELECT m.email, m.role_id, m.label, m.mail, r.name AS role_name, r.perms, r.forms FROM panel_members m LEFT JOIN panel_roles r ON r.id = m.role_id WHERE m.email = ?').bind(email).first();
+  const m = await env.DB.prepare('SELECT email, label, mail, perms, forms FROM panel_members WHERE email = ?').bind(email).first();
   if (!m) return null;
   const forms = parse(m.forms);
-  return { owner: false, label: m.label || '', mail: m.mail === 1, role: m.role_name ? { id: m.role_id, name: m.role_name, forms: forms && typeof forms === 'object' ? forms : null } : null, perms: normPerms(m.role_name ? parse(m.perms) : null) };
+  return { owner: false, label: m.label || '', mail: m.mail === 1, role: { id: null, name: null, forms: forms && typeof forms === 'object' ? forms : {} }, perms: normPerms(parse(m.perms)) };
 }
 const can = (s, sec, act) => s.owner || !!s.perms?.[sec]?.[act];
 const anyCan = (s, act) => s.owner || SECTIONS.some(x => s.perms?.[x.id]?.[act]);
@@ -550,11 +572,11 @@ async function team(req, env, s, p) {
   const body = m === 'POST' ? parse(await req.text()) || {} : null;
   if (p === '/api/team' && m === 'GET') {
     const [members, roles] = await Promise.all([
-      DB.prepare(`SELECT m.email, m.role_id, m.label, m.mail, COALESCE(p.color, m.color) AS color, m.name, COALESCE(${AVATAR_SQL}, m.picture) AS picture, p.soundcloud, m.added_at, m.last_login FROM panel_members m LEFT JOIN panel_profiles p ON p.email = m.email ORDER BY m.added_at`).all(),
-      DB.prepare('SELECT id, name, perms, forms FROM panel_roles ORDER BY created_at').all(),
+      DB.prepare(`SELECT m.email, m.label, m.mail, m.perms, m.forms, COALESCE(p.color, m.color) AS color, m.name, COALESCE(${AVATAR_SQL}, m.picture) AS picture, p.soundcloud, m.added_at, m.last_login FROM panel_members m LEFT JOIN panel_profiles p ON p.email = m.email ORDER BY m.added_at`).all(),
     ]);
+    for (const x of members.results) { const f = parse(x.forms); x.perms = normPerms(parse(x.perms)); x.forms = f && typeof f === 'object' ? f : {}; }
     const profs = (await DB.prepare(`SELECT p.email, ${AVATAR_SQL} AS picture, p.color FROM panel_profiles p`).all()).results, pics = Object.fromEntries(profs.map(r => [r.email, r.picture])), cols = Object.fromEntries(profs.map(r => [r.email, r.color]));
-    return json({ owners: owners(env), ownerPics: Object.fromEntries(owners(env).map(e => [e, pics[e] || ''])), ownerColors: Object.fromEntries(owners(env).map(e => [e, cols[e] || ''])), sections: await sections(env), members: members.results, roles: roles.results.map(r => ({ id: r.id, name: r.name, perms: normPerms(parse(r.perms)), forms: parse(r.forms) && typeof parse(r.forms) === 'object' ? parse(r.forms) : null })) });
+    return json({ owners: owners(env), ownerPics: Object.fromEntries(owners(env).map(e => [e, pics[e] || ''])), ownerColors: Object.fromEntries(owners(env).map(e => [e, cols[e] || ''])), sections: await sections(env), members: members.results });
   }
   if (p === '/api/team/audit' && m === 'GET') {
     // historial completo, de 100 en 100 (before = id del último que ya se ve), de todos o de una persona
@@ -594,20 +616,22 @@ async function team(req, env, s, p) {
         await audit(env, s, `${on ? 'Gave' : 'Removed'} Mail access ${on ? 'to' : 'from'} ${email}`);
       }
     }
-    // solo cambiar el nombre o el color
-    if (exists && !body.role_id) {
-      if (label !== undefined) await DB.prepare('UPDATE panel_members SET label = ? WHERE email = ?').bind(label || null, email).run();
-      if (color) await DB.batch([DB.prepare('UPDATE panel_members SET color = ? WHERE email = ?').bind(color, email), DB.prepare('UPDATE panel_profiles SET color = ? WHERE email = ?').bind(color, email)]);
+    const acc = body.access && typeof body.access === 'object' ? accessFrom(body.access) : null;
+    if (!exists) {
+      await DB.prepare('INSERT INTO panel_members (email, label, color, perms, forms, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(email, label || null, color, acc?.perms || '{}', acc?.forms || '{}', s.email, now()).run();
+      await audit(env, s, `Added ${email}${label ? ' (' + label + ')' : ''} to the team`);
       return json({ ok: true });
     }
-    const role = await DB.prepare('SELECT id, name FROM panel_roles WHERE id = ?').bind(String(body.role_id || '')).first();
-    if (!role) throw new HttpError(400, 'Choose a role.');
-    const before = exists ? await DB.prepare('SELECT role_id FROM panel_members WHERE email = ?').bind(email).first() : null;
-    if (exists) await DB.prepare('UPDATE panel_members SET role_id = ?' + (label !== undefined ? ', label = ?' : '') + ' WHERE email = ?').bind(...(label !== undefined ? [role.id, label || null, email] : [role.id, email])).run();
-    else await DB.prepare('INSERT INTO panel_members (email, role_id, label, color, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?)').bind(email, role.id, label || null, color, s.email, now()).run();
+    if (label !== undefined) await DB.prepare('UPDATE panel_members SET label = ? WHERE email = ?').bind(label || null, email).run();
     // el color que pone el owner es el que se ve (también por encima del que eligiera la persona)
-    if (exists && color) await DB.batch([DB.prepare('UPDATE panel_members SET color = ? WHERE email = ?').bind(color, email), DB.prepare('UPDATE panel_profiles SET color = ? WHERE email = ?').bind(color, email)]);
-    if (!exists || before?.role_id !== role.id) await audit(env, s, exists ? `Changed the role of ${email} to ${role.name}` : `Added ${email}${label ? ' (' + label + ')' : ''} as ${role.name}`);
+    if (color) await DB.batch([DB.prepare('UPDATE panel_members SET color = ? WHERE email = ?').bind(color, email), DB.prepare('UPDATE panel_profiles SET color = ? WHERE email = ?').bind(color, email)]);
+    if (acc) {
+      const cur = await DB.prepare('SELECT perms, forms FROM panel_members WHERE email = ?').bind(email).first();
+      if (JSON.stringify(normPerms(parse(cur?.perms))) !== acc.perms || (cur?.forms || '{}') !== acc.forms) {
+        await DB.prepare('UPDATE panel_members SET perms = ?, forms = ? WHERE email = ?').bind(acc.perms, acc.forms, email).run();
+        await audit(env, s, `Changed the permissions of ${email}`);
+      }
+    }
     return json({ ok: true });
   }
   if (p === '/api/team/members' && m === 'DELETE') {
@@ -618,41 +642,10 @@ async function team(req, env, s, p) {
     await audit(env, s, `Removed ${email} from the team`);
     return json({ ok: true });
   }
-  if (p === '/api/team/roles' && m === 'POST') {
-    const name = clean(body.name, 40);
-    if (!name) throw new HttpError(400, 'Give the role a name.');
-    if (/^owner$/i.test(name)) throw new HttpError(400, '“Owner” is reserved.');
-    const id = body.id ? String(body.id) : 'r_' + randomToken().slice(0, 10);
-    const dup = await DB.prepare('SELECT id FROM panel_roles WHERE lower(name) = lower(?) AND id != ?').bind(name, id).first();
-    if (dup) throw new HttpError(400, `There is already a role called ${name}.`);
-    // formularios del rol: un nivel por formulario ({ id: 'view' | 'edit' }); «Forms» queda activado si tiene alguno
-    const fm = {};
-    if (body.forms && typeof body.forms === 'object' && !Array.isArray(body.forms)) for (const [k, v] of Object.entries(body.forms).slice(0, 200)) if (v === 'view' || v === 'edit') fm[String(k)] = v;
-    const lv = Object.values(fm);
-    const rp = { ...(body.perms || {}), forms: { view: lv.length > 0, edit: lv.includes('edit'), delete: false } };
-    const perms = JSON.stringify(normPerms(rp));
-    const forms = JSON.stringify(fm);
-    if (body.id) {
-      const r = await DB.prepare('UPDATE panel_roles SET name = ?, perms = ?, forms = ?, updated_at = ? WHERE id = ?').bind(name, perms, forms, now(), id).run();
-      if (!r.meta.changes) throw new HttpError(404, 'That role no longer exists.');
-    } else await DB.prepare('INSERT INTO panel_roles (id, name, perms, forms, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').bind(id, name, perms, forms, now(), now()).run();
-    await audit(env, s, `${body.id ? 'Changed' : 'Created'} the role ${name}`);
-    return json({ ok: true, id });
-  }
   if (p === '/api/team/sections' && m === 'POST') {
     const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).filter(id => SECTIONS.some(x => x.id === id));
     await DB.prepare("INSERT INTO panel_settings (key, value) VALUES ('section_order', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(ids)).run();
     return json({ ok: true, sections: await sections(env) });
-  }
-  if (p === '/api/team/roles' && m === 'DELETE') {
-    const id = String(url.searchParams.get('id') || '');
-    const used = await DB.prepare('SELECT COUNT(*) AS n FROM panel_members WHERE role_id = ?').bind(id).first();
-    if (used?.n) throw new HttpError(409, `${used.n} ${used.n === 1 ? 'person has' : 'people have'} this role. Change their role before deleting it.`);
-    const role = await DB.prepare('SELECT name FROM panel_roles WHERE id = ?').bind(id).first();
-    if (!role) throw new HttpError(404, 'That role no longer exists.');
-    await DB.prepare('DELETE FROM panel_roles WHERE id = ?').bind(id).run();
-    await audit(env, s, `Deleted the role ${role.name}`);
-    return json({ ok: true });
   }
   throw new HttpError(404, 'Not found.');
 }
@@ -822,7 +815,7 @@ async function api(req, env, p, ctx) {
     const [v, a, m, c, k, un] = await Promise.all([
       DB.prepare("SELECT v FROM site_meta WHERE k = 'version'").first(),
       DB.prepare('SELECT MAX(id) id FROM panel_audit').first(),
-      DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(added_at, 0)) a, GROUP_CONCAT(COALESCE(role_id, '') || COALESCE(color, '') || COALESCE(label, ''), ',') r FROM panel_members").first(),
+      DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(added_at, 0)) a, GROUP_CONCAT(COALESCE(perms, '') || COALESCE(forms, '') || COALESCE(color, '') || COALESCE(label, ''), ',') r FROM panel_members").first(),
       DB.prepare(`SELECT (SELECT COUNT(*) || '|' || COALESCE(MAX(updated_at), 0) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(SUM(length(drive_url)), 0) || '|' || COALESCE(SUM(length(status)), 0) FROM contracts) || '|' ||
         (SELECT COUNT(*) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(MAX(emailed_at), 0) || '|' || COALESCE(SUM(fails), 0) || '|' || COALESCE(SUM(length(COALESCE(email, '')) + length(COALESCE(label, ''))), 0) FROM contract_signers) AS f`).first().catch(() => null),
       DB.prepare("SELECT COALESCE(MAX(id), 0) || '|' || COALESCE(SUM(deleted), 0) AS f FROM chat_messages").first().catch(() => null),

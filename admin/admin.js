@@ -72,7 +72,7 @@
   /* Un «Publicar» = un cambio en el servidor. Las listas se recalculan sobre la versión más reciente
      (si alguien publicó a la vez, se reintenta sin pisar su cambio). Sale en la web al momento. */
   async function publish(message, uploads, build) {
-    if (preview) throw new Error(`You are testing the role ${preview.name}: changes are not saved. Leave the test to publish.`);
+    if (preview) throw new Error(`You are testing ${preview.name}: changes are not saved. Leave the test to publish.`);
     for (let attempt = 0; ; attempt++) {
       const fresh = await loadRepo();
       const out = build ? build(fresh) : {};
@@ -506,7 +506,7 @@
         <div class="top-end">
           <span class="who" title="${esc(u.email)}">
             <button type="button" class="who-pic" data-act="me" title="Your profile" aria-label="Your profile" style="--c:${esc(u.color || '#ffffff')}">${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="who-ini">${esc(initials)}</span>`}<span class="who-cam" aria-hidden="true">✎</span></button>
-            <span class="who-txt"><b>${esc(u.name || u.email.split('@')[0])}</b><small>${esc(preview ? 'Testing: ' + preview.name : u.owner ? 'Owner' : u.role?.name || 'No role')}</small></span>
+            <span class="who-txt"><b>${esc(u.name || u.email.split('@')[0])}</b><small>${esc(preview ? 'Testing: ' + preview.name : u.owner ? 'Owner' : 'Team')}</small></span>
             <span class="who-acts"><button type="button" class="theme-tg who-act" data-act="theme" title="Light / dark mode (test)" aria-label="Light / dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tg-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g><path class="tg-moon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button><button type="button" class="who-act" data-act="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></button></span>
           </span>
         </div>
@@ -515,7 +515,7 @@
   }
   function noAccessView() {
     return `<div class="head"><div><p class="eyebrow">Team</p><h1>NO SECTIONS</h1></div></div>
-      <p class="info">Your role (${esc(preview ? preview.name : auth.user.role?.name || 'no role')}) has no sections yet. When an owner gives you access, sign out and back in.</p>`;
+      <p class="info">${esc(preview ? preview.name + ' has' : 'You have')} no sections yet. When an owner gives you access, sign out and back in.</p>`;
   }
 
   /* ---------------- Equipo y roles (solo owners, en /admin) ---------------- */
@@ -598,72 +598,79 @@
   const roleSeg = (name, lv, opts, label) => `<span class="seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([v, l]) => `<label><input type="radio" name="${esc(name)}" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>`;
   document.addEventListener('change', e => { const f = e.target.closest?.('.rp-form'); if (f) rpRefresh(f); });
   document.addEventListener('keydown', e => { const it = e.target.closest?.('.rp-item'); if (it && (e.key === 'Enter' || e.key === ' ') && e.target === it) { e.preventDefault(); it.click(); } });
-  // lo que tiene cada sección (en la lista de la izquierda)
-  function rpBadge(form, id) {
-    if (id === 'forms' || id === 'chain') {
-      const rows = [...form.querySelectorAll(id === 'forms' ? '.pf-row[data-form]' : '.pf-row[data-ctab]')], n = rows.filter(x => x.querySelector('input:checked')?.value).length;
-      return [rows.length ? `${n}/${rows.length}` : '—', n ? (rows.some(x => x.querySelector('input:checked')?.value === 'edit') ? 'edit' : 'view') : ''];
+  // subapartados (carpetas): cada formulario, cada pestaña de Gates y «Mixtapes only» de Calendar
+  const CHEV = '<svg class="rp-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6 4.5 9"/></svg>';
+  function rpSubs(r, id) {
+    if (id === 'forms') return formsData ? formsData.forms.map(f => ({ key: 'form:' + f.id, label: f.title, lv: roleFormLevel(r, f) })) : [];
+    if (id === 'chain') return CHAIN_TABS.map(([k, l]) => ({ key: 'ctab:' + k, label: l, lv: roleChainLevel(r, k) }));
+    if (id === 'calendar') return [{ key: 'cal_mix', label: 'Mixtapes only', lv: r.perms?.calendar?.mixtapes ? 'on' : '' }];
+    return [];
+  }
+  // lo que tiene cada cosa (etiqueta a la derecha de cada fila)
+  function rpBadge(form, key) {
+    const val = n => form.querySelector(`input[name="${CSS.escape(n)}"]:checked`)?.value || '';
+    if (key === 'forms' || key === 'chain') {
+      const pre = key === 'forms' ? 'form:' : 'ctab:', names = [...form.querySelectorAll(`input[name^="${pre}"][value=""]`)].map(x => x.name), lvs = names.map(val), n = lvs.filter(Boolean).length;
+      return [names.length ? `${n}/${names.length}` : '—', n ? (lvs.includes('edit') ? 'edit' : 'view') : ''];
     }
-    const v = form.querySelector(`input[name="${id}"]:checked`)?.value || '';
-    return [id === 'calendar' && v && form.querySelector('input[name="cal_mix"]')?.checked ? `${LV_NAME[v]} · Mixtapes` : LV_NAME[v], v];
+    if (key === 'cal_mix') { const v = val('cal_mix'); return [v ? 'Only' : 'All', v ? 'view' : '']; }
+    const v = val(key);
+    return [LV_NAME[v] ?? 'None', v];
   }
   function rpRefresh(form) {
-    form.querySelectorAll('.rp-item').forEach(it => { const [txt, lv] = rpBadge(form, it.dataset.sec), b = it.querySelector('.rp-lv'); b.textContent = txt; b.dataset.lv = lv; });
+    form.querySelectorAll('[data-badge]').forEach(b => { const [txt, lv] = rpBadge(form, b.dataset.badge); b.textContent = txt; b.dataset.lv = lv; });
+    const cal = form.querySelector('input[name="calendar"]:checked')?.value, sub = form.querySelector('.rp-sub[data-pane="cal_mix"]');
+    if (sub) sub.hidden = !cal;
   }
-  function rpPane(r, sec, on) {
-    const head = d => `<div class="rp-h">${navIcon(sec.id)}<div><h3>${esc(sec.label)}</h3><p>${esc(d)}</p></div></div>`;
-    let body;
-    if (sec.id === 'forms') {
-      body = head('Choose, form by form, what this role can do.') + `<div class="rp-legend"><span><b>View</b> reads the responses</span><span><b>Edit</b> also edits the form, replies to demos and makes links</span></div>${roleFormsPick(r).replace(' hidden', '')}`;
-    } else if (sec.id === 'chain') {
-      body = head('Choose, tab by tab, what this role can do in Gates.') + `<div class="perm-forms perm-chain">${CHAIN_TABS.map(([k, l]) => { const lv = roleChainLevel(r, k), [d, e] = CHAIN_INFO[k]; return `
-        <div class="perm-row pf-row" data-ctab="${k}"><span class="pf-name"><b>${l}</b><small>${esc(d)}${e ? ` <i>Edit: ${esc(e)}</i>` : ' <i>View only.</i>'}</small></span>${roleSeg('ctab:' + k, lv, FORM_LEVELS.filter(([v]) => !(k === 'stats' && v === 'edit')), l)}</div>`; }).join('')}</div>`;
+  const rpOpts = (name, lv, list) => `<div class="rp-opts" role="radiogroup">${list.map(([v, t, d]) => `
+    <label class="rp-opt"><input type="radio" name="${esc(name)}" value="${v}" ${v === lv ? 'checked' : ''}><span class="rp-dot"></span><span><b>${esc(t)}</b><small>${esc(d)}</small></span></label>`).join('')}</div>`;
+  const rpHead = (icon, title, d, crumb) => `<div class="rp-h">${navIcon(icon)}<div>${crumb ? `<span class="rp-crumb">${esc(crumb)} /</span>` : ''}<h3>${esc(title)}</h3><p>${esc(d)}</p></div></div>`;
+  function rpPanes(r, sec, first) {
+    const pane = (key, html) => `<section class="rp-pane" data-pane="${esc(key)}"${key === first ? '' : ' hidden'}>${html}</section>`;
+    const subs = rpSubs(r, sec.id);
+    let main;
+    if (sec.id === 'forms' || sec.id === 'chain') {
+      main = rpHead(sec.id, sec.label, sec.id === 'forms' ? 'Each form has its own access. Open one to choose what this person can do in it.' : 'Each tab of Gates has its own access. Open one to choose what this person can do in it.')
+        + `<div class="rp-list">${subs.map(x => `<button type="button" class="rp-link" data-act="rp-pick" data-pane="${esc(x.key)}"><span>${esc(x.label)}</span><span class="rp-lv" data-badge="${esc(x.key)}"></span>${CHEV}</button>`).join('') || '<p class="muted sm-txt">Loading forms…</p>'}</div>`;
     } else {
-      const info = ROLE_INFO[sec.id] || ['', 'Can look.', 'Can create, change and delete.'], lv = levelOf(r, sec);
-      body = head(info[0]) + `<div class="rp-opts" role="radiogroup" aria-label="${esc(sec.label)}">${LEVELS.filter(([v]) => !v || sec.actions.includes(v)).map(([v, l]) => `
-        <label class="rp-opt"><input type="radio" name="${esc(sec.id)}" value="${v}" ${v === lv ? 'checked' : ''}><span class="rp-dot"></span><span><b>${l}</b><small>${esc(v === '' ? `No access. ${sec.label} doesn’t show in their menu.` : v === 'view' ? info[1] + ' Can’t change anything.' : info[2])}</small></span></label>`).join('')}</div>
-        ${sec.id === 'calendar' ? `<label class="rp-switch perm-sub"${lv ? '' : ' hidden'}><input type="checkbox" name="cal_mix" ${r.perms?.calendar?.mixtapes ? 'checked' : ''}><span class="rp-sw"></span><span><b>Mixtapes only</b><small>They only see and change mixtape dates — no releases or contracts.</small></span></label>` : ''}`;
+      const info = ROLE_INFO[sec.id] || ['', 'Can look.', 'Can create, change and delete.'];
+      main = rpHead(sec.id, sec.label, info[0]) + rpOpts(sec.id, levelOf(r, sec), LEVELS.filter(([v]) => !v || sec.actions.includes(v)).map(([v, l]) => [v, l, v === '' ? `No access. ${sec.label} doesn’t show in their menu.` : v === 'view' ? info[1] + ' Can’t change anything.' : info[2]]));
     }
-    return `<section class="rp-pane" data-pane="${esc(sec.id)}"${on ? '' : ' hidden'}>${body}</section>`;
+    return pane(sec.id, main) + subs.map(x => {
+      if (sec.id === 'forms') return pane(x.key, rpHead('forms', x.label, 'A form in Forms.', 'Forms') + rpOpts(x.key, x.lv, [['', 'None', 'They don’t see this form or its responses.'], ['view', 'View', 'Reads its responses. Can’t change anything.'], ['edit', 'Edit', 'Reads the responses, edits the form, replies to demos and makes personal links.']]));
+      if (sec.id === 'chain') { const k = x.key.slice(5), [d, e] = CHAIN_INFO[k]; return pane(x.key, rpHead('chain', x.label, d, 'Gates') + rpOpts(x.key, x.lv, [['', 'None', `${x.label} doesn’t show in their Gates.`], ['view', 'View', 'Sees it. Can’t change anything.'], ...(e ? [['edit', 'Edit', e]] : [])])); }
+      return pane(x.key, rpHead('calendar', 'Mixtapes only', 'What they see in Calendar.', 'Calendar') + rpOpts('cal_mix', x.lv, [['', 'All of the calendar', 'Release, mixtape and contract dates.'], ['on', 'Mixtapes only', 'Only mixtape dates. No releases or contracts.']]));
+    }).join('');
   }
-  function roleSheet(r) {
-    const isNew = !r.id, secs = teamData.sections, first = secs[0]?.id;
+  // permisos (lista de secciones con carpetas a la izquierda; la elegida, explicada, a la derecha)
+  function rpPanel(r) {
+    const secs = teamData.sections, first = secs[0]?.id;
     const grpOf = id => (NAV_GROUPS.find(([, ids]) => ids.includes(id)) || ['Other'])[0];
-    const nav = [...NAV_GROUPS.map(([g]) => g), 'Other'].map(g => { const mine = secs.filter(sec => grpOf(sec.id) === g); return mine.length ? `<div class="rp-grp"><p class="rp-g">${esc(g)}</p>${mine.map(sec => `
-      <div class="perm-row rp-item${sec.id === first ? ' on' : ''}" data-sec="${esc(sec.id)}" data-act="rp-pick" role="tab" tabindex="0" aria-selected="${sec.id === first}"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to change the menu order">${GRIP_SVG}</button>${navIcon(sec.id)}<span class="rp-n">${esc(sec.label)}</span><span class="rp-lv"></span></div>`).join('')}</div>` : ''; }).join('');
-    const ms = isNew ? [] : teamData.members.filter(m => m.role_id === r.id);
+    const nav = [...NAV_GROUPS.map(([g]) => g), 'Other'].map(g => { const mine = secs.filter(sec => grpOf(sec.id) === g); return mine.length ? `<div class="rp-grp"><p class="rp-g">${esc(g)}</p>${mine.map(sec => { const subs = rpSubs(r, sec.id); return `
+      <div class="perm-row rp-item${sec.id === first ? ' on' : ''}${subs.length ? ' rp-folder' : ''}" data-sec="${esc(sec.id)}" data-act="rp-pick" role="tab" tabindex="0"><button type="button" class="grip" aria-label="Drag to reorder ${esc(sec.label)}" title="Drag to change the menu order">${GRIP_SVG}</button>${navIcon(sec.id)}<span class="rp-n">${esc(sec.label)}</span>${subs.length ? CHEV : ''}<span class="rp-lv" data-badge="${esc(sec.id)}"></span></div>${subs.length ? `<div class="rp-subs" data-parent="${esc(sec.id)}" hidden>${subs.map(x => `<div class="rp-item rp-sub" data-pane="${esc(x.key)}" data-act="rp-pick" role="tab" tabindex="0"><span class="rp-n">${esc(x.label)}</span><span class="rp-lv" data-badge="${esc(x.key)}"></span></div>`).join('')}</div>` : ''}`; }).join('')}</div>` : ''; }).join('');
+    return `<div class="rp"><div class="perm-list rp-nav" role="tablist">${nav}</div><div class="rp-body">${secs.map(sec => rpPanes(r, sec, first)).join('')}</div></div>`;
+  }
+  // una persona: sus datos y lo que puede hacer en el panel (ya no hay roles)
+  function memberSheet(m) {
+    const isNew = !m;
+    if (!formsData) loadForms().then(() => { const f = $('#sheet .member-form'); if (f && f.dataset.email === (m?.email || '')) memberSheet(m); });
+    const p = m || { email: '', label: '', color: '#4fc3f7', perms: {}, forms: {} }, nm = p.label || p.name || p.email.split('@')[0];
     const d = sheet(`
-      <form class="role-form rp-form" data-role="${esc(r.id || '')}" novalidate>
-        <div class="sheet-head"><h2>${isNew ? 'New role' : 'Edit role'}</h2><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
-        <div class="rp-top"><input name="name" class="role-name" value="${esc(r.name || '')}" maxlength="40" placeholder="Role name (e.g. A&R)" aria-label="Role name" autocomplete="off">
-          <span class="rp-who">${isNew ? 'New role' : ms.length ? `Used by ${ms.map(m => `<b style="color:${esc(m.color || '#fff')}">${esc(m.label || m.name || m.email.split('@')[0])}</b>`).join(', ')}` : 'Nobody has this role yet'}</span></div>
-        <div class="rp">
-          <div class="perm-list rp-nav" role="tablist">${nav}</div>
-          <div class="rp-body">${secs.map(sec => rpPane(r, sec, sec.id === first)).join('')}</div>
+      <form class="member-form rp-form" data-email="${esc(p.email)}" novalidate>
+        <div class="sheet-head"><div class="ps-head">${isNew ? '' : avatar(p.picture, nm, p.color)}<div><h2>${isNew ? 'Add person' : esc(nm)}</h2>${isNew ? '' : `<span class="muted sm-txt">${esc(p.email)}${p.last_login ? ' · signed in ' + esc(fmtDate(p.last_login)) : ' · never signed in'}</span>`}</div></div><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
+        <div class="ps-fields${isNew ? ' new' : ''}">
+          ${isNew ? '<label class="ps-f"><span>Google email</span><input name="email" type="email" autocomplete="off" spellcheck="false" placeholder="name@gmail.com"></label>' : ''}
+          <label class="ps-f"><span>Name</span><input name="label" value="${esc(p.label || '')}" maxlength="40" placeholder="${esc(p.name || 'e.g. Kris m')}" autocomplete="off"></label>
+          <label class="ps-f ps-c"><span>Colour</span><span class="color-dot big" style="--c:${esc(p.color || '#ffffff')}"><input type="color" name="color" value="${esc(p.color || '#ffffff')}"></span></label>
+          <label class="ps-f"><span>SoundCloud <small>(their photo comes from here)</small></span><input name="soundcloud" value="${esc(p.soundcloud || '')}" placeholder="https://soundcloud.com/name" autocomplete="off" spellcheck="false"></label>
+          ${isNew ? '' : `<label class="ps-f ps-mail" title="Horizon’s Gmail in the panel: read, reply and write. One person at a time."><span>Mail</span><span class="switch"><input type="checkbox" name="mail" ${p.mail ? 'checked' : ''}><span></span></span></label>`}
         </div>
+        ${rpPanel({ id: p.email, perms: p.perms || {}, forms: p.forms || {} })}
         <p class="ed-error" role="alert" hidden></p>
-        <div class="confirm-actions"><span class="rp-foot muted sm-txt">Owners always have everything.</span>${isNew ? '' : '<button type="button" class="btn danger" data-act="delete-role">Delete role</button>'}<button type="submit" class="btn primary">${isNew ? 'Create role' : 'Save'}</button></div>
+        <div class="confirm-actions"><span class="rp-foot muted sm-txt">Owners always have everything.</span>${isNew ? '' : '<button type="button" class="btn danger" data-act="remove-member">Remove from team</button>'}<button type="submit" class="btn primary">${isNew ? 'Add person' : 'Save'}</button></div>
       </form>`);
     rpRefresh(d.querySelector('.rp-form'));
     return d;
-  }
-  function memberSheet(m) {
-    const roles = teamData.roles, isNew = !m;
-    m = m || { email: '', label: '', color: '#4fc3f7', role_id: roles[0]?.id };
-    return sheet(`
-      <form class="member-form" data-email="${esc(m.email)}" novalidate>
-        <div class="sheet-head"><h2>${isNew ? 'Add person' : esc(m.label || m.name || m.email)}</h2><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
-        ${isNew ? `<div class="field"><label for="m-email">Google email</label><input id="m-email" name="email" type="email" autocomplete="off" spellcheck="false" placeholder="name@gmail.com"></div>` : `<p class="muted sm-txt">${esc(m.email)}</p>`}
-        <div class="m-grid">
-          <div class="field"><label for="m-label">Name</label><input id="m-label" name="label" value="${esc(m.label || '')}" maxlength="40" placeholder="${esc(m.name || 'e.g. Kris m')}" autocomplete="off"></div>
-          <div class="field"><label for="m-color">Colour</label><label class="color-dot big" style="--c:${esc(m.color || '#ffffff')}"><input id="m-color" type="color" name="color" value="${esc(m.color || '#ffffff')}"></label></div>
-        </div>
-        <div class="field"><label for="m-sc">SoundCloud profile</label><input id="m-sc" name="soundcloud" value="${esc(m.soundcloud || '')}" placeholder="https://soundcloud.com/name" autocomplete="off" spellcheck="false"><p class="info sm-txt">Their photo is taken from SoundCloud and updates by itself when they change it.</p></div>
-        <div class="field"><label for="m-role">Role</label>${roles.length ? `<select id="m-role" name="role_id">${roles.map(r => `<option value="${esc(r.id)}" ${r.id === m.role_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>` : '<p class="info">Create a role first.</p>'}</div>
-        ${isNew ? '' : `<div class="field m-mailsw"><label class="switch"><input type="checkbox" name="mail" ${m.mail ? 'checked' : ''}><span></span><b>Mail access</b></label><p class="info sm-txt">Horizon’s Gmail (contacthorizonids@gmail.com) in the panel: read, reply and write emails. One person at a time.</p></div>`}
-        <p class="ed-error" role="alert" hidden></p>
-        <div class="confirm-actions">${isNew ? '' : '<button type="button" class="btn danger push-l" data-act="remove-member">Remove from team</button>'}<button type="submit" class="btn primary" ${roles.length ? '' : 'disabled'}>${isNew ? 'Add' : 'Save'}</button></div>
-      </form>`);
   }
   // tu perfil: foto y color (cada uno el suyo)
   const SWATCHES = ['#ffffff', '#ff5a5f', '#ff9f1c', '#ffd23f', '#3ddc84', '#2ec4b6', '#4fc3f7', '#5b7cfa', '#b388ff', '#ff6ec7'];
@@ -704,31 +711,21 @@
       if (!teamErr) setTimeout(loadTeam, 0);
       return head + (teamErr ? `<p class="login-error" role="alert">${esc(teamErr)}</p><button type="button" class="btn ghost" data-act="team-retry">Retry</button>` : '<p class="info">Loading…</p>');
     }
-    const { owners, members, roles } = teamData, pics = teamData.ownerPics || {};
-    const roleOf = m => roles.find(r => r.id === m.role_id);
+    const { owners, members } = teamData, pics = teamData.ownerPics || {};
     return `${head}
       <ol class="list team-list">
         ${owners.map(e => { const me = e === auth.user.email; const nm = me ? auth.user.name || e.split('@')[0] : e.split('@')[0], oc = (teamData.ownerColors || {})[e] || '#ffffff'; return `<li class="row tm" data-email="${esc(e)}">
             ${avatar(me ? auth.user.picture : pics[e], nm, oc)}
             <span class="meta"><b class="nm" style="--c:${esc(oc)}">${esc(nm)}</b><span>${esc(e)}</span></span>
             <span class="role-tag owner">Owner</span><span class="role-btns">${me ? '' : '<button type="button" class="btn ghost sm" data-act="preview-person" title="View the panel as this person">Test</button>'}</span></li>`; }).join('')}
-        ${members.map(m => { const r = roleOf(m), nm = m.label || m.name || m.email.split('@')[0]; return `
+        ${members.map(m => { const nm = m.label || m.name || m.email.split('@')[0]; return `
           <li class="row tm" data-email="${esc(m.email)}">
             ${avatar(m.picture, nm, m.color)}
             <span class="meta"><b class="nm" style="--c:${esc(m.color || '#ffffff')}">${esc(nm)}</b><span>${esc(m.email)}${m.last_login ? ' · signed in ' + esc(fmtDate(m.last_login)) : ' · never signed in'}</span></span>
-            <span class="role-tag" style="--c:${esc(m.color || '#ffffff')}">${esc(r?.name || 'No role')}${m.mail ? ' · Mail' : ''}</span>
+            <span class="role-tag" style="--c:${esc(m.color || '#ffffff')}">${esc(roleSummary(m))}${m.mail ? ' · Mail' : ''}</span>
             <span class="role-btns"><button type="button" class="btn ghost sm" data-act="preview-person" title="View the panel as this person">Test</button><button type="button" class="btn ghost sm" data-act="edit-member">Edit</button></span>
           </li>`; }).join('')}
-      </ol>
-
-      <div class="head sub"><div><p class="eyebrow">Permissions</p><h2>ROLES <span class="count">${roles.length}</span></h2></div>
-        <div class="head-btns"><button type="button" class="btn ghost" data-act="new-role">+ New role</button></div></div>
-      <div class="roles">${roles.map(r => { const n = members.filter(m => m.role_id === r.id).length; return `
-        <div class="role-line" data-role="${esc(r.id)}">
-          <b>${esc(r.name)}</b>
-          <span class="muted sm-txt">${roleSummary(r)} · ${n} ${n === 1 ? 'person' : 'people'}</span>
-          <span class="role-btns"><button type="button" class="btn ghost sm" data-act="preview-role" title="View the panel as this role">Test</button><button type="button" class="btn ghost sm" data-act="open-role">Edit</button></span>
-        </div>`; }).join('')}${!roles.length ? '<p class="info">No roles yet.</p>' : ''}</div>`;
+      </ol>`;
   }
   /* ---------------- Historial (solo owners) ---------------- */
   const logState = { who: '', items: [], more: false, people: [], loading: false, err: '', loaded: false };
@@ -774,9 +771,9 @@
       perms[sec.id] = {};
       for (const a of sec.actions) perms[sec.id][a] = lv >= rank[a];
     }
-    if (perms.calendar?.view && form.querySelector('input[name="cal_mix"]')?.checked) perms.calendar.mixtapes = true;
+    if (perms.calendar?.view && (form.querySelector('input[name="cal_mix"]:checked')?.value === 'on' || form.querySelector('input[type=checkbox][name="cal_mix"]')?.checked)) perms.calendar.mixtapes = true;
     const tabs = {};
-    form.querySelectorAll('.pf-row[data-ctab]').forEach(row => { const v = row.querySelector('input:checked')?.value; if (v) tabs[row.dataset.ctab] = v; });
+    form.querySelectorAll('input[name^="ctab:"]:checked').forEach(i => { if (i.value) tabs[i.name.slice(5)] = i.value; });
     perms.chain = { ...(perms.chain || {}), tabs };
     return perms;
   }
@@ -1915,6 +1912,7 @@
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       if (raf) cancelAnimationFrame(raf);
       row.classList.remove('dragging'); list.classList.remove('sorting');
+      list.querySelectorAll(':scope > .rp-item[data-sec]').forEach(it => { const b = list.querySelector(`:scope > .rp-subs[data-parent="${it.dataset.sec}"]`); if (b && it.nextElementSibling !== b) it.after(b); });
       saveOrder(list);
     };
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
@@ -1972,35 +1970,24 @@
         if (!m && !isOwner) return;
         const nm = m ? m.label || m.name || e.split('@')[0] : e.split('@')[0];
         const all = Object.fromEntries(['releases', 'radio', 'playlists', 'player', 'forms', 'contracts', 'calendar'].map(k => [k, { view: true, edit: true, delete: true }]));
-        const r = m ? td.roles.find(x => x.id === m.role_id) : null;
+
         preview = isOwner
           ? { id: 'owner', name: nm + ' (Owner)', perms: all, mail: true, who: { name: nm, email: e, picture: (td.ownerPics || {})[e] || '', color: (td.ownerColors || {})[e] || '' } }
-          : { id: r?.id || 'none', name: nm, perms: r?.perms || {}, forms: r?.forms, mail: !!m.mail, who: { name: nm, email: e, picture: m.picture || '', color: m.color || '' } };
-        mailReset();
-        if (!formsData) loadForms().then(() => render());
-        filter = ''; go(firstView());
-        break;
-      }
-      case 'preview-role': {
-        const r = teamData?.roles.find(x => x.id === t.closest('[data-role]')?.dataset.role);
-        if (!r) return;
-        const pm = (teamData?.members || []).find(m => m.role_id === r.id);
-        preview = { id: r.id, name: r.name, perms: r.perms, forms: r.forms, mail: (teamData?.members || []).some(m => m.role_id === r.id && m.mail),
-          who: pm ? { name: pm.label || pm.name || pm.email.split('@')[0], email: pm.email, picture: pm.picture || '', color: pm.color || '' } : null };
+          : { id: m.email, name: nm, perms: m.perms || {}, forms: m.forms || {}, mail: !!m.mail, who: { name: nm, email: e, picture: m.picture || '', color: m.color || '' } };
         mailReset();
         if (!formsData) loadForms().then(() => render());
         filter = ''; go(firstView());
         break;
       }
       case 'preview-off': preview = null; mailReset(); go('team'); checkUnseen(); break;
-      case 'open-role': { const r = teamData.roles.find(x => x.id === t.closest('[data-role]').dataset.role); if (r) roleSheet(r); break; }
-      case 'new-role': roleSheet({ perms: {} }); break;
       case 'sheet-close': closeSheet(); break;
       case 'rp-pick': {
         if (e.target.closest('.grip')) break;
-        const f = t.closest('.rp-form');
-        f.querySelectorAll('.rp-item').forEach(x => { const on = x === t; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
-        f.querySelectorAll('.rp-pane').forEach(p => { p.hidden = p.dataset.pane !== t.dataset.sec; });
+        const f = t.closest('.rp-form'), key = t.dataset.pane || t.dataset.sec;
+        const parent = t.dataset.sec || f.querySelector(`.rp-sub[data-pane="${CSS.escape(key)}"]`)?.closest('.rp-subs')?.dataset.parent;
+        f.querySelectorAll('.rp-item').forEach(x => x.classList.toggle('on', (x.dataset.pane || x.dataset.sec) === key && (x.dataset.pane ? x.classList.contains('rp-sub') : true)));
+        f.querySelectorAll('.rp-subs').forEach(b => { const open = b.dataset.parent === parent; b.hidden = !open; f.querySelector(`.rp-item[data-sec="${b.dataset.parent}"]`)?.classList.toggle('open', open); });
+        f.querySelectorAll('.rp-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
         break;
       }
       case 'pf-toggle': {
@@ -2013,13 +2000,6 @@
       case 'me-nophoto': try { await authFetch('/api/me/avatar', { method: 'DELETE' }); auth.user.picture = ''; saveMe({ picture: '' }); teamData = null; render(); meSheet(); } catch (err) { toast(err.message); } break;
       case 'add-member': memberSheet(null); break;
       case 'edit-member': { const m = teamData.members.find(x => x.email === t.closest('[data-email]').dataset.email); if (m) memberSheet(m); break; }
-      case 'delete-role': {
-        const form = t.closest('.role-form'), r = teamData.roles.find(x => x.id === form.dataset.role);
-        closeSheet();
-        if (!r || !await confirmBox(`Delete the role “${r.name}”?`)) { if (r) roleSheet(r); return; }
-        teamAction(() => api('DELETE', `/api/team/roles?id=${encodeURIComponent(r.id)}`), 'Role deleted');
-        break;
-      }
       case 'remove-member': {
         const email = t.closest('.member-form').dataset.email;
         closeSheet();
@@ -2134,18 +2114,9 @@
       const isNew = !form.dataset.email;
       const email = isNew ? form.elements.email.value.trim().toLowerCase() : form.dataset.email;
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { box.textContent = 'Enter a valid email.'; box.hidden = false; form.elements.email.focus(); return; }
-      teamAction(() => api('POST', '/api/team/members', { email, label: form.elements.label.value.trim(), color: form.elements.color.value, role_id: form.elements.role_id?.value, soundcloud: form.elements.soundcloud.value.trim(), ...(form.elements.mail ? { mail: form.elements.mail.checked } : {}) }), isNew ? `${email} added to the team` : 'Saved', box);
-      return;
-    }
-    if (form.classList.contains('role-form')) {
-      const box = form.querySelector('.ed-error'); box.hidden = true;
-      const name = form.elements.name.value.trim();
-      if (!name) { box.textContent = 'Give the role a name.'; box.hidden = false; form.elements.name.focus(); return; }
-      const id = form.dataset.role || undefined;
       const forms = {};
-      form.querySelectorAll('.pf-row[data-form]').forEach(row => { const v = row.querySelector('input:checked')?.value; if (v) forms[row.dataset.form] = v; });
-      if (!form.querySelector('.pf-row') && !form.querySelector('.pf-wait')) { /* sin formularios */ }
-      teamAction(() => api('POST', '/api/team/roles', { id, name, perms: rolePerms(form), forms }), id ? 'Role saved' : 'Role created', box);
+      form.querySelectorAll('input[name^="form:"]:checked').forEach(i => { if (i.value) forms[i.name.slice(5)] = i.value; });
+      teamAction(() => api('POST', '/api/team/members', { email, label: form.elements.label.value.trim(), color: form.elements.color.value, soundcloud: form.elements.soundcloud.value.trim(), ...(form.elements.mail ? { mail: form.elements.mail.checked } : {}), access: { perms: rolePerms(form), forms } }), isNew ? `${email} added to the team` : 'Saved', box);
       return;
     }
     if (form.id !== 'ed' || busy) return;
@@ -2225,7 +2196,7 @@
   let formsData = null, formsErr = '', formsLoading = false, formOpen = null;
   const FTYPES = { text: 'Short text', textarea: 'Long text', email: 'Email', url: 'Link', radio: 'Single choice', checkbox: 'Multiple choice', select: 'Dropdown', section: 'Section (title)' };
   const isOwnerNow = () => !!auth?.user?.owner && !preview;
-  const visibleForms = () => (formsData?.forms || []).filter(f => !preview || roleFormLevel(preview, f) || f.access?.roles?.includes(preview.id));
+  const visibleForms = () => (formsData?.forms || []).filter(f => !preview || roleFormLevel(preview, f) || f.access?.emails?.includes(preview.who?.email));
   // puede editar este formulario (owner, o su rol tiene «Edit» en él)
   const canEditForm = f => !!f && (preview ? roleFormLevel(preview, f) === 'edit' : (auth?.user?.owner || f.level === 'edit'));
   /* Aviso de respuestas nuevas: número en «Forms» y en cada formulario; se mira cada minuto */
@@ -4435,7 +4406,7 @@
   const canMail = () => preview ? !!preview.mail : !!auth?.user?.mail;
   const mq = (sep = '&') => preview ? `${sep}peek=1` : '';
   const mailReset = () => Object.assign(mail, MAIL0());
-  const mailTest = () => { if (!preview) return false; toast(`You are testing the role ${preview.name}: nothing is sent or changed.`); return true; };
+  const mailTest = () => { if (!preview) return false; toast(`You are testing ${preview.name}: nothing is sent or changed.`); return true; };
   const MAIL_BOXES = [['inbox', 'Inbox'], ['starred', 'Starred'], ['important', 'Important'], ['sent', 'Sent'], ['drafts', 'Drafts'], ['spam', 'Spam'], ['trash', 'Trash'], ['all', 'All mail']];
   const MAIL_CATS = [['primary', 'Primary'], ['promotions', 'Promotions'], ['social', 'Social'], ['updates', 'Updates']];
   // iconos (como en Gmail)

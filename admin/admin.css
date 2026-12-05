@@ -2273,3 +2273,4 @@ main:has(.sp) { padding-bottom: 0; }
 /* Support y Downloads: se baja con la rueda, pero sin barra visible (el usuario no quiere verla) */
 .sp-body { scrollbar-width: none; }
 .sp-body::-webkit-scrollbar { display: none; }
+.gs-row .link + .link { margin-left: 4px; }

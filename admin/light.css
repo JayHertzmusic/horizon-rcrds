@@ -412,6 +412,9 @@ html.light .sp-n b { color: #000000; }
 html.light .sp-chip:has(input:checked) { border-color: rgba(0, 0, 0, 0.6); background: rgba(0, 0, 0, 0.1); color: #000000; }
 html.light .sl-row:hover { background: rgba(0, 0, 0, 0.04); }
 html.light .sl-sent { background: rgba(0, 0, 0, 0.03); }
+html.light .ch-stat b { color: #000000; }
+html.light .ch-lc-b > b { color: #000000; }
+html.light .ch-nums b { color: #000000; }
 
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }

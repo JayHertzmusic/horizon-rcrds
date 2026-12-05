@@ -5514,40 +5514,66 @@
         ${chEdit('settings') ? '<div class="ed-actions"><button type="submit" class="btn primary">Save settings</button></div>' : ''}
       </fieldset></form>`;
   }
+  // Downloads (opción C, de prueba): cifras arriba, gates activos como tarjetas, el resto en una lista de dos columnas
   function chainGatesHtml() {
-    const gateOf = id => chainData.gates.find(g => g.release_id === id) || {};
-    const q = chainGateQ.trim().toLowerCase();
-    const releases = (repo?.releases || []).filter(r => !q || `${r.artist || ''} ${r.title || ''} ${catOf(r)}`.toLowerCase().includes(q));
-    const ed = chEdit('gates');
-    const totalDl = chainData.gates.reduce((a, g) => a + (g.downloads || 0), 0), totalUn = chainData.gates.reduce((a, g) => a + (g.unlocks || 0), 0), onN = chainData.gates.filter(g => g.active).length;
     return `
-      <p class="info sm-txt">${ed ? '' : 'You can see the gates but not change them. '}Turn a gate on for a release and upload the MP3 fans get (320 kbps, under 25 MB). The track is taken from the release’s own SoundCloud link automatically.</p>
-      ${onN ? `<div class="ch-queue"><span><b>${totalDl}</b> download${totalDl === 1 ? '' : 's'} · <b>${totalUn}</b> connect${totalUn === 1 ? '' : 's'} · ${onN} active gate${onN === 1 ? '' : 's'}</span></div>` : ''}
-      <div class="field ch-search"><input id="ch-gq" placeholder="Search releases by artist, track or number…" value="${esc(chainGateQ)}" autocomplete="off"></div>
-      <ol class="list ch-gates">
-        ${releases.map(r => { const g = gateOf(r.id), noLink = !r.soundcloud_link; return `
-          <li class="row ch-gate${g.active ? ' is-on' : ''}" data-rid="${esc(r.id)}">
-            ${imgTag(r.image, 'thumb')}
-            <span class="meta"><b>${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b>
-              <span>${esc(catOf(r))}${g.file ? ` · <span class="ok-txt">MP3 ✓${g.file_size ? ' ' + (g.file_size / 1048576).toFixed(1) + ' MB' : ''}</span>` : ' · <span class="muted">no file</span>'}${g.active ? ` · <b>${g.downloads || 0}</b> download${(g.downloads || 0) === 1 ? '' : 's'}${g.unlocks ? ` · <button type="button" class="link" data-ch="unlocks">${g.unlocks} connect${g.unlocks === 1 ? '' : 's'}</button>` : ''}` : ''}</span></span>
-            ${ed ? `<label class="pub-sw${g.active ? ' on' : ''}" title="${g.active ? 'Gate on' : 'Gate off'}"><input type="checkbox" data-ch="toggle" ${g.active ? 'checked' : ''} hidden><span class="pub-knob"></span>${g.active ? 'On' : 'Off'}</label>` : `<span class="tag ${g.active ? 'ok' : 'off'}">${g.active ? 'On' : 'Off'}</span>`}
-            <span class="row-btns">
+      <p class="info sm-txt">${chEdit('gates') ? '' : 'You can see the gates but not change them. '}Turn a gate on for a release and upload the MP3 fans get (320 kbps, under 25 MB). The track is taken from the release’s own SoundCloud link automatically.</p>
+      ${chainLiveHtml()}
+      <div class="ch-rest-head"><p class="ch-h">Other releases</p><div class="field ch-search"><input id="ch-gq" placeholder="Search by artist, track or number…" value="${esc(chainGateQ)}" autocomplete="off"></div></div>
+      ${chainRestHtml()}`;
+  }
+  const chGateOf = id => chainData.gates.find(g => g.release_id === id) || {};
+  const chPl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  // el link de descarga (o el campo para cambiarlo)
+  function chLinkHtml(r) {
+    if (chainEditLink === r.id) return `<div class="ch-track ch-link"><span class="slug-pre">${esc(location.host)}/download/</span><input data-ch="link" value="${esc(r.id)}" maxlength="40" autocomplete="off" spellcheck="false"><button type="button" class="btn primary sm" data-ch="link-save">Save link</button><button type="button" class="btn ghost sm" data-ch="link-cancel">Cancel</button>
+      <p class="muted sm-txt">Letters, numbers and “-”. It also changes the release page link. Old links keep working and open the new one.</p></div>`;
+    return `<span class="ch-dl">/download/<b>${esc(r.id)}</b>${can('releases', 'edit') ? ' <button type="button" class="link" data-ch="link-edit">Edit link</button>' : ''}</span>`;
+  }
+  // interruptor del gate: un checkbox escondido dentro de un botón (lo maneja el click de data-ch=toggle)
+  const chSw = (on, cls, label) => `<label class="btn ghost sm ${cls}"><input type="checkbox" data-ch="toggle" ${on ? 'checked' : ''} hidden>${label}</label>`;
+  function chainLiveHtml() {
+    const ed = chEdit('gates'), rels = repo?.releases || [];
+    const live = rels.filter(r => chGateOf(r.id).active);
+    const totalDl = chainData.gates.reduce((a, g) => a + (g.downloads || 0), 0), totalUn = chainData.gates.reduce((a, g) => a + (g.unlocks || 0), 0);
+    const stat = (n, l) => `<div class="ch-stat"><b>${nfmt(n)}</b><span>${l}</span></div>`;
+    return `<div class="ch-gates">
+      <div class="ch-stats">${stat(totalDl, 'Downloads')}${stat(totalUn, 'Connects')}${stat(live.length, 'Active gates')}${stat(rels.length, 'Releases')}</div>
+      <p class="ch-h">Live gates</p>
+      ${live.length ? `<div class="ch-live">${live.map(r => { const g = chGateOf(r.id), noLink = !r.soundcloud_link; return `
+        <div class="ch-lc ch-gate" data-rid="${esc(r.id)}">
+          ${imgTag(r.image, 'thumb')}
+          <div class="ch-lc-b">
+            <b title="${esc(`${r.artist || ''} - ${r.title || ''}`)}">${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b>
+            <small>${esc(catOf(r))} · ${g.file ? `<span class="ok-txt">MP3${g.file_size ? ' ' + (g.file_size / 1048576).toFixed(1) + ' MB' : ' ✓'}</span>` : '<span class="danger-txt">no MP3</span>'}</small>
+            <div class="ch-nums"><span><b>${nfmt(g.downloads || 0)}</b>${(g.downloads || 0) === 1 ? 'Download' : 'Downloads'}</span>${g.unlocks ? `<button type="button" class="ch-num-btn" data-ch="unlocks" title="See who connected"><b>${nfmt(g.unlocks)}</b>${g.unlocks === 1 ? 'Connect' : 'Connects'}</button>` : '<span><b>0</b>Connects</span>'}</div>
+            <div class="ch-acts">
+              <a class="btn ghost sm" href="${SITE}download/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">Open ↗</a>
               ${ed ? `<button type="button" class="btn ghost sm" data-ch="file">${g.file ? 'Replace MP3' : 'Upload MP3'}</button>` : ''}
-              ${ed && g.file ? '<button type="button" class="btn ghost sm danger-txt" data-ch="file-del">Delete MP3</button>' : ''}
-              ${g.active ? `<a class="btn ghost sm" href="${SITE}download/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">Open ↗</a>` : ''}
-            </span>
-            ${chainEditLink === r.id ? `<div class="ch-track ch-link"><span class="slug-pre">${esc(location.host)}/download/</span><input data-ch="link" value="${esc(r.id)}" maxlength="40" autocomplete="off" spellcheck="false"><button type="button" class="btn primary sm" data-ch="link-save">Save link</button><button type="button" class="btn ghost sm" data-ch="link-cancel">Cancel</button>
-              <p class="muted sm-txt">Letters, numbers and “-”. It also changes the release page link. Old links keep working and open the new one.</p></div>`
-              : `<div class="ch-dl"><span class="muted">${esc(location.host)}/download/<b>${esc(r.id)}</b></span>${can('releases', 'edit') ? '<button type="button" class="link" data-ch="link-edit">Edit link</button>' : ''}</div>`}
-            ${ed && g.active && noLink ? `<div class="ch-track"><input data-ch="track" value="${esc(g.track_url || '')}" placeholder="This release has no SoundCloud link — paste the track link for like + repost" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost sm" data-ch="track-save">Save link</button></div>` : ''}
-          </li>`; }).join('') || `<li class="empty">${q ? 'No releases match.' : 'No releases.'}</li>`}
-      </ol>`;
+              ${ed ? chSw(true, 'danger-txt', 'Turn off') : ''}
+            </div>
+            <div class="ch-lc-foot">${chLinkHtml(r)}${ed && g.file ? ' <button type="button" class="link danger-txt" data-ch="file-del">Delete MP3</button>' : ''}</div>
+            ${ed && noLink ? `<div class="ch-track"><input data-ch="track" value="${esc(g.track_url || '')}" placeholder="No SoundCloud link — paste the track link" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost sm" data-ch="track-save">Save</button></div>` : ''}
+          </div>
+        </div>`; }).join('')}</div>` : '<p class="info sm-txt ch-none">No gate is on. Turn one on below.</p>'}
+    </div>`;
+  }
+  function chainRestHtml() {
+    const ed = chEdit('gates'), q = chainGateQ.trim().toLowerCase();
+    const rest = (repo?.releases || []).filter(r => !chGateOf(r.id).active && (!q || `${r.artist || ''} ${r.title || ''} ${catOf(r)} ${r.id}`.toLowerCase().includes(q)));
+    return `<ol class="ch-rest">${rest.map(r => { const g = chGateOf(r.id); return `
+      <li class="ch-ri ch-gate" data-rid="${esc(r.id)}">
+        ${imgTag(r.image, 'thumb')}
+        <span class="ch-ri-b"><b>${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b>
+          <small>${esc(catOf(r))}${g.file ? ' · <span class="ok-txt">MP3 ✓</span>' : ''}${chainEditLink === r.id ? '' : ' · ' + chLinkHtml(r)}</small></span>
+        ${ed ? chSw(false, '', 'Turn on') : '<span class="tag off">Off</span>'}
+        ${chainEditLink === r.id ? chLinkHtml(r) : ''}
+      </li>`; }).join('') || `<li class="empty">${q ? 'No releases match.' : 'Every release has its gate on.'}</li>`}</ol>`;
   }
   function renderGatesList() {
-    const el = document.querySelector('.ch-gates');
-    if (!el) return;
+    if (!document.querySelector('.ch-gates')) return;
     const tmp = document.createElement('div'); tmp.innerHTML = chainGatesHtml();
-    const fresh = tmp.querySelector('.ch-gates'); if (fresh) el.replaceWith(fresh);
+    for (const sel of ['.ch-gates', '.ch-rest']) { const el = document.querySelector(sel), fresh = tmp.querySelector(sel); if (el && fresh) el.replaceWith(fresh); }
     const cnt = document.querySelector('[data-chtab=gates] span'); if (cnt) cnt.textContent = chainData.gates.filter(x => x.active).length;
   }
   // Support: el catálogo de Horizon (sale de Releases: un release nuevo con link de SoundCloud aparece solo),
@@ -5809,8 +5835,8 @@
   document.addEventListener('input', e => {
     if (e.target.id !== 'ch-gq') return;
     chainGateQ = e.target.value;
-    const el = document.querySelector('.ch-gates');
-    if (el) { const tmp = document.createElement('div'); tmp.innerHTML = chainGatesHtml(); const fresh = tmp.querySelector('.ch-gates'); if (fresh) el.replaceWith(fresh); }
+    const el = document.querySelector('.ch-rest');   // solo la lista de abajo (el campo de búsqueda no se toca)
+    if (el) { const tmp = document.createElement('div'); tmp.innerHTML = chainRestHtml(); el.replaceWith(tmp.firstElementChild); }
   });
   document.addEventListener('click', async e => {
     if (view !== 'chain') return;

@@ -2218,3 +2218,15 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .sl-sent { background: rgba(255, 255, 255, .03); }
 .sl-sent b { grid-column: span 1; }
 .sl-empty { padding: 14px 10px; color: var(--muted); font-size: 13px; }
+/* Support: con Follow marcado aparece una línea para pegar los perfiles de los artistas */
+.sp-bar { flex-wrap: wrap; }
+.sp-follow { display: none; flex: 1 0 100%; align-items: center; gap: 10px; }
+.sp-bar:has(input[name=follow]:checked) .sp-follow { display: flex; }
+.sp-follow > span { flex: none; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.sp-follow input { flex: 1; height: 36px; }
+/* Support sin marco: ocupa todo el ancho y alto de la página (la altura la pone spFit) */
+.sp { border: 0; border-radius: 0; background: none; height: auto; overflow: visible; }
+.sp-top { padding: 0 0 14px; }
+.sp-body { padding: 16px 2px; }
+.sp-bar { padding: 12px 0 0; background: none; }
+main:has(.sp) { padding-bottom: 0; }

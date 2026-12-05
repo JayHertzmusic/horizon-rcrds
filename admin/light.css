@@ -403,13 +403,11 @@ html.light .tp-row:hover { background: rgba(0, 0, 0, 0.04); }
 html.light .tp-ch { border: 1px solid rgba(0, 0, 0, 0.22); }
 html.light .tp-ch.edit { border-color: rgba(0, 0, 0, 0.55); background: rgba(0, 0, 0, 0.12); color: #000000; }
 html.light .rp-back:hover { background: rgba(0, 0, 0, 0.06); color: #000000; }
-html.light .sp { background: rgba(0, 0, 0, 0.015); }
 html.light .sp-cv { background: rgba(0, 0, 0, 0.05); }
 html.light .sp-ck { background: #000000; color: #f3f3f3; }
 html.light .sp-it:has(input:checked) .sp-cv { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.12); }
 html.light .sp-list .sp-it:hover { background: rgba(0, 0, 0, 0.04); }
 html.light .sp-list .sp-it:has(input:checked) { background: rgba(0, 0, 0, 0.07); }
-html.light .sp-bar { background: rgba(0, 0, 0, 0.025); }
 html.light .sp-n b { color: #000000; }
 html.light .sp-chip:has(input:checked) { border-color: rgba(0, 0, 0, 0.6); background: rgba(0, 0, 0, 0.1); color: #000000; }
 html.light .sl-row:hover { background: rgba(0, 0, 0, 0.04); }

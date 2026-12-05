@@ -233,13 +233,18 @@ export async function chainApi(req, env, s, url, audit) {
   // dar support a un track (de la cadena o de fuera): repost + like desde las cuentas conectadas
   if (p === '/api/chain/promote' && m === 'POST') {
     need('support', 'edit');
-    const trackUrl = clean(body.track_url, 300);
-    if (!trackUrl) throw new ChainError(400, 'Paste the SoundCloud track link to support.');
-    const trackId = await resolveTrack(env, trackUrl);
+    // un track (repost / like) o un perfil (follow: que todas las cuentas sigan a ese artista)
+    const followUrl = clean(body.follow_url, 300), trackUrl = followUrl ? '' : clean(body.track_url, 300);
+    if (!trackUrl && !followUrl) throw new ChainError(400, 'Paste the SoundCloud track link to support.');
     const acts = [];
-    if (body.repost) acts.push('repost');
-    if (body.like) acts.push('like');
-    if (!acts.length) throw new ChainError(400, 'Choose repost and/or like.');
+    let trackId;
+    if (followUrl) { trackId = (await resolveUser(env, followUrl)).id; acts.push('follow'); }
+    else {
+      trackId = await resolveTrack(env, trackUrl);
+      if (body.repost) acts.push('repost');
+      if (body.like) acts.push('like');
+      if (!acts.length) throw new ChainError(400, 'Choose repost and/or like.');
+    }
     const ids = Array.isArray(body.members) ? body.members.map(x => Number(x)).filter(Boolean) : null;
     const members = (ids?.length
       ? await DB.prepare(`SELECT id FROM sc_members WHERE revoked = 0 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all()
@@ -257,8 +262,8 @@ export async function chainApi(req, env, s, url, audit) {
     }
     for (let i = 0; i < ins.length; i += 50) await DB.batch(ins.slice(i, i + 50));
     const relId = clean(body.release_id, 60) || null;
-    await DB.prepare('INSERT INTO sc_support (release_id, track_url, actions, accounts, at, by) VALUES (?, ?, ?, ?, ?, ?)').bind(relId, trackUrl, acts.join('+'), members.length, t, s.email || '').run();
-    await audit(`Queued ${acts.join(' + ')} on ${trackUrl} for ${members.length} chain account(s)${spreadH ? ` over ~${spreadH}h` : ''}`);
+    await DB.prepare('INSERT INTO sc_support (release_id, track_url, actions, accounts, at, by) VALUES (?, ?, ?, ?, ?, ?)').bind(relId, followUrl || trackUrl, acts.join('+'), members.length, t, s.email || '').run();
+    await audit(`Queued ${acts.join(' + ')} on ${followUrl || trackUrl} for ${members.length} chain account(s)${spreadH ? ` over ~${spreadH}h` : ''}`);
     // «Right away»: se hacen ahora mismo (el resto, si hubiera muchas, las sigue la tarea de cada 30 min)
     const processed = spreadH ? 0 : await runChainActions(env, 30);
     return { ok: true, members: members.length, actions: acts.length * members.length, spread_hours: spreadH, processed };

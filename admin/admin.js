@@ -5586,8 +5586,10 @@
           <input name="track_url" class="sp-other" placeholder="+ Other SoundCloud link (optional)" autocomplete="off" spellcheck="false">
           <label class="sp-chip"><input type="checkbox" name="repost" checked><span>Repost</span></label>
           <label class="sp-chip"><input type="checkbox" name="like" checked><span>Like</span></label>
+          <label class="sp-chip"><input type="checkbox" name="follow"><span>Follow</span></label>
           <select name="spread" class="sp-sel" title="Spread over time, so it looks organic"><option value="6">Over a few hours</option><option value="24" selected>Over a day</option><option value="72">Over a few days</option><option value="168">Over a week</option><option value="0">Right away</option></select>
           <button type="submit" class="btn primary" ${memN ? '' : 'disabled'}>Send support</button>
+          <div class="sp-follow"><span>Follow</span><input name="follow_urls" placeholder="Artist SoundCloud profiles, e.g. soundcloud.com/artist-one soundcloud.com/artist-two" autocomplete="off" spellcheck="false"></div>
         </form>` : ''}
       </div>
       ${pend ? `<p class="sp-queue">${pend} action${pend === 1 ? '' : 's'} waiting to be sent${ed ? ' · <button type="button" class="link" data-ch="run">Send now</button> · <button type="button" class="link danger-txt" data-ch="clear">Cancel them</button>' : ''}</p>` : ''}`;
@@ -5612,17 +5614,26 @@
   }
   document.addEventListener('input', e => { if (e.target.id === 'sl-q') { supLogQ = e.target.value; const l = document.querySelector('.sl-list'); if (l) l.innerHTML = supLogRows(); } });
   document.addEventListener('click', e => { if (e.target.closest?.('[data-ch=sup-log]')) supLogSheet(); });
+  // el catálogo llega hasta abajo de la pantalla (sin marco, sin hueco ni scroll de página)
+  function spFit() { const box = document.querySelector('.sp'); if (box) box.style.height = Math.max(360, innerHeight - box.getBoundingClientRect().top - 28) + 'px'; }
+  addEventListener('resize', spFit);
   function chainCatRefresh(rows) {
     const box = document.querySelector('.sp'); if (!box) return;
+    spFit();
     if (rows) box.querySelector('.ch-cat-list').innerHTML = chainCatalogRows();   // (solo al buscar: al marcar no se repinta, para no perder el sitio en la lista)
     const n = box.querySelector('.sp-n'); if (n) n.innerHTML = chainCatSel.size ? `<b>${chainCatSel.size}</b> selected <button type="button" class="link" data-ch="cat-none">Clear</button>` : '<span>Tick the tracks to support</span>';
+    // Select all ↔ Deselect all (según si ya están marcados todos los que se ven)
+    const vis = [...box.querySelectorAll('.ch-cat-list [data-ch=cat]')], sa = box.querySelector('[data-ch=cat-all]');
+    if (sa) sa.textContent = vis.length && vis.every(c => chainCatSel.has(c.value)) ? 'Deselect all' : 'Select all';
     const b = document.querySelector('#ch-promote [type=submit]'); if (b && !busy) b.textContent = chainCatSel.size > 1 ? `Send support · ${chainCatSel.size} tracks` : 'Send support';
   }
   document.addEventListener('input', e => { if (e.target.id === 'ch-catq') { chainCatQ = e.target.value; chainCatRefresh(true); } });
   document.addEventListener('change', e => { const c = e.target.closest?.('[data-ch=cat]'); if (!c) return; c.checked ? chainCatSel.add(c.value) : chainCatSel.delete(c.value); chainCatRefresh(); });
   document.addEventListener('click', e => {
     const b = e.target.closest?.('[data-ch=cat-all], [data-ch=cat-none]'); if (!b) return;
+    const vis = [...document.querySelectorAll('.ch-cat-list [data-ch=cat]:not(:disabled)')];
     if (b.dataset.ch === 'cat-none') chainCatSel.clear();
+    else if (vis.length && vis.every(c => chainCatSel.has(c.value))) vis.forEach(c => chainCatSel.delete(c.value));   // ya estaban todos → quitar
     else document.querySelectorAll('.ch-cat-list [data-ch=cat]:not(:disabled)').forEach(c => chainCatSel.add(c.value));   // (los que se ven, con la búsqueda)
     document.querySelectorAll('.ch-cat-list [data-ch=cat]').forEach(c => { c.checked = chainCatSel.has(c.value); });
     chainCatRefresh();
@@ -5762,10 +5773,15 @@
       busy = true; btn.disabled = true; btn.textContent = 'Queueing…';
       try {
         // los tracks marcados del catálogo + el link pegado (si hay), uno detrás de otro
-        const jobs = [...chainCatSel].map(id => (repo?.releases || []).find(r => r.id === id)).filter(r => r?.soundcloud_link).map(r => ({ track_url: r.soundcloud_link, release_id: r.id }));
+        const rl = f.elements.repost.checked || f.elements.like.checked, fo = f.elements.follow.checked;
+        const jobs = !rl ? [] : [...chainCatSel].map(id => (repo?.releases || []).find(r => r.id === id)).filter(r => r?.soundcloud_link).map(r => ({ track_url: r.soundcloud_link, release_id: r.id }));
         const other = f.elements.track_url.value.trim();
-        if (other) jobs.push({ track_url: other });
-        if (!jobs.length) throw new Error('Tick a track from the catalogue or paste a SoundCloud link.');
+        if (other && rl) jobs.push({ track_url: other });
+        // Follow: cada perfil pegado (separados por espacios, comas o saltos de línea)
+        const profiles = fo ? [...new Set(f.elements.follow_urls.value.split(/[\s,]+/).map(x => x.trim()).filter(Boolean).map(x => /^https?:/i.test(x) ? x : 'https://' + x.replace(/^\/+/, '')))] : [];
+        if (fo && !profiles.length) throw new Error('Paste the SoundCloud profiles of the artists to follow.');
+        profiles.forEach(u => jobs.push({ follow_url: u }));
+        if (!jobs.length) throw new Error(rl ? 'Tick a track from the catalogue or paste a SoundCloud link.' : 'Choose Repost, Like or Follow.');
         let acts = 0, accounts = 0, fails = [];
         for (const [i, j] of jobs.entries()) {
           btn.textContent = jobs.length > 1 ? `Queueing ${i + 1}/${jobs.length}…` : 'Queueing…';
@@ -5773,7 +5789,7 @@
           catch (err) { fails.push(err.message); }
         }
         const sp = Number(f.elements.spread.value);
-        toast(fails.length === jobs.length ? fails[0] : `Queued ${acts} action(s) on ${jobs.length - fails.length} track(s) across ${accounts} account(s)${sp ? `, spread over ~${sp}h` : ''}${fails.length ? ` · ${fails.length} failed: ${fails[0]}` : ''}`);
+        toast(fails.length === jobs.length ? fails[0] : `Queued ${acts} action(s) on ${jobs.length - fails.length} link(s) across ${accounts} account(s)${sp ? `, spread over ~${sp}h` : ''}${fails.length ? ` · ${fails.length} failed: ${fails[0]}` : ''}`);
         if (fails.length < jobs.length) { chainCatSel.clear(); chainData = null; await loadChain(); }
         else { btn.disabled = false; btn.textContent = 'Queue support'; }
       } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = 'Queue support'; } finally { busy = false; }

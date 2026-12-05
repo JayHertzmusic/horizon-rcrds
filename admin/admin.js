@@ -5480,6 +5480,7 @@
   const scProfile = m => m.permalink || (m.name ? 'https://soundcloud.com/' + m.name : '#');
   function chainPage() {
     if (chainTab === 'support') setTimeout(() => chainCatRefresh(), 0);
+    if (chainTab === 'gates') setTimeout(() => { spFit(); gateSheetRefresh(); }, 0);
     if (!chainData) { if (!chainErr) setTimeout(loadChain, 0); return `<div class="head"><div><p class="eyebrow">SoundCloud</p><h1>GATES</h1></div></div>${chainErr ? `<p class="login-error" role="alert">${esc(chainErr)}</p>` : '<p class="info">Loading…</p>'}`; }
     const st = chainData.settings;
     const warn = !st.connected ? '<p class="login-error" role="alert">The SoundCloud app is not connected (missing keys). Downloads can’t run yet.</p>' : '';
@@ -5514,68 +5515,89 @@
         ${chEdit('settings') ? '<div class="ed-actions"><button type="submit" class="btn primary">Save settings</button></div>' : ''}
       </fieldset></form>`;
   }
-  // Downloads (opción C, de prueba): cifras arriba, gates activos como tarjetas, el resto en una lista de dos columnas
-  function chainGatesHtml() {
-    return `
-      <p class="info sm-txt">${chEdit('gates') ? '' : 'You can see the gates but not change them. '}Turn a gate on for a release and upload the MP3 fans get (320 kbps, under 25 MB). The track is taken from the release’s own SoundCloud link automatically.</p>
-      ${chainLiveHtml()}
-      <div class="ch-rest-head"><p class="ch-h">Other releases</p><div class="field ch-search"><input id="ch-gq" placeholder="Search by artist, track or number…" value="${esc(chainGateQ)}" autocomplete="off"></div></div>
-      ${chainRestHtml()}`;
-  }
+  // Downloads (opción A, de prueba): el mismo marco que Support. Portadas (las activas primero, con LIVE);
+  // al pulsar una se abre su ficha con el interruptor, el MP3, el link y quién conectó.
+  let chainGateF = 'all';
   const chGateOf = id => chainData.gates.find(g => g.release_id === id) || {};
-  const chPl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  // el link de descarga (o el campo para cambiarlo)
-  function chLinkHtml(r) {
-    if (chainEditLink === r.id) return `<div class="ch-track ch-link"><span class="slug-pre">${esc(location.host)}/download/</span><input data-ch="link" value="${esc(r.id)}" maxlength="40" autocomplete="off" spellcheck="false"><button type="button" class="btn primary sm" data-ch="link-save">Save link</button><button type="button" class="btn ghost sm" data-ch="link-cancel">Cancel</button>
-      <p class="muted sm-txt">Letters, numbers and “-”. It also changes the release page link. Old links keep working and open the new one.</p></div>`;
-    return `<span class="ch-dl">/download/<b>${esc(r.id)}</b>${can('releases', 'edit') ? ' <button type="button" class="link" data-ch="link-edit">Edit link</button>' : ''}</span>`;
-  }
-  // interruptor del gate: un checkbox escondido dentro de un botón (lo maneja el click de data-ch=toggle)
-  const chSw = (on, cls, label) => `<label class="btn ghost sm ${cls}"><input type="checkbox" data-ch="toggle" ${on ? 'checked' : ''} hidden>${label}</label>`;
-  function chainLiveHtml() {
-    const ed = chEdit('gates'), rels = repo?.releases || [];
-    const live = rels.filter(r => chGateOf(r.id).active);
+  const chPl = (n, w) => `${nfmt(n)} ${w}${n === 1 ? '' : 's'}`;
+  function chainGatesHtml() {
+    const rels = repo?.releases || [], liveN = rels.filter(r => chGateOf(r.id).active).length;
     const totalDl = chainData.gates.reduce((a, g) => a + (g.downloads || 0), 0), totalUn = chainData.gates.reduce((a, g) => a + (g.unlocks || 0), 0);
-    const stat = (n, l) => `<div class="ch-stat"><b>${nfmt(n)}</b><span>${l}</span></div>`;
-    return `<div class="ch-gates">
-      <div class="ch-stats">${stat(totalDl, 'Downloads')}${stat(totalUn, 'Connects')}${stat(live.length, 'Active gates')}${stat(rels.length, 'Releases')}</div>
-      <p class="ch-h">Live gates</p>
-      ${live.length ? `<div class="ch-live">${live.map(r => { const g = chGateOf(r.id), noLink = !r.soundcloud_link; return `
-        <div class="ch-lc ch-gate" data-rid="${esc(r.id)}">
-          ${imgTag(r.image, 'thumb')}
-          <div class="ch-lc-b">
-            <b title="${esc(`${r.artist || ''} - ${r.title || ''}`)}">${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b>
-            <small>${esc(catOf(r))} · ${g.file ? `<span class="ok-txt">MP3${g.file_size ? ' ' + (g.file_size / 1048576).toFixed(1) + ' MB' : ' ✓'}</span>` : '<span class="danger-txt">no MP3</span>'}</small>
-            <div class="ch-nums"><span><b>${nfmt(g.downloads || 0)}</b>${(g.downloads || 0) === 1 ? 'Download' : 'Downloads'}</span>${g.unlocks ? `<button type="button" class="ch-num-btn" data-ch="unlocks" title="See who connected"><b>${nfmt(g.unlocks)}</b>${g.unlocks === 1 ? 'Connect' : 'Connects'}</button>` : '<span><b>0</b>Connects</span>'}</div>
-            <div class="ch-acts">
-              <a class="btn ghost sm" href="${SITE}download/${encodeURIComponent(r.id)}" target="_blank" rel="noopener">Open ↗</a>
-              ${ed ? `<button type="button" class="btn ghost sm" data-ch="file">${g.file ? 'Replace MP3' : 'Upload MP3'}</button>` : ''}
-              ${ed ? chSw(true, 'danger-txt', 'Turn off') : ''}
-            </div>
-            <div class="ch-lc-foot">${chLinkHtml(r)}${ed && g.file ? ' <button type="button" class="link danger-txt" data-ch="file-del">Delete MP3</button>' : ''}</div>
-            ${ed && noLink ? `<div class="ch-track"><input data-ch="track" value="${esc(g.track_url || '')}" placeholder="No SoundCloud link — paste the track link" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost sm" data-ch="track-save">Save</button></div>` : ''}
-          </div>
-        </div>`; }).join('')}</div>` : '<p class="info sm-txt ch-none">No gate is on. Turn one on below.</p>'}
+    const f = (v, l) => `<label class="sp-chip"><input type="radio" name="ch-gf" value="${v}" ${chainGateF === v ? 'checked' : ''}><span>${l}</span></label>`;
+    return `
+      <div class="sp sp-grid gt">
+        <div class="sp-top">
+          <div class="sp-h"><b>Download gates</b><span>${chPl(liveN, 'live gate')} · ${chPl(totalDl, 'download')} · ${chPl(totalUn, 'connect')}</span></div>
+          ${f('all', 'All')}${f('live', 'Live')}${f('off', 'Off')}
+          <input id="ch-gq" class="sp-q" placeholder="Search…" value="${esc(chainGateQ)}" autocomplete="off">
+        </div>
+        <div class="sp-body ch-gates">${chainGateCards()}</div>
+      </div>`;
+  }
+  function chainGateCards() {
+    const q = chainGateQ.trim().toLowerCase();
+    const list = (repo?.releases || []).filter(r => {
+      const on = !!chGateOf(r.id).active;
+      if (chainGateF === 'live' && !on) return false;
+      if (chainGateF === 'off' && on) return false;
+      return !q || `${r.artist || ''} ${r.title || ''} ${catOf(r)} ${r.id}`.toLowerCase().includes(q);
+    }).sort((a, b) => (chGateOf(b.id).active ? 1 : 0) - (chGateOf(a.id).active ? 1 : 0));   // las activas primero
+    return list.map(r => { const g = chGateOf(r.id), on = !!g.active; return `
+      <button type="button" class="sp-it gt-it${on ? ' is-on' : ''}" data-ch="gate-open" data-gid="${esc(r.id)}">
+        <span class="sp-cv">${imgTag(r.image, 'sp-img')}${on ? '<span class="gt-live">LIVE</span>' : ''}</span>
+        <span class="sp-t"><b>${esc(r.title || '')}</b><span>${esc(r.artist || '')}</span></span>
+        <span class="sp-m"><span>${esc(catOf(r))}</span>${on ? `<span class="yes">${chPl(g.downloads || 0, 'download')}</span>` : g.file ? '<span>MP3 ready · off</span>' : '<span>Off</span>'}</span>
+      </button>`; }).join('') || `<p class="sp-empty">${q ? 'No releases match.' : chainGateF === 'live' ? 'No gate is on.' : 'No releases.'}</p>`;
+  }
+  // ficha de un gate
+  let chainGateSheet = null;
+  function gateSheetHtml(rid) {
+    const r = (repo?.releases || []).find(x => x.id === rid); if (!r) return '';
+    const g = chGateOf(rid), on = !!g.active, ed = chEdit('gates'), noLink = !r.soundcloud_link;
+    const link = chainEditLink === rid
+      ? `<div class="gs-edit ch-link"><span class="slug-pre">${esc(location.host)}/download/</span><input data-ch="link" value="${esc(rid)}" maxlength="40" autocomplete="off" spellcheck="false"><button type="button" class="btn primary sm" data-ch="link-save">Save</button><button type="button" class="btn ghost sm" data-ch="link-cancel">Cancel</button></div>
+        <p class="muted sm-txt">Letters, numbers and “-”. It also changes the release page link. Old links keep working.</p>`
+      : `<span class="gs-v">${esc(location.host)}/download/<b>${esc(rid)}</b></span>${can('releases', 'edit') ? '<button type="button" class="link" data-ch="link-edit">Edit</button>' : ''}`;
+    return `<div class="gs ch-gate" data-rid="${esc(rid)}">
+      <div class="sheet-head"><h2>Download gate</h2><button type="button" class="ic" data-ch="sheet-close" aria-label="Close">✕</button></div>
+      <div class="gs-hero">
+        <span class="gs-cv">${imgTag(r.image, 'sp-img')}</span>
+        <div class="gs-hi">
+          <span class="gs-cat">${esc(catOf(r))}</span>
+          <b>${esc(r.title || '')}</b><span class="gs-ar">${esc(r.artist || '')}</span>
+          ${ed ? `<label class="pub-sw gs-sw${on ? ' on' : ''}"><input type="checkbox" data-ch="toggle" ${on ? 'checked' : ''} hidden><span class="pub-knob"></span>${on ? 'On' : 'Off'}</label>` : `<span class="tag ${on ? 'ok' : 'off'}">${on ? 'On' : 'Off'}</span>`}
+        </div>
+      </div>
+      <div class="gs-nums">
+        <div><b>${nfmt(g.downloads || 0)}</b><span>Downloads</span></div>
+        ${g.unlocks ? `<button type="button" data-ch="unlocks" title="See who connected"><b>${nfmt(g.unlocks)}</b><span>Connects ›</span></button>` : '<div><b>0</b><span>Connects</span></div>'}
+      </div>
+      <div class="gs-rows">
+        <div class="gs-row"><span class="gs-k">MP3</span>
+          <span class="gs-v">${g.file ? `<span class="ok-txt">${esc(g.file_name || 'Uploaded')}</span>${g.file_size ? ' · ' + (g.file_size / 1048576).toFixed(1) + ' MB' : ''}` : '<span class="muted">No file yet</span>'}</span>
+          ${ed ? `<button type="button" class="btn ghost sm" data-ch="file">${g.file ? 'Replace' : 'Upload MP3'}</button>${g.file ? '<button type="button" class="btn ghost sm danger-txt" data-ch="file-del">Delete</button>' : ''}<input type="file" class="sr-only" data-chfile accept="audio/mpeg,.mp3">` : ''}
+        </div>
+        <div class="gs-row"><span class="gs-k">Link</span>${link}</div>
+        ${ed && noLink ? `<div class="gs-row"><span class="gs-k">Track</span><input data-ch="track" value="${esc(g.track_url || '')}" placeholder="No SoundCloud link on this release — paste the track link" autocomplete="off" spellcheck="false"><button type="button" class="btn ghost sm" data-ch="track-save">Save</button></div>` : ''}
+      </div>
+      ${on ? `<a class="btn primary gs-open" href="${SITE}download/${encodeURIComponent(rid)}" target="_blank" rel="noopener">Open the download page ↗</a>` : ''}
     </div>`;
   }
-  function chainRestHtml() {
-    const ed = chEdit('gates'), q = chainGateQ.trim().toLowerCase();
-    const rest = (repo?.releases || []).filter(r => !chGateOf(r.id).active && (!q || `${r.artist || ''} ${r.title || ''} ${catOf(r)} ${r.id}`.toLowerCase().includes(q)));
-    return `<ol class="ch-rest">${rest.map(r => { const g = chGateOf(r.id); return `
-      <li class="ch-ri ch-gate" data-rid="${esc(r.id)}">
-        ${imgTag(r.image, 'thumb')}
-        <span class="ch-ri-b"><b>${esc(r.artist || '')}${r.title ? ' - ' + esc(r.title) : ''}</b>
-          <small>${esc(catOf(r))}${g.file ? ' · <span class="ok-txt">MP3 ✓</span>' : ''}${chainEditLink === r.id ? '' : ' · ' + chLinkHtml(r)}</small></span>
-        ${ed ? chSw(false, '', 'Turn on') : '<span class="tag off">Off</span>'}
-        ${chainEditLink === r.id ? chLinkHtml(r) : ''}
-      </li>`; }).join('') || `<li class="empty">${q ? 'No releases match.' : 'Every release has its gate on.'}</li>`}</ol>`;
+  function openGateSheet(rid) { chainGateSheet = rid; sheet(gateSheetHtml(rid)); }
+  // repinta la ficha si sigue abierta (tras encender, subir el MP3, cambiar el link…)
+  function gateSheetRefresh() {
+    const d = $('#sheet'), box = d?.open && d.querySelector('.gs'); if (!box || !chainGateSheet || !chainData) return;
+    const html = gateSheetHtml(chainGateSheet);
+    if (!html) { closeSheet(); return; }
+    const tmp = document.createElement('div'); tmp.innerHTML = html; box.replaceWith(tmp.firstElementChild);
   }
   function renderGatesList() {
-    if (!document.querySelector('.ch-gates')) return;
-    const tmp = document.createElement('div'); tmp.innerHTML = chainGatesHtml();
-    for (const sel of ['.ch-gates', '.ch-rest']) { const el = document.querySelector(sel), fresh = tmp.querySelector(sel); if (el && fresh) el.replaceWith(fresh); }
+    const el = document.querySelector('.ch-gates'); if (el) el.innerHTML = chainGateCards();
+    const h = document.querySelector('.gt .sp-h span'); if (h) { const tmp = document.createElement('div'); tmp.innerHTML = chainGatesHtml(); h.replaceWith(tmp.querySelector('.sp-h span')); }
     const cnt = document.querySelector('[data-chtab=gates] span'); if (cnt) cnt.textContent = chainData.gates.filter(x => x.active).length;
+    gateSheetRefresh();
   }
+  document.addEventListener('change', e => { if (e.target.name === 'ch-gf') { chainGateF = e.target.value; renderGatesList(); } });
   // Support: el catálogo de Horizon (sale de Releases: un release nuevo con link de SoundCloud aparece solo),
   // se marcan los tracks y abajo una barra con qué hacer. Sin historial de acciones (solo un aviso si hay cola).
   let chainCatQ = '';
@@ -5835,8 +5857,8 @@
   document.addEventListener('input', e => {
     if (e.target.id !== 'ch-gq') return;
     chainGateQ = e.target.value;
-    const el = document.querySelector('.ch-rest');   // solo la lista de abajo (el campo de búsqueda no se toca)
-    if (el) { const tmp = document.createElement('div'); tmp.innerHTML = chainRestHtml(); el.replaceWith(tmp.firstElementChild); }
+    const el = document.querySelector('.ch-gates');   // solo las portadas (el campo de búsqueda no se toca)
+    if (el) el.innerHTML = chainGateCards();
   });
   document.addEventListener('click', async e => {
     if (view !== 'chain') return;
@@ -5846,6 +5868,7 @@
     if (stBtn) { chainStatsDays = stBtn.dataset.chst === 'all' ? 'all' : Number(stBtn.dataset.chst) || 30; render(); return; }
     const t = e.target.closest('[data-ch]'); if (!t || busy) return;
     const li = t.closest('[data-rid]'), rid = li?.dataset.rid, a = t.dataset.ch;
+    if (a === 'gate-open') { openGateSheet(t.dataset.gid); return; }
     if (a === 'member-block' || a === 'member-unblock') {
       const mid = Number(t.dataset.mid), block = a === 'member-block';
       const mem = (block ? chainData.members : chainData.blocked || []).find(x => x.id === mid) || {};
@@ -5887,7 +5910,7 @@
       try { await api('POST', '/api/chain/gate', { release_id: rid, active: true, track_url: input.value.trim() }); toast('Track link saved'); chainData = null; await loadChain(); }
       catch (err) { toast(err.message); } finally { busy = false; t.disabled = false; }
     } else if (a === 'file') {
-      chainFileFor = rid; $('#ch-file').click();
+      chainFileFor = rid; (t.closest('#sheet')?.querySelector('[data-chfile]') || $('#ch-file')).click();   // con la ficha abierta, el de la ficha (el resto de la página no responde)
     } else if (a === 'file-del') {
       const g = chainData.gates.find(x => x.release_id === rid);
       if (!await confirmBox(`Delete the MP3${g?.file_name ? ` “${g.file_name}”` : ''}? The download is turned off until you upload another one.`, 'Delete')) return;
@@ -5902,7 +5925,7 @@
       const to = li.querySelector('[data-ch=link]').value.trim().toLowerCase();
       if (to === rid) { chainEditLink = null; renderGatesList(); return; }
       busy = true; t.disabled = true; t.textContent = 'Saving…';
-      try { await relinkRelease(rid, to); chainEditLink = null; chainData = null; await loadChain(); }
+      try { await relinkRelease(rid, to); chainEditLink = null; if (chainGateSheet === rid) chainGateSheet = to; chainData = null; await loadChain(); }
       catch (err) { toast(err.message); t.disabled = false; t.textContent = 'Save link'; } finally { busy = false; }
     } else if (a === 'unlocks') {
       chainUnlocks(rid);
@@ -5937,7 +5960,7 @@
     afterPublish(res, 'Link changed', [jsonProbe('releases.json', res.out.releases)]);
   }
   document.addEventListener('change', async e => {
-    if (e.target.id !== 'ch-file') return;
+    if (e.target.id !== 'ch-file' && !e.target.matches?.('[data-chfile]')) return;
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file || !chainFileFor) return;
     if (preview) { toast(`You are testing ${preview.name}: nothing is saved.`); chainFileFor = null; return; }

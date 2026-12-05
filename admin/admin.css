@@ -2231,45 +2231,39 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .sp-bar { padding: 12px 0 0; background: none; }
 main:has(.sp) { padding-bottom: 0; }
 
-/* Gates → Downloads (opción C): cifras, gates activos en tarjetas y el resto en dos columnas */
-.ch-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 4px 0 14px; }
-.ch-stat { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 10px 14px; }
-.ch-stat b { display: block; font: 700 22px/1.1 'Barlow', sans-serif; color: #fff; }
-.ch-stat span { font: 700 10px/1.6 'Barlow', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--faint); }
-.ch-h { font: 700 11px/1 'Barlow', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--faint); margin: 0 0 10px; }
-.ch-live { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; margin-bottom: 20px; }
-.ch-none { margin: 0 0 20px; }
-.ch-lc { display: flex; gap: 12px; min-width: 0; border: 1px solid rgba(34,197,94,.35); background: linear-gradient(135deg, rgba(34,197,94,.09), var(--panel) 60%); border-radius: 8px; padding: 12px; }
-.ch-lc .thumb { width: 60px; height: 60px; border-radius: 6px; flex: none; object-fit: cover; }
-.ch-lc-b { flex: 1; min-width: 0; }
-.ch-lc-b > b { display: block; color: #fff; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ch-lc-b > small { display: block; color: var(--faint); font-size: 11.5px; margin: 2px 0 8px; }
-.ch-nums { display: flex; gap: 18px; }
-.ch-nums > span, .ch-num-btn { font: 700 10px/1.4 'Barlow', sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); text-align: left; }
-.ch-nums b { display: block; font-size: 18px; color: #fff; letter-spacing: 0; }
-.ch-num-btn { background: none; border: 0; padding: 0; cursor: pointer; }
-.ch-num-btn:hover, .ch-num-btn:hover b { color: #22c55e; }
-.ch-acts { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 10px; }
-.ch-acts .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
-.ch-acts label.btn { cursor: pointer; }
-.ch-lc-foot { margin-top: 8px; font-size: 11.5px; color: var(--faint); display: flex; align-items: center; gap: 12px; white-space: nowrap; }
-.ch-lc-foot .link, .ch-ri-b small .link { font-size: 11px; letter-spacing: .12em; }
-.ch-lc .ch-track { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.ch-lc .ch-track input { flex: 1; min-width: 120px; }
-.ch-dl { color: var(--faint); }
-.ch-dl b { color: var(--muted); font-weight: 600; }
-.ch-dl .link { margin-left: 6px; }
-.ch-rest-head { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
-.ch-rest-head .ch-h { margin: 0; flex: 1; }
-.ch-rest-head .ch-search { margin: 0; width: min(320px, 100%); }
-.ch-rest { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
-.ch-ri { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 0; border-bottom: 1px solid var(--line); min-width: 0; }
-.ch-ri .thumb { width: 34px; height: 34px; border-radius: 4px; object-fit: cover; flex: none; filter: grayscale(.55); }
-.ch-ri:hover .thumb { filter: none; }
-.ch-ri-b { flex: 1; min-width: 0; }
-.ch-ri-b > b { display: block; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ch-ri-b small { display: block; font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ch-ri label.btn { cursor: pointer; flex: none; }
-.ch-ri .ch-link { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 2px 44px; }
-.ch-rest .empty { grid-column: 1 / -1; }
-@media (max-width: 900px) { .ch-rest { grid-template-columns: 1fr; } .ch-stats { grid-template-columns: repeat(2, 1fr); } }
+/* Gates → Downloads (opción A): mismo marco y portadas que Support; LIVE en las activas; ficha por gate */
+.gt .sp-top .sp-chip { height: 32px; padding: 0 13px; }
+.gt-it { border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; }
+.gt-it:not(.is-on) .sp-img { filter: grayscale(.85) brightness(.55); }
+.gt-it:not(.is-on):hover .sp-img { filter: grayscale(.3) brightness(.8); }
+.gt-it.is-on .sp-cv { box-shadow: 0 0 0 1px rgba(34, 197, 94, .55); }
+.gt-live { position: absolute; top: 7px; left: 7px; padding: 4px 7px 3px; border-radius: 4px; background: #22c55e; color: #04210d; font: 700 9px/1 'Barlow', sans-serif; letter-spacing: .2em; }
+.gt-it:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* ficha del gate */
+#sheet:has(.gs) { width: min(520px, 92vw); max-width: none; }
+.gs { display: grid; gap: 16px; min-width: 0; }
+.gs-hero { display: flex; gap: 16px; align-items: center; }
+.gs-cv { width: 112px; height: 112px; flex: none; border-radius: 12px; overflow: hidden; background: rgba(255, 255, 255, .05); }
+.gs-hi { display: grid; gap: 3px; min-width: 0; justify-items: start; }
+.gs-cat { font: 700 10px/1.4 'Barlow', sans-serif; letter-spacing: .22em; color: var(--faint); }
+.gs-hi b { font: 700 20px/1.15 'Barlow', sans-serif; color: #fff; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-ar { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.gs-sw.on { border-color: rgba(34, 197, 94, .5); background: rgba(34, 197, 94, .13); color: #eafff0; }
+.gs-sw.on .pub-knob { background: #22c55e; }
+.gs-sw.on .pub-knob::after { background: #05240f; }
+.gs-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gs-nums > * { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(255, 255, 255, .02); text-align: left; color: inherit; font: inherit; }
+.gs-nums b { font: 700 24px/1 'Barlow', sans-serif; color: #fff; }
+.gs-nums span { font: 700 10px/1.4 'Barlow', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--faint); }
+.gs-nums button { cursor: pointer; transition: border-color .2s ease; }
+.gs-nums button:hover { border-color: rgba(34, 197, 94, .55); }
+.gs-rows { display: grid; border-top: 1px solid var(--line-2); }
+.gs-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; border-bottom: 1px solid var(--line-2); font-size: 13px; flex-wrap: wrap; }
+.gs-k { flex: none; width: 52px; font: 700 10px/1 'Barlow', sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--faint); }
+.gs-v { flex: 1; min-width: 0; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-v b { color: var(--text); font-weight: 600; }
+.gs-row > input { flex: 1; min-width: 0; height: 34px; }
+.gs-edit { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gs-edit input { flex: 1; min-width: 60px; height: 34px; }
+.gs-row .sm-txt { flex: 1 0 100%; margin: 0 0 0 62px; }
+.gs-open { justify-self: stretch; text-align: center; }

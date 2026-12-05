@@ -16,6 +16,7 @@ import { CHAIN_SCHEMA, ChainError, chainApi, scOauth, chainPublic, runChainActio
 import { horizonToken } from './gdocs.js';
 import { MailError, mailApi } from './mail.js';
 import { refreshStats, statsApi } from './stats.js';
+import { VISIT_SCHEMA, countVisit, visitStats, pruneVisitors } from './visits.js';
 import { TRACKS_SCHEMA, TracksError, tracksApi, refreshTracks } from './tracks.js';
 import { STREAM_SCHEMA, StreamError, streamApi, streamPublic, streamSweep } from './stream.js';
 import { RELMAIL_SCHEMA, RelMailError, releaseMailsApi, runReleaseMails } from './release-mails.js';
@@ -134,7 +135,7 @@ const ALTERS = [
   ['ALTER TABLE form_responses ADD COLUMN gseen INTEGER'],   // última vez que la respuesta se vio en su Google Form (si luego falta allí, es que se borró)
   ['ALTER TABLE gform_del ADD COLUMN tries INTEGER NOT NULL DEFAULT 0'],   // veces que se pidió al script borrar esa respuesta en Google   // conteo de descargas reales por release
 ];
-const ALL_SCHEMA = BASE_SCHEMA;   // (ya lleva las tablas de formularios, contratos y calendario)
+const ALL_SCHEMA = [...BASE_SCHEMA, ...VISIT_SCHEMA];   // (ya lleva las tablas de formularios, contratos y calendario)
 const SCHEMA_SIG = (() => { let h = 5381; for (const ch of JSON.stringify([ALL_SCHEMA, ALTERS])) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'v' + h.toString(36); })();
 let schemaReady = false;
 async function ensureSchema(env) {
@@ -765,6 +766,7 @@ async function api(req, env, p, ctx) {
     await runReleaseMails(env).catch(e => console.error('release mails', e));
     return json(r);
   }   // pre-save publicado por el bot → portada en Calendar
+  if (p === '/api/visit' && req.method === 'POST') { const body = (await req.text()).slice(0, 300), job = countVisit(req, env, body).catch(e => console.error('visit', e)); ctx?.waitUntil ? ctx.waitUntil(job) : await job; return new Response(null, { status: 204 }); }   // contador de visitas (sin sesión)
   if (p === '/api/public/notice' && req.method === 'GET') return json(await siteNotice(env));   // aviso de arriba de la web (sin sesión)
   if (p === '/api/public/stream') return json(await streamPublic(req, env));   // página /stream: mandar un track a la cola del directo
   if (p.startsWith('/api/public/')) return json(await publicFormsApi(req, env, url));   // formularios públicos (sin sesión)
@@ -809,7 +811,7 @@ async function api(req, env, p, ctx) {
   if (p === '/api/publish' && req.method === 'POST') return publish(req, env, s);
   if (p === '/api/me/avatar') return json(await avatarApi(req, env, s));
   if (p === '/api/me/color') return json(await colorApi(req, env, s));
-  if (p === '/api/stats' && req.method === 'GET') return json(await statsApi(env, ctx));   // plays y seguidores públicos (Home)
+  if (p === '/api/stats' && req.method === 'GET') return json({ ...await statsApi(env, ctx), visits: await visitStats(env) });   // plays y seguidores públicos (Home)
   if (p === '/api/me/soundcloud' && req.method === 'POST') {
     if (s.sync || !s.owner) throw new HttpError(403, 'Only owners can set SoundCloud profiles.');
     const sc = await setSoundcloud(env, s.email, (parse(await req.text()) || {}).url);
@@ -842,7 +844,8 @@ export default {
     // segundo cron (15 y 45): solo estadísticas de los releases (cada cron tiene su propio límite de peticiones)
     if (event.cron === '15,45 * * * *') { ctx.waitUntil(refreshTracks(env).catch(e => console.error('tracks', e))); return; }
     ctx.waitUntil(refreshScPhotos(env));
-    ctx.waitUntil(refreshStats(env).catch(e => console.error('stats', e)));   // plays y seguidores (Home del panel)
+    ctx.waitUntil(refreshStats(env).catch(e => console.error('stats', e)));
+    ctx.waitUntil(pruneVisitors(env).catch(() => {}));   // visitantes (hash) de hace más de 40 días   // plays y seguidores (Home del panel)
     // permiso de Google siempre listo (dura 50 min; se renueva si le quedan menos de 35): crear un contrato no espera por él
     ctx.waitUntil(horizonToken(env, 35 * 60e3).catch(e => console.error('google token', e.message)).then(() => checkDriveFiles(env)).catch(e => console.error('drive check', e)));
     ctx.waitUntil(fillSpotify(env).catch(e => console.error('spotify fill', e)));

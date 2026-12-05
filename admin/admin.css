@@ -2152,7 +2152,7 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .ps-mail .switch { height: auto; }
 
 /* Gates → Support: catálogo en un marco, barra de acciones abajo */
-.sp { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: min(560px, calc(100vh - 250px)); min-height: 360px; border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; background: rgba(255, 255, 255, .015); }
+.spf { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: min(560px, calc(100vh - 250px)); min-height: 360px; border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; background: rgba(255, 255, 255, .015); }
 .sp-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line-2); }
 .sp-h { display: grid; gap: 2px; margin-right: auto; min-width: 0; }
 .sp-h b { font: 700 15px/1.2 'Barlow', sans-serif; }
@@ -2225,11 +2225,11 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .sp-follow > span { flex: none; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .sp-follow input { flex: 1; height: 36px; }
 /* Support sin marco: ocupa todo el ancho y alto de la página (la altura la pone spFit) */
-.sp { border: 0; border-radius: 0; background: none; height: auto; overflow: visible; }
+.spf { border: 0; border-radius: 0; background: none; height: auto; overflow: visible; }
 .sp-top { padding: 0 0 14px; }
 .sp-body { padding: 16px 2px; }
 .sp-bar { padding: 12px 0 0; background: none; }
-main:has(.sp) { padding-bottom: 0; }
+main:has(.spf) { padding-bottom: 0; }
 
 /* Gates → Downloads (opción A): mismo marco y portadas que Support; LIVE en las activas; ficha por gate */
 .gt .sp-top .sp-chip { height: 32px; padding: 0 13px; }
@@ -2274,3 +2274,10 @@ main:has(.sp) { padding-bottom: 0; }
 .sp-body { scrollbar-width: none; }
 .sp-body::-webkit-scrollbar { display: none; }
 .gs-row .link + .link { margin-left: 4px; }
+/* Home: la columna Website (contador de visitas) cabe en la misma fila que las redes */
+.hm-sg { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.hm-sc.web .tab-i { color: #5a95e2; }
+@media (max-width: 1100px) { .hm-sg { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* las casillas escondidas de los chips (Support, filtros de Downloads) no ocupan ancho ni se salen de la página */
+.sp-chip { position: relative; }
+.sp-chip input { inset: 0; width: 1px; height: 1px; margin: 0; }

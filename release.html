@@ -782,5 +782,6 @@ new IntersectionObserver(([e]) => e.target.classList.toggle('is-off', !e.isInter
   new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) fix(n); }); }); }).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+<script src="/visit.js?v=1" defer></script>
 </body>
 </html>

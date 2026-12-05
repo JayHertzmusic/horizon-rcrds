@@ -856,6 +856,7 @@
     yt: '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9 5 3-5 3z"/>',
     sp: '<circle cx="12" cy="12" r="9.5"/><path d="M7 9.5c3.5-1 7.3-.6 10 1M7.6 12.6c2.9-.8 5.9-.4 8.2.9M8.3 15.5c2.2-.5 4.4-.2 6.2.8"/>',
     all: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    web: '<circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.6 3.9 5.8 3.9 9.5s-1.3 6.9-3.9 9.5c-2.6-2.6-3.9-5.8-3.9-9.5s1.3-6.9 3.9-9.5z"/>',
     dj: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3"/>',
     dz: '<path d="M3 18h3M8 18h3M13 18h3M18 18h3M8 14h3M13 14h3M18 14h3M13 10h3M18 10h3M18 6h3"/>',
   };
@@ -925,6 +926,7 @@
           ${sc ? col('sc', 'SoundCloud', sc.url, [line(sc.plays, 'Plays'), line(sc.followers, 'Followers')]) : ''}
           ${yt ? col('yt', 'YouTube', yt.url, [line(yt.views, 'Views'), line(yt.subs, 'Subscribers')]) : ''}
           ${sp ? col('sp', 'Spotify', sp.url, [line(sp.saves, 'Playlist saves'), line(sp.playlists, 'Playlists')]) : ''}
+          ${stats.visits ? col('web', 'Website', '', [line(stats.visits.d30, 'Visits · 30 days'), line(stats.visits.u30, 'Visitors · 30 days')]) : ''}
         </div>`;
     })() : '';
     // el último release, en grande y con su color
@@ -5525,7 +5527,7 @@
     const totalDl = chainData.gates.reduce((a, g) => a + (g.downloads || 0), 0), totalUn = chainData.gates.reduce((a, g) => a + (g.unlocks || 0), 0);
     const f = (v, l) => `<label class="sp-chip"><input type="radio" name="ch-gf" value="${v}" ${chainGateF === v ? 'checked' : ''}><span>${l}</span></label>`;
     return `
-      <div class="sp sp-grid gt">
+      <div class="spf sp-grid gt">
         <div class="sp-top">
           <div class="sp-h"><b>Download gates</b><span>${chPl(liveN, 'live gate')} · ${chPl(totalDl, 'download')} · ${chPl(totalUn, 'connect')}</span></div>
           ${f('all', 'All')}${f('live', 'Live')}${f('off', 'Off')}
@@ -5621,7 +5623,7 @@
     const pend = chainData.queue?.counts?.queued || 0;
     const all = (repo?.releases || []).filter(r => r.soundcloud_link), sup = new Set((chainData.queue?.support || []).map(x => x.release_id)), never = all.filter(r => !sup.has(r.id)).length;
     return `
-      <div class="sp ${chainSupView}">
+      <div class="spf ${chainSupView}">
         <div class="sp-top">
           <div class="sp-h"><b>Horizon catalogue</b><span>${all.length} tracks · ${never} never supported · ${memN} connected account${memN === 1 ? '' : 's'}</span></div>
           <input id="ch-catq" class="sp-q" placeholder="Search…" value="${esc(chainCatQ)}" autocomplete="off">
@@ -5663,10 +5665,11 @@
   document.addEventListener('input', e => { if (e.target.id === 'sl-q') { supLogQ = e.target.value; const l = document.querySelector('.sl-list'); if (l) l.innerHTML = supLogRows(); } });
   document.addEventListener('click', e => { if (e.target.closest?.('[data-ch=sup-log]')) supLogSheet(); });
   // el catálogo llega hasta abajo de la pantalla (sin marco, sin hueco ni scroll de página)
-  function spFit() { const box = document.querySelector('.sp'); if (box) box.style.height = Math.max(360, innerHeight - box.getBoundingClientRect().top - 28) + 'px'; }
+  function spFit() { const box = document.querySelector('.spf');   // (no «.sp»: la columna de Spotify de la Home también se llama sp)
+    if (box) box.style.height = Math.max(360, innerHeight - box.getBoundingClientRect().top - 28) + 'px'; }
   addEventListener('resize', spFit);
   function chainCatRefresh(rows) {
-    const box = document.querySelector('.sp'); if (!box) return;
+    const box = document.querySelector('.spf'); if (!box) return;
     spFit();
     if (rows) box.querySelector('.ch-cat-list').innerHTML = chainCatalogRows();   // (solo al buscar: al marcar no se repinta, para no perder el sitio en la lista)
     const n = box.querySelector('.sp-n'); if (n) n.innerHTML = chainCatSel.size ? `<b>${chainCatSel.size}</b> selected <button type="button" class="link" data-ch="cat-none">Clear</button>` : '<span>Tick the tracks to support</span>';

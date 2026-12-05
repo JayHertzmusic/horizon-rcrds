@@ -844,10 +844,47 @@
   /* ---------------- Home: lo importante de un vistazo ---------------- */
   // plays y seguidores públicos (YouTube, SoundCloud): el servidor los pone al día cada 30 min; aquí se piden cada 5 min mientras miras Home
   let stats = null, statsAt = 0;
+  // Visitas de la web (abajo en Home): 5 totales; el que se pulsa enseña su gráfica
+  let visits = null, visitsPer = 'd30';
+  const VISIT_PER = [['today', 'Today'], ['d7', 'Last 7 days'], ['d30', 'Last 30 days'], ['m12', 'Last 12 months'], ['all', 'All time']];
+  function visitsBox() {
+    if (!visits) return `<section class="hm-box hm-visits"><div class="hm-vt"><p class="hm-vh">Website visits</p></div><p class="hm-empty">Loading…</p></section>`;
+    const per = visitsPer, list = visits.bars[per] || [], top = Math.max(0, ...list.map(x => x.v));
+    const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(v => v * 3 >= top) || Math.ceil(top / 3e4) * 1e4, yMax = step * Math.max(1, Math.ceil(top / step));
+    const grid = []; for (let v = 0; v <= yMax; v += step) grid.push(v);
+    const loc = (t, o) => new Date(t).toLocaleString('en-GB', { timeZone: 'UTC', ...o });   // las horas ya vienen en hora local
+    const lab = x => per === 'today' ? loc(x.t, { hour: '2-digit', minute: '2-digit' }) : per === 'm12' || per === 'all' ? loc(x.t, { month: 'short', year: 'numeric' }) : loc(x.t, { weekday: 'short', day: 'numeric', month: 'short' });
+    const tick = x => per === 'today' ? loc(x.t, { hour: '2-digit' }) + 'h' : per === 'm12' || per === 'all' ? loc(x.t, { month: 'short' }) : loc(x.t, { day: 'numeric', month: 'short' });
+    const N = list.length, every = per === 'today' ? 3 : per === 'd7' ? 1 : per === 'd30' ? 5 : per === 'm12' ? 1 : Math.max(1, Math.ceil(N / 12));
+    const nowH = Date.now() - new Date().getTimezoneOffset() * 60e3;
+    const bars = list.map((x, i) => `<span class="ch-bar${per === 'today' && x.t > nowH ? ' fut' : ''}" tabindex="0" data-tip="${esc(lab(x))}|${x.v}|v" aria-label="${esc(lab(x))}: ${x.v} visits"><i style="height:${(x.v / yMax * 100).toFixed(2)}%"></i>${(N - 1 - i) % every === 0 ? `<em${i === N - 1 && N > 12 ? ' class="end"' : ''}>${esc(tick(x))}</em>` : ''}</span>`).join('');
+    const u = visits.visitors || {}, sub = k => u[k] != null ? `<small>${fmtN(u[k])} visitor${u[k] === 1 ? '' : 's'}</small>` : '<small>visits</small>';
+    return `<section class="hm-box hm-visits" aria-label="Website visits">
+      <div class="hm-vt" role="tablist" aria-label="Period"><p class="hm-vh">Website visits</p>${VISIT_PER.map(([k, l]) => `<button type="button" role="tab" class="hm-vk${per === k ? ' on' : ''}" data-vper="${k}" aria-selected="${per === k}"><span>${l}</span><b>${fmtN(visits.total[k])}</b>${sub(k)}</button>`).join('')}</div>
+      <div class="ch-plot hm-vplot">
+        <div class="ch-grid">${grid.map(v => `<span style="bottom:${(v / yMax * 100).toFixed(2)}%"><em>${fmtN(v)}</em></span>`).join('')}</div>
+        <div class="ch-bars${N > 40 ? ' dense' : ''}">${bars}</div>
+        <div class="ch-tip" hidden></div>
+      </div>
+    </section>`;
+  }
+  function homeFit() {
+    const hm = document.querySelector('.hm'); if (!hm) return;
+    hm.style.zoom = '';
+    const over = document.documentElement.scrollHeight - innerHeight;
+    if (over > 0) { const r = hm.getBoundingClientRect(), z = Math.max(.7, (r.height - over - 4) / r.height); hm.style.zoom = z.toFixed(3); }
+  }
+  addEventListener('resize', () => { if (view === 'home') homeFit(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-vper]'); if (!b) return;
+    visitsPer = b.dataset.vper;
+    const box = document.querySelector('.hm-visits'); if (box) { const t = document.createElement('div'); t.innerHTML = visitsBox(); box.replaceWith(t.firstElementChild); }
+  });
   async function loadStats() {
     if (!auth) return;
     statsAt = Date.now();
     try { stats = await api('GET', '/api/stats'); if (view === 'home' && !editing) render(); } catch { /* se queda lo último */ }
+    try { visits = await api('GET', `/api/visits?tz=${-new Date().getTimezoneOffset()}`); if (view === 'home' && !editing) render(); } catch { /* se queda lo último */ }
   }
   setInterval(() => { if (auth && view === 'home' && !document.hidden) loadStats(); }, 5 * 60e3);
   const fmtN = n => n == null ? '—' : Number(n).toLocaleString('en-US');
@@ -926,7 +963,6 @@
           ${sc ? col('sc', 'SoundCloud', sc.url, [line(sc.plays, 'Plays'), line(sc.followers, 'Followers')]) : ''}
           ${yt ? col('yt', 'YouTube', yt.url, [line(yt.views, 'Views'), line(yt.subs, 'Subscribers')]) : ''}
           ${sp ? col('sp', 'Spotify', sp.url, [line(sp.saves, 'Playlist saves'), line(sp.playlists, 'Playlists')]) : ''}
-          ${stats.visits ? col('web', 'Website', '', [line(stats.visits.d30, 'Visits · 30 days'), line(stats.visits.u30, 'Visitors · 30 days')]) : ''}
         </div>`;
     })() : '';
     // el último release, en grande y con su color
@@ -990,7 +1026,8 @@
       <div class="hm">${homeGrid(
         [hero, `<section class="hm-box hm-social" aria-label="HORIZON RCRDS in numbers">${social || '<p class="hm-empty">Loading numbers…</p>'}</section>`, next,
           isOwnerNow() ? `<button type="button" class="hm-box hm-player" data-view="player">${navIcon('player')}<b>Player</b><small>30-second previews of each release</small><span>Open →</span></button>` : ''],
-        [att.length ? `<section class="hm-att n${att.length}">${att.join('')}</section>` : '', cat ? `<section class="hm-box hm-cats">${cat}</section>` : '', feed])}</div>`;
+        [att.length ? `<section class="hm-att n${att.length}">${att.join('')}</section>` : '', cat ? `<section class="hm-box hm-cats">${cat}</section>` : '', feed])}
+        <div class="hm-cell hm-vcell">${visitsBox()}</div></div>`;
   }
   function releasesView() {
     return `
@@ -1808,7 +1845,7 @@
     else if (view === 'forms') inner = formsPage();
     else if (view === 'contracts') inner = contractsPage();
     else if (view === 'calendar') inner = calendarPage();
-    else if (view === 'home') inner = homeView();
+    else if (view === 'home') { inner = homeView(); setTimeout(homeFit, 0); }
     else if (view === 'stream') inner = streamPage();
     else if (editing?.view === 'releases') inner = releaseEditor();
     else if (editing?.view === 'playlists') inner = playlistEditor();
@@ -5757,7 +5794,7 @@
     const bar = e.target.closest?.('.ch-bar'), plot = bar?.closest('.ch-plot'), tip = plot?.querySelector('.ch-tip');
     if (!bar || !tip) return;
     const [d, dl, cn] = bar.dataset.tip.split('|');
-    tip.innerHTML = `<b>${esc(d)}</b><span>${dl} download${dl === '1' ? '' : 's'}</span><span>${cn} connect${cn === '1' ? '' : 's'}</span>`;
+    tip.innerHTML = cn === 'v' ? `<b>${esc(d)}</b><span>${fmtN(+dl)} visit${dl === '1' ? '' : 's'}</span>` : `<b>${esc(d)}</b><span>${dl} download${dl === '1' ? '' : 's'}</span><span>${cn} connect${cn === '1' ? '' : 's'}</span>`;
     tip.hidden = false;
     const pr = plot.getBoundingClientRect(), br = bar.getBoundingClientRect(), w = tip.offsetWidth;
     tip.style.left = Math.max(0, Math.min(pr.width - w, br.left - pr.left + br.width / 2 - w / 2)) + 'px';

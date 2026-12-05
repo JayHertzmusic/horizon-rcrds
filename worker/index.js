@@ -811,7 +811,8 @@ async function api(req, env, p, ctx) {
   if (p === '/api/publish' && req.method === 'POST') return publish(req, env, s);
   if (p === '/api/me/avatar') return json(await avatarApi(req, env, s));
   if (p === '/api/me/color') return json(await colorApi(req, env, s));
-  if (p === '/api/stats' && req.method === 'GET') return json({ ...await statsApi(env, ctx), visits: await visitStats(env) });   // plays y seguidores públicos (Home)
+  if (p === '/api/stats' && req.method === 'GET') return json(await statsApi(env, ctx));   // plays y seguidores públicos (Home)
+  if (p === '/api/visits' && req.method === 'GET') return json(await visitStats(env, url.searchParams.get('tz')));   // visitas de la web (Home)   // plays y seguidores públicos (Home)
   if (p === '/api/me/soundcloud' && req.method === 'POST') {
     if (s.sync || !s.owner) throw new HttpError(403, 'Only owners can set SoundCloud profiles.');
     const sc = await setSoundcloud(env, s.email, (parse(await req.text()) || {}).url);

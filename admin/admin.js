@@ -5583,9 +5583,9 @@
     });   // en el orden del catálogo, como Support (el usuario no quiere las activas delante)
     return list.map(r => { const g = chGateOf(r.id), on = !!g.active; return `
       <button type="button" class="sp-it gt-it${on ? ' is-on' : ''}" data-ch="gate-open" data-gid="${esc(r.id)}">
-        <span class="sp-cv">${imgTag(r.image, 'sp-img')}${on ? '<span class="gt-live">LIVE</span>' : ''}</span>
+        <span class="sp-cv">${imgTag(r.image, 'sp-img')}${on ? '<span class="gt-live">LIVE</span>' : ''}${g.file ? '<span class="gt-mp3" title="MP3 uploaded"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>MP3</span>' : ''}</span>
         <span class="sp-t"><b>${esc(r.title || '')}</b><span>${esc(r.artist || '')}</span></span>
-        <span class="sp-m"><span>${esc(catOf(r))}</span>${on ? `<span class="yes">${chPl(g.downloads || 0, 'download')}</span>` : g.file ? '<span>MP3 ready · off</span>' : '<span>Off</span>'}</span>
+        <span class="sp-m"><span>${esc(catOf(r))}</span>${on ? `<span class="yes">${chPl(g.downloads || 0, 'download')}</span>` : g.file ? '<span class="mp3">MP3 uploaded · off</span>' : '<span>No MP3</span>'}</span>
       </button>`; }).join('') || `<p class="sp-empty">${q ? 'No releases match.' : chainGateF === 'live' ? 'No gate is on.' : 'No releases.'}</p>`;
   }
   // ficha de un gate

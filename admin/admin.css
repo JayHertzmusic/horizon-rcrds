@@ -2264,8 +2264,10 @@ main:has(.sp) { padding-bottom: 0; }
 .gs-v b { color: var(--text); font-weight: 600; }
 .gs-row > input { flex: 1; min-width: 0; height: 34px; }
 .gs-edit { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.gs-edit input { flex: 1; min-width: 60px; height: 34px; }
-.gs-row .sm-txt { flex: 1 0 100%; margin: 0 0 0 62px; }
+.gs-pre { flex: none; color: var(--faint); white-space: nowrap; }
+.gs .gs-edit input { flex: 1; min-width: 0; height: 34px; }
+.gs-edit .btn { flex: none; }
+.gs-row .sm-txt { flex: 0 0 100%; box-sizing: border-box; margin: 0; padding-left: 62px; }
 .gs-open { justify-self: stretch; text-align: center; }
 
 /* Support y Downloads: se baja con la rueda, pero sin barra visible (el usuario no quiere verla) */

@@ -5555,7 +5555,7 @@
     const r = (repo?.releases || []).find(x => x.id === rid); if (!r) return '';
     const g = chGateOf(rid), on = !!g.active, ed = chEdit('gates'), noLink = !r.soundcloud_link;
     const link = chainEditLink === rid
-      ? `<div class="gs-edit ch-link"><span class="slug-pre">${esc(location.host)}/download/</span><input data-ch="link" value="${esc(rid)}" maxlength="40" autocomplete="off" spellcheck="false"><button type="button" class="btn primary sm" data-ch="link-save">Save</button><button type="button" class="btn ghost sm" data-ch="link-cancel">Cancel</button></div>
+      ? `<div class="gs-edit ch-link"><span class="gs-pre">/download/</span><input data-ch="link" value="${esc(rid)}" maxlength="40" autocomplete="off" spellcheck="false"><button type="button" class="btn primary sm" data-ch="link-save">Save</button><button type="button" class="btn ghost sm" data-ch="link-cancel">Cancel</button></div>
         <p class="muted sm-txt">Letters, numbers and “-”. It also changes the release page link. Old links keep working.</p>`
       : `<span class="gs-v">${esc(location.host)}/download/<b>${esc(rid)}</b></span>${can('releases', 'edit') ? '<button type="button" class="link" data-ch="link-edit">Edit</button>' : ''}`;
     return `<div class="gs ch-gate" data-rid="${esc(rid)}">

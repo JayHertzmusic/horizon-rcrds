@@ -720,7 +720,7 @@
     const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return has.length || m.mail
       ? has.map(sec => { const lv = levelOf(m, sec); return `<span class="tp-ch ${lv}" title="${esc(sec.label)}: ${lv === 'edit' ? 'can change things' : 'can only look'}">${navIcon(sec.id)}${esc(sec.label)}</span>`; }).join('') + (m.mail ? `<span class="tp-ch mail" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '')
       : '<span class="tp-none">No access yet</span>'; };
-    const row = (e, nm, pic, col, sub, acc, btns) => `<li class="tp-row tm${btns.includes('edit-member') ? ' click" data-act="edit-member' : ''}" data-email="${esc(e)}">
+    const row = (e, nm, pic, col, sub, acc, btns) => `<li class="tp-row tm${btns.includes('edit-member') ? ' click" data-act="edit-member' : ''}" data-email="${esc(e)}" style="--c:${esc(col)}">
         ${avatar(pic, nm, col)}
         <span class="tp-who"><b class="nm" style="--c:${esc(col)}">${esc(nm)}</b><span>${esc(e)}</span></span>
         <span class="tp-seen">${sub}</span>

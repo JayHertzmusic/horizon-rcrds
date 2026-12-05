@@ -1430,16 +1430,12 @@ html, body, * { scrollbar-width: none; }
    y el nombre en un tono claro de ese color: se lee bien aunque el color sea oscuro) */
 .nm {
   --c: #ffffff;
-  display: inline-flex; align-items: center; width: fit-content; max-width: 100%; justify-self: start; align-self: flex-start;
-  padding: 2px 10px 1px; border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 30%, transparent), color-mix(in srgb, var(--c) 10%, transparent));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 2px 10px color-mix(in srgb, var(--c) 18%, transparent);
-  color: color-mix(in srgb, var(--c) 45%, #ffffff) !important;
-  line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  display: inline-flex; align-items: center; gap: 7px; width: fit-content; max-width: 100%; justify-self: start; align-self: flex-start;
+  padding: 0; border: 0; background: none; box-shadow: none;
+  color: #fff !important; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.nm::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent); }
 .row.lg .nm { justify-self: start; font-size: 13px; }
-.chat-msg .nm { padding: 0 8px; font-size: .92em; }
 
 /* Calendar: varios releases el mismo día en el contador grande (uno por línea, con su número) */
 .cal-hero.is-many .cal-hero-t { margin: 4px 0 2px; display: flex; align-items: center; gap: 8px; }
@@ -2155,3 +2151,5 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .ps-f > span:first-child { margin: 0; line-height: 16px; height: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ps-c .color-dot.big { height: auto; min-height: 40px; }
 .ps-mail .switch { height: auto; }
+/* Team: aro del color de cada persona alrededor de su foto */
+.tp-row .av { outline: 2px solid var(--c, #fff); outline-offset: 2px; }

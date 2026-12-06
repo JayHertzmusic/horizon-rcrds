@@ -6,7 +6,12 @@
 (function () {
   'use strict';
   if (!CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
-  var N = 6, FADE = 56;
+  var N = 6, FADE = 110, SHOW = 160;
+  // borde inferior de la banda: varios pasos para que no se note una línea
+  function fade(c, a) {
+    return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
+      c(a * .3) + ' calc(100% - ' + FADE * .4 + 'px), ' + c(a * .08) + ' calc(100% - ' + FADE * .15 + 'px), ' + c(0) + ')';
+  }
   function blurLayer(px, m) {
     var l = document.createElement('div');
     l.style.cssText = 'position:absolute;inset:0;-webkit-backdrop-filter:blur(' + px + 'px);backdrop-filter:blur(' + px + 'px);-webkit-mask-image:' + m + ';mask-image:' + m;
@@ -34,7 +39,8 @@
   // banda del menú: blur fuerte + oscuro hasta el borde inferior del menú, y se desvanece en FADE px
   var band = document.createElement('div');
   band.className = 'pblur-band';
-  band.appendChild(blurLayer(18, 'linear-gradient(#000 calc(100% - ' + FADE + 'px), transparent)'));
+  band.style.background = fade(function (a) { return 'rgba(6,6,6,' + (a * .86).toFixed(3) + ')'; }, 1);
+  band.appendChild(blurLayer(18, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1)));
   top.appendChild(band);
 
   var nav = document.getElementById('navbar'), last = -1;
@@ -42,7 +48,9 @@
     if (!nav) return;
     var nb = Math.ceil(nav.getBoundingClientRect().bottom), h = Math.max(130, nb + FADE);
     if (nb !== last) { last = nb; top.style.height = h + 'px'; band.style.height = (nb + FADE) + 'px'; }
-    top.classList.toggle('on', scrollY > 40);
+    // aparece y se va a la vez que el scroll (sin animación propia): arriba del todo ya no está
+    var o = Math.max(0, Math.min(1, scrollY / SHOW));
+    band.style.opacity = o; band.style.visibility = o ? 'visible' : 'hidden';
   }
   update();
   addEventListener('scroll', update, { passive: true });

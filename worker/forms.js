@@ -52,11 +52,15 @@ const REPLY_DEFAULTS = {
     body: 'Hi {artist},\n\nThank you for sending us “{track}”. We listened to it and we love it — we would like to release it on HORIZON RCRDS.\n\nWe will get back to you very soon with the next steps.\n\nBest,\nHORIZON RCRDS' },
   reject: { subject: 'Your demo “{track}” — HORIZON RCRDS',
     body: 'Hi {artist},\n\nThank you for sending us “{track}” and for thinking of HORIZON RCRDS. We listened to it carefully, but it is not the right fit for the label at the moment.\n\nPlease keep sending us your music — we would love to hear what you make next.\n\nBest,\nHORIZON RCRDS' },
+  // feedback: no la firmamos tal cual, pero sí con cambios. Cierra la demo; si los hace, la vuelve a mandar por el formulario.
+  feedback: { subject: 'Feedback on your demo “{track}” — HORIZON RCRDS',
+    body: 'Hi {artist},\n\nThank you for sending us “{track}”. We like it, but we would need a few changes before we could sign it:\n\n- \n\nIf you make these changes, please send us the new version through the demo form on our website and we will listen to it again.\n\nBest,\nHORIZON RCRDS' },
 };
+const REPLY_KINDS = ['accept', 'reject', 'feedback'];
 async function replyTemplates(env, fid) {
   const saved = parse((await env.DB.prepare('SELECT value FROM panel_settings WHERE key = ?').bind('reply_tpl_' + fid).first())?.value) || {};
   const out = {};
-  for (const k of ['accept', 'reject']) out[k] = { subject: saved[k]?.subject || REPLY_DEFAULTS[k].subject, body: saved[k]?.body || REPLY_DEFAULTS[k].body };
+  for (const k of REPLY_KINDS) out[k] = { subject: saved[k]?.subject || REPLY_DEFAULTS[k].subject, body: saved[k]?.body || REPLY_DEFAULTS[k].body };
   return out;
 }
 const emailOf = (f, d) => {
@@ -556,7 +560,7 @@ export async function formsApi(req, env, s, url, audit) {
   if (mm[2] === 'replies' && m === 'POST') {
     if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'You can’t change the reply templates.');
     const b = parse(await req.text()) || {}, cur = await replyTemplates(env, f.id), out = {};
-    for (const k of ['accept', 'reject']) out[k] = { subject: clean(b[k]?.subject, 200) || cur[k].subject, body: clean(b[k]?.body, 5000) || cur[k].body };
+    for (const k of REPLY_KINDS) out[k] = { subject: clean(b[k]?.subject, 200) || cur[k].subject, body: clean(b[k]?.body, 5000) || cur[k].body };
     await DB.prepare('INSERT OR REPLACE INTO panel_settings (key, value) VALUES (?, ?)').bind('reply_tpl_' + f.id, JSON.stringify(out)).run();
     await audit(`Changed the reply templates of “${f.title}”`);
     return { ok: true, templates: out };
@@ -564,8 +568,8 @@ export async function formsApi(req, env, s, url, audit) {
   if (mm[2] === 'reply' && mm[3] && m === 'POST') {
     if (s.sync || formLevel(s, f) !== 'edit') throw new FormError(403, 'You can’t reply to responses here.');
     const rid = Number(mm[3]), b = parse(await req.text()) || {};
-    const kind = b.kind === 'accept' ? 'accept' : b.kind === 'reject' ? 'reject' : '';
-    if (!kind) throw new FormError(400, 'Accept or reject?');
+    const kind = REPLY_KINDS.includes(b.kind) ? b.kind : '';
+    if (!kind) throw new FormError(400, 'Accept, reject or feedback?');
     const row = await DB.prepare('SELECT data FROM form_responses WHERE id = ? AND form_id = ?').bind(rid, f.id).first();
     if (!row) throw new FormError(404, 'That response no longer exists.');
     const rd = parse(row.data) || {}, main = emailOf(f, rd);
@@ -604,7 +608,7 @@ export async function formsApi(req, env, s, url, audit) {
       throw new FormError(502, e.message);
     }
     if (made) await DB.prepare('UPDATE form_replies SET body = ? WHERE id = ?').bind(body, replyId).run();
-    await audit(`${kind === 'accept' ? 'Accepted' : 'Rejected'} the response ${await respName(DB, f, rid)} in “${f.title}” (email sent to ${to.join(', ')}${made ? `, with ${made.length} Release Form link${made.length > 1 ? 's' : ''}` : ''})`);
+    await audit(`${kind === 'accept' ? 'Accepted' : kind === 'feedback' ? 'Sent feedback on' : 'Rejected'} the response ${await respName(DB, f, rid)} in “${f.title}” (email sent to ${to.join(', ')}${made ? `, with ${made.length} Release Form link${made.length > 1 ? 's' : ''}` : ''})`);
     return { ok: true, reply: { kind, at: now(), by_name: who }, links: made };
   }
   /* demo aceptada → Release Form: un correo por artista (a su email de la demo) con SU enlace personal, aparte del de aceptación.
@@ -675,7 +679,7 @@ export async function formsApi(req, env, s, url, audit) {
     // cada respuesta lleva su número (#1 = la primera que llegó), como las filas de Google; se puede buscar por él
     const num = /^#?\d{1,6}$/.test(q) ? Number(q.replace('#', '')) : -1;
     // demos: filtrar por estado (pending = sin contestar; accept / reject = la última contestación)
-    const st = url.searchParams.get('status'), stSql = st === 'pending' ? ' AND rk IS NULL' : st === 'accept' ? " AND rk = 'accept'" : st === 'reject' ? " AND rk = 'reject'" : '';
+    const st = url.searchParams.get('status'), stSql = st === 'pending' ? ' AND rk IS NULL' : st === 'accept' ? " AND rk = 'accept'" : st === 'reject' ? " AND rk = 'reject'" : st === 'feedback' ? " AND rk = 'feedback'" : '';
     const base = `WITH t AS (SELECT id, at, data, ROW_NUMBER() OVER (ORDER BY id) AS n, (SELECT x.kind FROM form_replies x WHERE x.response_id = form_responses.id ORDER BY x.id DESC LIMIT 1) AS rk FROM form_responses WHERE form_id = ?) SELECT r.*, ${SEEN_SQL} AS seen FROM t r WHERE id ${asc ? '>' : '<'} ?${stSql}`;
     const tail = ` ORDER BY id ${asc ? 'ASC' : 'DESC'} LIMIT 101`;
     const rows = (q

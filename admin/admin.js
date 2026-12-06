@@ -2423,12 +2423,12 @@
       ${respTabs(f)}
       <div id="resp-list">${respList(f)}</div>`;
   }
-  // demos: All / Pending / Accepted / Rejected
+  // demos: All / Pending / Feedback / Accepted / Rejected
   function respTabs(f) {
     if (!isReplyForm(f) || !f.total) return '';
     const c = formOpen.counts || {}, cur = formOpen.status || '';
     const tab = (st, label, n) => `<button type="button" role="tab" class="${cur === st ? 'on' : ''}" data-act="resp-tab" data-st="${st}">${label}${n != null ? `<span>${n}</span>` : ''}</button>`;
-    return `<div class="ct-tabs resp-tabs" id="resp-tabs" role="tablist">${tab('', 'All', f.total)}${tab('pending', 'Pending', c.pending)}${tab('accept', 'Accepted', c.accept)}${tab('reject', 'Rejected', c.reject)}</div>`;
+    return `<div class="ct-tabs resp-tabs" id="resp-tabs" role="tablist">${tab('', 'All', f.total)}${tab('pending', 'Pending', c.pending)}${tab('feedback', 'Feedback', c.feedback)}${tab('accept', 'Accepted', c.accept)}${tab('reject', 'Rejected', c.reject)}</div>`;
   }
   // Demos: contestar con plantilla (aceptar / rechazar) por correo. Solo en el form de demos y para quien lo puede editar.
   const isReplyForm = f => !!f && /demo/i.test(f.slug || '') && f.fields.some(x => x.type === 'email');
@@ -2458,7 +2458,8 @@
       : row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
   }
   const fillTpl = (txt, f, r) => { const w = respWho(f, r); return String(txt || '').replace(/\{artist\}/gi, w.who || 'there').replace(/\{track\}/gi, w.what || 'your track'); };
-  const replyLabel = rp => rp ? `${rp.kind === 'accept' ? 'Accepted' : 'Rejected'}` : '';
+  const replyLabel = rp => rp ? `${rp.kind === 'accept' ? 'Accepted' : rp.kind === 'feedback' ? 'Feedback' : 'Rejected'}` : '';
+  const replyCls = rp => rp.kind === 'accept' ? 'is-acc' : rp.kind === 'feedback' ? 'is-fb' : 'is-rej';
   async function replyTemplatesFor(f) {
     if (formOpen.tpl?.fid === f.id) return formOpen.tpl.t;
     const r = await api('GET', `/api/forms/${encodeURIComponent(f.id)}/replies`);
@@ -2490,12 +2491,12 @@
   function respItem(f, r, rs, q, qs, own) {
     return `
         <article class="resp${r.seen ? '' : ' is-new'}${respOpen(r, rs) ? ' is-open' : ''}${isReplyForm(f) ? ' is-demo' : ''}" data-resp="${r.id}">
-          <header data-act="resp-toggle" title="Show / hide the answers"><span class="resp-num">#${r.n || ''}</span>${(() => { const w = respWho(f, r); return w.who ? `<span class="resp-who"><b>${mark(esc(w.who), q)}</b>${w.what ? `<span>${mark(esc(w.what), q)}</span>` : ''}</span>` : ''; })()}${r.collab ? `<span class="collab-pill" title="Artist ${r.collab.pos} of ${r.collab.n}">${r.collab.pos}/${r.collab.n} w/${esc((r.collab.with || [r.collab.main]).filter(Boolean).join(' & '))}</span>` : ''}${r.seen ? '' : '<span class="new-pill">New</span>'}${r.reply ? `<span class="reply-pill ${r.reply.kind === 'accept' ? 'is-acc' : 'is-rej'}" title="${esc(replyLabel(r.reply))} by ${esc(r.reply.by_name || '')} · ${esc(fmtDate(r.reply.at))}">${replyLabel(r.reply)}</span>` : ''}<span class="resp-date">${esc(fmtDate(r.at))}</span>${seenByHtml(r)}
+          <header data-act="resp-toggle" title="Show / hide the answers"><span class="resp-num">#${r.n || ''}</span>${(() => { const w = respWho(f, r); return w.who ? `<span class="resp-who"><b>${mark(esc(w.who), q)}</b>${w.what ? `<span>${mark(esc(w.what), q)}</span>` : ''}</span>` : ''; })()}${r.collab ? `<span class="collab-pill" title="Artist ${r.collab.pos} of ${r.collab.n}">${r.collab.pos}/${r.collab.n} w/${esc((r.collab.with || [r.collab.main]).filter(Boolean).join(' & '))}</span>` : ''}${r.seen ? '' : '<span class="new-pill">New</span>'}${r.reply ? `<span class="reply-pill ${replyCls(r.reply)}" title="${esc(replyLabel(r.reply))} by ${esc(r.reply.by_name || '')} · ${esc(fmtDate(r.reply.at))}">${replyLabel(r.reply)}</span>` : ''}<span class="resp-date">${esc(fmtDate(r.at))}</span>${seenByHtml(r)}
             <span class="resp-btns">${preview || !auth.user.owner ? '' : r.seen ? '<button type="button" class="btn ghost sm" data-act="resp-unseen">Mark as new</button>' : '<button type="button" class="btn primary sm" data-act="resp-seen">Mark as seen</button>'}${own ? '<button type="button" class="btn ghost sm" data-act="resp-del">Delete</button>' : ''}</span></header>
           ${respOpen(r, rs) ? `<dl>${respRows(f, r, qs, q)}</dl>` : ''}
           ${respOpen(r, rs) && canReply(f) ? `<div class="resp-reply">
             <span class="muted sm-txt">${r.reply ? `${replyLabel(r.reply)} by ${esc(r.reply.by_name || '')} · ${esc(fmtDate(r.reply.at))} — email sent` : respEmail(f, r) ? `Reply to ${esc(respEmails(f, r).join(', '))}` : 'No email address in this response'}</span>
-            ${r.reply ? (r.reply.kind === 'accept' && rfLinksForm() ? (r.reply.rf ? `<span class="muted sm-txt">Release Form sent by ${esc(r.reply.rf.by_name || '')} · ${esc(fmtDate(r.reply.rf.at))}</span><span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-send" data-again="1" title="Email a new personal link (e.g. if the 30 days ran out)">Send again</button></span>` : '<span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-send" title="Email each artist their own Release Form link">Send Release Form</button></span>') : '') : `<span class="resp-btns"><button type="button" class="btn ghost sm acc-txt" data-act="resp-reply" data-kind="accept" ${respEmail(f, r) ? '' : 'disabled'}>Accept</button><button type="button" class="btn ghost sm danger-txt" data-act="resp-reply" data-kind="reject" ${respEmail(f, r) ? '' : 'disabled'}>Reject</button></span>`}
+            ${r.reply ? (r.reply.kind === 'accept' && rfLinksForm() ? (r.reply.rf ? `<span class="muted sm-txt">Release Form sent by ${esc(r.reply.rf.by_name || '')} · ${esc(fmtDate(r.reply.rf.at))}</span><span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-send" data-again="1" title="Email a new personal link (e.g. if the 30 days ran out)">Send again</button></span>` : '<span class="resp-btns"><button type="button" class="btn ghost sm" data-act="resp-rf-send" title="Email each artist their own Release Form link">Send Release Form</button></span>') : '') : `<span class="resp-btns"><button type="button" class="btn ghost sm acc-txt" data-act="resp-reply" data-kind="accept" ${respEmail(f, r) ? '' : 'disabled'}>Accept</button><button type="button" class="btn ghost sm fb-txt" data-act="resp-reply" data-kind="feedback" title="Ask for changes: the demo is closed; if they make them, they send it again" ${respEmail(f, r) ? '' : 'disabled'}>Feedback</button><button type="button" class="btn ghost sm danger-txt" data-act="resp-reply" data-kind="reject" ${respEmail(f, r) ? '' : 'disabled'}>Reject</button></span>`}
           </div>` : ''}
         </article>`;
   }
@@ -2897,7 +2898,7 @@
     busy = true; btn.disabled = true;
     try {
       if (fm.id === 'reply-tpl') {
-        const r = await api('POST', `/api/forms/${encodeURIComponent(fid)}/replies`, { accept: { subject: d.accept_subject, body: d.accept_body }, reject: { subject: d.reject_subject, body: d.reject_body } });
+        const r = await api('POST', `/api/forms/${encodeURIComponent(fid)}/replies`, { accept: { subject: d.accept_subject, body: d.accept_body }, reject: { subject: d.reject_subject, body: d.reject_body }, feedback: { subject: d.feedback_subject, body: d.feedback_body } });
         formOpen.tpl = { fid, t: r.templates };
         closeSheet(); toast('Templates saved');
       } else {
@@ -2905,7 +2906,7 @@
         const r = await api('POST', `/api/forms/${encodeURIComponent(fid)}/reply/${rid}`, { kind, subject: d.subject, body: d.body });
         const x = formOpen?.id === fid && formOpen.responses.find(y => y.id === rid);
         if (x) x.reply = r.reply;
-        closeSheet(); toast(kind === 'accept' ? 'Acceptance email sent' : 'Rejection email sent');
+        closeSheet(); toast(kind === 'accept' ? 'Acceptance email sent' : kind === 'feedback' ? 'Feedback email sent' : 'Rejection email sent');
         if (formOpen?.id === fid) {
           const c = formOpen.counts || (formOpen.counts = {});
           c.pending = Math.max(0, (c.pending || 0) - 1); c[kind] = (c[kind] || 0) + 1;
@@ -2994,14 +2995,15 @@
       // abre el correo ya escrito con la plantilla (se puede retocar) y se envía con un botón
       const f = formsData.forms.find(x => x.id === formOpen.id), rid = Number(t.closest('[data-resp]').dataset.resp), r = formOpen.responses.find(x => x.id === rid);
       if (!f || !r) return;
-      const kind = t.dataset.kind === 'accept' ? 'accept' : 'reject';
+      const kind = ['accept', 'feedback'].includes(t.dataset.kind) ? t.dataset.kind : 'reject';
       let tpl; try { tpl = (await replyTemplatesFor(f))[kind]; } catch (err) { toast(err.message); return; }
       sheet(`<form id="reply-send" data-rid="${rid}" data-kind="${kind}">
-        <div class="sheet-head"><h2>${kind === 'accept' ? 'Accept demo' : 'Reject demo'}</h2><button type="button" class="btn ghost sm" data-act="sheet-x">Close</button></div>
+        <div class="sheet-head"><h2>${kind === 'accept' ? 'Accept demo' : kind === 'feedback' ? 'Send feedback' : 'Reject demo'}</h2><button type="button" class="btn ghost sm" data-act="sheet-x">Close</button></div>
         <div class="field"><label>To</label><input value="${esc(respEmails(f, r).join(', '))}" readonly></div>
         <div class="field"><label for="rp-subj">Subject</label><input id="rp-subj" name="subject" maxlength="200" value="${esc(fillTpl(tpl.subject, f, r))}"></div>
         <div class="field"><label for="rp-body">Message</label><textarea id="rp-body" name="body" rows="11" maxlength="5000">${esc(fillTpl(tpl.body, f, r))}</textarea></div>
-        <div class="confirm-actions"><button type="submit" class="btn ${kind === 'accept' ? 'primary' : 'danger'}">Send email</button></div>
+        ${kind === 'feedback' ? '<p class="info sm-txt">Write the changes you need. Sending it closes this demo (Feedback); if they make the changes, they send the new version through the demo form.</p>' : ''}
+        <div class="confirm-actions"><button type="submit" class="btn ${kind === 'reject' ? 'danger' : 'primary'}">Send email</button></div>
       </form>`);
     } else if (act === 'resp-rf-send') {
       // a quién va (nombre de la demo, se puede retocar · su email de la demo) y un botón para enviarlo
@@ -3024,7 +3026,7 @@
       sheet(`<form id="reply-tpl">
         <div class="sheet-head"><h2>Reply templates</h2><button type="button" class="btn ghost sm" data-act="sheet-x">Close</button></div>
         <p class="info sm-txt">{artist} and {track} are replaced with each response’s artist and track. You can still edit the email before sending it.</p>
-        ${part('accept', 'Accept')}${part('reject', 'Reject')}
+        ${part('accept', 'Accept')}${part('feedback', 'Feedback')}${part('reject', 'Reject')}
         <div class="confirm-actions"><button type="submit" class="btn primary">Save templates</button></div>
       </form>`);
     } else if (act === 'resp-tab') {

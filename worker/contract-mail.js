@@ -24,7 +24,8 @@ function layout(title, body, button) {
 </table></td></tr></table></center>
 </body></html>`;
 }
-const textOf = html => html.replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
+// versión en texto: un enlace con otro texto (p. ej. «demo form») lleva su dirección entre paréntesis
+const textOf = html => html.replace(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g, (m, h, t) => !t.trim() || h.includes(t.trim()) ? t : `${t} (${h})`).replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
 // nombre del contrato en su propia línea, debajo de la frase
 const docTitle = t => `<div style="margin:10px 0 2px;font-size:17px;line-height:1.4;font-weight:700;color:#111111">${esc(t)}</div>`;
 // nombre del contrato en los correos: «HORIZON RCRDS RELEASE CONTRACT | Artista 1 & Artista 2 - Track»
@@ -71,8 +72,15 @@ export const sendHtml = (env, msg) => send(env, msg);
 
 // respuesta a una demo (aceptada / rechazada): sale de demos@, y si el artista contesta llega al correo de Horizon
 export function demoReplyMail(env, to, subject, text) {
-  const body = esc(text).replace(/https?:\/\/[^\s<>&"]+/g, u => `<a href="${u}" style="color:#111111;word-break:break-all">${u}</a>`).replace(/\r?\n/g, '<br>');
-  return send(env, { to, from: env.DEMO_FROM || 'demos@horizonrcrds.com', subject, html: layout(esc(subject), body, null) });
+  let body = esc(text).replace(/https?:\/\/[^\s<>&"]+/g, u => `<a href="${u}" style="color:#111111;word-break:break-all">${u}</a>`);
+  // «demo form» (la primera vez que sale, fuera de un enlace) lleva al formulario de demos de la web
+  body = body.replace(/(<a\b[^>]*>.*?<\/a>)|\b(demo form)\b/i, (m, a, t) => a || `<a href="${SITE}/forms/demo-submission" style="color:#111111;font-weight:700">${t}</a>`);
+  body = body.replace(/\r?\n/g, '<br>');
+  // título: el asunto sin « — HORIZON RCRDS» al final (así cabe en una línea); el nombre va debajo, pequeño
+  const main = String(subject).replace(/\s*[—–-]\s*HORIZON RCRDS\s*$/i, '');
+  const title = main !== subject ? `${esc(main)}
+<div style="margin-top:6px;font-size:12px;font-weight:400;letter-spacing:4px;color:#6b7280">HORIZON RCRDS</div>` : esc(subject);
+  return send(env, { to, from: env.DEMO_FROM || 'demos@horizonrcrds.com', subject, html: layout(title, body, null) });
 }
 
 // código para entrar al panel con el email (para quien no usa Google)

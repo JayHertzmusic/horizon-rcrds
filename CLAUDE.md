@@ -1,0 +1,25 @@
+# HORIZON RCRDS — web (horizonrcrds.com)
+
+Responder siempre en español. Web + panel en un Cloudflare Worker (`horizon-web`, cuenta Horizon Records), D1 `horizon-web` (binding `DB`), KV `FILES`, Workers AI, Email. Sin framework ni npm propio.
+
+## Publicar
+- `node worker/wrangler.mjs deploy` — usa wrangler y la sesión de Cloudflare de la carpeta del bot (`D:/HORIZON/HRZ - DISCORD BOT/.wrangler-home`). No usar otro wrangler ni otra sesión.
+- Local: `node worker/wrangler.mjs dev --port 8787` (preview "horizon-cloudflare" en `.claude/launch.json`).
+- El build (`worker/build.mjs`) genera `worker/static-files.json` solo; no editarlo.
+- Git: `main`, remoto `JayHertzmusic/horizon-rcrds`. GitHub Actions hace commits de backup cada 3 h → `git pull --rebase` antes de push. Mensajes de commit en inglés, describiendo el cambio visible ("Sección → qué cambia").
+
+## Dónde está cada cosa
+- Web pública: `index.html` (portada), `catalogue.html`, `release.html`, `download.html` (gates), `stream.html`, `form.html`, `sign.html`+`sign.js` (firma de contratos), `404.html`, `privacy.html`.
+- Panel: `/admin` (owners, secreto `OWNER_EMAILS`) y `/team` (equipo, por roles) comparten `admin/admin.js`, `admin/admin.css`, `admin/stream.js|css`.
+- Servidor `worker/`: `index.js` (rutas `/api/*`, sesiones, roles, `SECTIONS`, datos de la web), y un módulo por sección: `forms.js`, `contracts.js`+`contract-mail.js`+`gdocs.js`, `calendar.js`, `chain.js` (Gates/download gates), `stream.js`, `tracks.js`, `mail.js`+`inbound.js`+`release-mails.js`, `visits.js`+`stats.js`. Cada módulo crea sus tablas con `CREATE TABLE IF NOT EXISTS` (constante `*_SCHEMA`).
+- Datos de la web (`releases.json`, `mixtapes.json`, `playlists.json`, `sync-ignore.json`) viven en D1; los archivos del repo son solo backup.
+- Sync SoundCloud/YouTube: `.github/workflows/soundcloud-sync.yml` → `scripts/sync-soundcloud.mjs` + `scripts/cloud-sync.mjs`.
+- No se publican (`.assetsignore`): `worker/`, `scripts/`, `private/`, `propuestas/`, `*.md`, los JSON de datos.
+
+## Reglas al tocar código
+- `admin/admin.js` (~500 KB) e `index.html` (~140 KB) son enormes: buscar con Grep y leer solo el trozo necesario, nunca enteros.
+- Al cambiar un archivo del panel, subir su `?v=` en `admin/index.html` **y** `team/index.html`.
+- Tras tocar `admin/admin.css`: `node scripts/light-theme.mjs` (regenera `admin/light.css`, no editar a mano) y subir `?v=` de `light.css`.
+- Sección nueva del panel: añadirla a `SECTIONS` en `worker/index.js` (aparece sola en Roles).
+- `.dev.vars` y `private/` tienen secretos: no leerlos ni copiarlos.
+- `admin/LEEME.md` está parcialmente desfasado (la parte de GitHub Pages ya no aplica).

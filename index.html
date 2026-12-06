@@ -154,6 +154,10 @@
     }
     html.has-pblur #navbar.scrolled .nav-link { color: #c3c8d0; }
     html.has-pblur #navbar.scrolled .nav-link:hover { color: #fff; }
+    /* sección actual: texto claro teñido del color del release (nunca oscuro) y la raya de debajo puesta */
+    #navbar .nav-link.is-active, html.has-pblur #navbar .nav-link.is-active { color: #fff; color: color-mix(in srgb, var(--accent-color) 45%, #fff);
+      text-shadow: 0 0 14px rgba(var(--accent-color-rgb), .45); }
+    #navbar .nav-link.is-active::after { right: 0; }
     .nav-link {
       position: relative;
       font-family: 'Barlow', sans-serif; font-weight: 600;
@@ -1093,7 +1097,7 @@
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
   <script src="./assets/smooth-scroll.js?v=2" defer></script>
   <script src="./bg-fx.js?v=3" defer></script>
-  <script src="./pblur.js?v=4" defer></script>
+  <script src="./pblur.js?v=5" defer></script>
   <script src="/notice.js?v=2" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 <!-- el formulario de demos se prepara en cuanto el ratón se acerca al botón (o el dedo lo toca): al pulsar, aparece al instante -->
@@ -1523,6 +1527,35 @@ const navbar = document.getElementById('navbar');
 window.addEventListener('scroll', () => {
   navbar.classList.toggle('scrolled', window.scrollY > 40);
 }, { passive: true });
+
+/* Sección actual: su enlace del menú se ilumina (escritorio y móvil). Cuenta la última sección cuyo
+   principio ya ha pasado del 35 % de la pantalla; al final de la página, Contact. Las ocultas no cuentan. */
+(() => {
+  const ids = ['home', 'releases', 'radio', 'demos', 'playlists', 'contact'];
+  let cur = '', raf = 0;
+  function spy() {
+    raf = 0;
+    const line = innerHeight * 0.35;
+    let id = 'home';
+    for (const s of ids) {
+      const el = document.getElementById(s);
+      if (el && !el.hidden && el.getClientRects().length && el.getBoundingClientRect().top <= line) id = s;
+    }
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = 'contact';
+    if (id === cur) return;
+    cur = id;
+    document.querySelectorAll('#navbar .nav-link').forEach(a => {
+      const on = a.getAttribute('href') === '#' + id;
+      a.classList.toggle('is-active', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+  }
+  const queue = () => { if (!raf) raf = requestAnimationFrame(spy); };
+  addEventListener('scroll', queue, { passive: true });
+  addEventListener('resize', queue);
+  addEventListener('load', queue);
+  spy();
+})();
 
 /* ════════════════════════════════════════════════
    MOBILE NAV

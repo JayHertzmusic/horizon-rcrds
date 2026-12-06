@@ -40,7 +40,9 @@
   // intuyendo los colores de detrás) hasta el borde inferior del menú; se desvanece en FADE px
   var band = document.createElement('div');
   band.className = 'pblur-band';
-  band.style.background = fade(function (a) { return 'rgba(6,6,6,' + (a * .6).toFixed(3) + ')'; }, 1);
+  // encima del oscuro, un toque del color del release (--accent-color-rgb: cambia solo con cada release)
+  band.style.background = fade(function (a) { return 'rgba(var(--accent-color-rgb, 255, 255, 255),' + (a * .1).toFixed(3) + ')'; }, 1) + ', ' +
+    fade(function (a) { return 'rgba(6,6,6,' + (a * .6).toFixed(3) + ')'; }, 1);
   band.appendChild(blurLayer(28, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1), ' saturate(150%)'));
   top.appendChild(band);
 

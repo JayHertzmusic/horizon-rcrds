@@ -31,7 +31,7 @@
   let toastTimer = 0, titleReq = 0;
   let scWidget = null, ytPlayer = null, dbAudio = null, playingEl = null;
   let volume = 80, volBeforeMute = 80;
-  const scCache = new Map(), ytTitles = new Map();
+  const scCache = new Map(), ytTitles = new Map(), spCache = new Map(), drTitles = new Map(), drRaw = new Map();
   const el = {};
 
   /* ---------------- servidor ---------------- */
@@ -81,7 +81,12 @@
   const hostOf = u => { const x = normUrl(u); return x ? x.hostname.replace(/^www\./, '') : null; };
   const isSC = h => h === 'soundcloud.com' || h === 'on.soundcloud.com' || h === 'm.soundcloud.com';
   const isYT = h => h === 'youtube.com' || h === 'youtu.be' || h === 'music.youtube.com' || h === 'm.youtube.com';
-  const canTitle = h => isSC(h) || isYT(h) || h === 'dropbox.com';
+  const canTitle = h => isSC(h) || isYT(h) || h === 'dropbox.com' || h === 'open.spotify.com' || h === 'drive.google.com';
+  // id del archivo de un enlace de Google Drive (…/file/d/ID/… o …?id=ID)
+  function driveId(u) {
+    const m = u.pathname.match(/^\/(?:u\/\d+\/)?file\/d\/([\w-]+)/), id = m ? m[1] : u.searchParams.get('id');
+    return id && /^[\w-]{10,100}$/.test(id) ? id : null;
+  }
   const scColor = () => (getComputedStyle(root).getPropertyValue('--s-acc').trim().match(/^#([0-9a-f]{6})$/i) || [, 'ffffff'])[1];
   function embedInfo(link, host) {
     if (!host) return null;
@@ -98,12 +103,13 @@
       return { type: 'yt', src: `https://www.youtube.com/embed/${id}?enablejsapi=1&origin=${encodeURIComponent(location.origin)}` };
     }
     if (host === 'open.spotify.com') {
-      const m = u.pathname.match(/^\/(?:intl-[a-z]{2}\/)?(track|album|playlist|artist|show|episode)\/([a-zA-Z0-9]{22})/);
-      return m ? { type: 'sp', src: `https://open.spotify.com/embed/${m[1]}/${m[2]}` } : null;
+      const m = u.pathname.match(/^\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(track|album|playlist|artist|show|episode)\/([a-zA-Z0-9]{22})/);
+      // la altura de Spotify: 152 (un track / episodio) o 352 (álbum, playlist…)
+      return m ? { type: 'sp', src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`, abs: `https://open.spotify.com/${m[1]}/${m[2]}`, h: m[1] === 'track' || m[1] === 'episode' ? 152 : 352 } : null;
     }
     if (host === 'drive.google.com') {
-      const m = u.pathname.match(/^\/(?:u\/\d+\/)?file\/d\/([\w-]+)/), id = m ? m[1] : u.searchParams.get('id');
-      return id && /^[\w-]+$/.test(id) ? { type: 'dr', src: `https://drive.google.com/file/d/${id}/preview` } : null;
+      const id = driveId(u);
+      return id ? { type: 'dr', id, src: `https://drive.google.com/file/d/${id}/preview` } : null;
     }
     // Dropbox: el archivo de verdad está en dl.dropboxusercontent.com (www.dropbox.com da una página, no el audio)
     if (host === 'dropbox.com') {
@@ -123,9 +129,26 @@
     }
     return c;
   }
+  async function spOembed(abs) {
+    let c = spCache.get(abs);
+    if (!c) {
+      const r = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(abs)}`);
+      if (!r.ok) throw new Error('oEmbed ' + r.status);
+      const d = await r.json();
+      c = { title: d.title || null, h: Number(d.height) || 0 }; spCache.set(abs, c);
+    }
+    return c;
+  }
   async function trackTitle(link) {
     const host = hostOf(link), u = normUrl(link), abs = u ? u.toString() : link;
     try {
+      if (host === 'open.spotify.com') { const i = embedInfo(link, host); return i ? (await spOembed(i.abs)).title : null; }
+      if (host === 'drive.google.com') {
+        const id = u && driveId(u); if (!id) return null;
+        if (!drTitles.has(id)) drTitles.set(id, ctx.api('GET', '/api/stream/title?drive=' + encodeURIComponent(id)).then(r => { drRaw.set(id, r.title || ''); return r.title || null; }).catch(() => { drTitles.delete(id); return null; }));
+        const t = await drTitles.get(id);
+        return t ? t.replace(/\.(mp3|wav|m4a|aac|flac|ogg|opus|aiff?)$/i, '') : null;
+      }
       if (host === 'dropbox.com') { const last = u?.pathname.split('/').pop(); if (!last) return null; try { return decodeURIComponent(last); } catch { return last; } }
       if (isSC(host)) return (await scOembed(abs)).title;
       if (isYT(host)) {
@@ -136,8 +159,8 @@
     } catch { /* se queda el dominio */ }
     return null;
   }
-  // «Track by Artist» → «Track» (el nombre ya sale encima)
-  function noBy(t) { if (!t) return t; const i = t.toLowerCase().lastIndexOf(' by '); return i < 0 ? t : (t.slice(0, i).trim() || t); }
+  // «Track by Artist» → «Track» (el nombre ya sale encima; solo SoundCloud lo pone así)
+  function noBy(t, link) { if (!t || !isSC(hostOf(link))) return t; const i = t.toLowerCase().lastIndexOf(' by '); return i < 0 ? t : (t.slice(0, i).trim() || t); }
 
   /* ---------------- reproductores ---------------- */
   let scApi = null, ytApi = null;
@@ -175,6 +198,7 @@
   async function renderEmbed(s) {
     const link = s.link || '', host = hostOf(link), info = embedInfo(link, host), w = el.embed;
     w.className = 'hzs-embed';
+    el.vol.classList.remove('is-na'); el.vol.title = '';
     if (ytPlayer?.destroy) { try { ytPlayer.destroy(); } catch { /* nada */ } }
     scWidget = null; ytPlayer = null; dbAudio = null; playingEl = null;
     const href = normUrl(link)?.toString() || '';
@@ -202,6 +226,24 @@
         wg.bind(SC.Widget.Events.PAUSE, () => { if (playingEl === iframe) playingEl = null; });
         wg.bind(SC.Widget.Events.FINISH, () => { if (playingEl === iframe) playingEl = null; });
       } catch { /* el reproductor funciona igual, sin volumen del panel */ }
+      return;
+    }
+    // Spotify: su reproductor tal cual, a su altura y sin marco (su volumen es el suyo: el del panel no le llega)
+    if (info.type === 'sp') {
+      w.classList.add('sp', 'bare');
+      el.vol.classList.add('is-na'); el.vol.title = 'Spotify uses its own volume';
+      const h = spCache.get(info.abs)?.h || info.h;
+      w.innerHTML = `<iframe src="${esc(info.src)}" style="height:${h}px" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="Spotify player"></iframe>`;
+      spOembed(info.abs).then(c => { const f = w.querySelector('iframe'); if (selId === s.id && f && c.h) f.style.height = c.h + 'px'; }).catch(() => {});
+      return;
+    }
+    // Google Drive: su vista previa a la altura de su reproductor de audio, sin marco (un vídeo, en 16:9).
+    // (el archivo directo no vale: Drive no deja que otra web lo cargue en un <audio>)
+    if (info.type === 'dr') {
+      w.classList.add('dr', 'bare');
+      el.vol.classList.add('is-na'); el.vol.title = 'Google Drive uses its own volume';
+      w.innerHTML = `<iframe src="${esc(info.src)}" allow="autoplay; fullscreen" title="Google Drive player"></iframe>`;
+      trackTitle(link).then(t => { if (selId === s.id && /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(drRaw.get(info.id) || '')) w.classList.add('vid'); });
       return;
     }
     if (info.type === 'db') {
@@ -242,7 +284,7 @@
     else {
       el.list.innerHTML = items.map((s, i) => `<button type="button" class="hzs-item${s.id === selId ? ' active' : ''}" data-id="${esc(s.id)}">
         <span class="hzs-item-num">${i + 1}</span><span class="hzs-item-txt"><span class="hzs-item-name">${esc(s.name || 'Unnamed')}</span><span class="hzs-item-sub" data-sub="${esc(s.id)}">${esc(hostOf(s.link) || 'invalid link')}</span></span></button>`).join('');
-      for (const s of items) if (canTitle(hostOf(s.link))) trackTitle(s.link).then(t => { const x = el.list.querySelector(`[data-sub="${CSS.escape(s.id)}"]`); if (t && x) x.textContent = noBy(t); });
+      for (const s of items) if (canTitle(hostOf(s.link))) trackTitle(s.link).then(t => { const x = el.list.querySelector(`[data-sub="${CSS.escape(s.id)}"]`); if (t && x) x.textContent = noBy(t, s.link); });
     }
     renderSelected();
   }
@@ -251,7 +293,7 @@
     if (pending && selId === pendingId) return;   // (una acción a medias: no se vuelve a pintar la tarjeta)
     const s = all.find(x => x.id === selId && (x.status || 'new') === 'new');
     if (!s) {
-      if (lastRendered) { pauseAll(); el.embed.innerHTML = ''; }
+      if (lastRendered) { pauseAll(); el.embed.innerHTML = ''; el.embed.className = 'hzs-embed'; el.vol.classList.remove('is-na'); el.vol.title = ''; }
       el.card.hidden = true; el.empty.hidden = !loaded; lastRendered = null; return;
     }
     el.empty.hidden = true; el.card.hidden = false;
@@ -266,7 +308,7 @@
     if (isNew) {
       const id = ++titleReq, host = hostOf(s.link);
       el.title.textContent = canTitle(host) ? 'Loading title…' : (host || 'Untitled');
-      if (canTitle(host)) trackTitle(s.link).then(t => { if (id === titleReq) el.title.textContent = noBy(t) || host || 'Untitled'; });
+      if (canTitle(host)) trackTitle(s.link).then(t => { if (id === titleReq) el.title.textContent = noBy(t, s.link) || host || 'Untitled'; });
       renderEmbed(s);
     }
   }
@@ -335,7 +377,7 @@
     if (!items.length) { el.histRows.innerHTML = '<p class="hzs-hist-empty">Nothing marked as listened yet.</p>'; return; }
     el.histRows.innerHTML = items.map(s => `<div class="hzs-hist-row"><div class="hzs-hist-txt"><div class="hzs-hist-name">${esc(s.name || 'Unnamed')}</div><div class="hzs-hist-sub" data-hsub="${esc(s.id)}">${esc(hostOf(s.link) || 'invalid link')}</div></div>
       <button type="button" class="hzs-pill" data-restore="${esc(s.id)}">Restore</button></div>`).join('');
-    for (const s of items) if (canTitle(hostOf(s.link))) trackTitle(s.link).then(t => { const x = el.histRows.querySelector(`[data-hsub="${CSS.escape(s.id)}"]`); if (t && x) x.textContent = noBy(t); });
+    for (const s of items) if (canTitle(hostOf(s.link))) trackTitle(s.link).then(t => { const x = el.histRows.querySelector(`[data-hsub="${CSS.escape(s.id)}"]`); if (t && x) x.textContent = noBy(t, s.link); });
   }
   function openModal(m) { m.classList.add('open'); m.querySelector('.hzs-modal-x').focus(); }
   function closeModal(m) { m.classList.remove('open'); }

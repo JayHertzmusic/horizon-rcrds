@@ -76,6 +76,28 @@ export async function streamPublic(req, env) {
   return { ok: true };
 }
 
+const driveNames = new Map();
+const unHtml = s => s.replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos);/gi, (m, e) => {
+  const k = e.toLowerCase(); if (k[0] === '#') { const n = k[1] === 'x' ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); return n ? String.fromCodePoint(n) : m; }
+  return { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[k] ?? m;
+});
+async function driveName(id) {
+  if (driveNames.has(id)) return driveNames.get(id);
+  let name = null;
+  try {
+    const r = await fetch(`https://drive.google.com/file/d/${id}/view`, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; HorizonSite/1.0)', 'accept-language': 'en' }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) {
+      const h = (await r.text()).slice(0, 300000);
+      const raw = (h.match(/<meta property="og:title" content="([^"]*)"/) || h.match(/<title>([^<]*?)(?: - Google Drive)?<\/title>/) || [])[1];
+      const t = raw ? line(unHtml(raw), 200) : '';
+      if (t && !/^(google drive|sign in|meet google drive)/i.test(t)) name = t;
+    }
+  } catch { /* sin nombre */ }
+  if (driveNames.size > 500) driveNames.clear();
+  driveNames.set(id, name);
+  return name;
+}
+
 /* ---------------- Panel → Stream ---------------- */
 // can(act): permiso del rol en «Stream» (los owners siempre)
 export async function streamApi(req, env, s, url, can, audit, ctx) {
@@ -88,6 +110,13 @@ export async function streamApi(req, env, s, url, can, audit, ctx) {
     if (url.searchParams.get('v') && Number(url.searchParams.get('v')) === st.v) return { same: true, ...st };
     const r = await env.DB.prepare("SELECT id, name, link, note, status, submitted_at, listened_at, restored_at FROM stream_subs WHERE status <> 'deleted' ORDER BY submitted_at").all();
     return { ...st, items: r.results };
+  }
+  // nombre del archivo de un enlace de Google Drive (Drive no deja leerlo desde el navegador)
+  if (p === '/api/stream/title' && req.method === 'GET') {
+    need('view');
+    const id = String(url.searchParams.get('drive') || '');
+    if (!/^[\w-]{10,100}$/.test(id)) throw new StreamError(400, 'Unknown link.');
+    return { title: await driveName(id) };
   }
   need('edit');
   const b = await req.json().catch(() => ({}));

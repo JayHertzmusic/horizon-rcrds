@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (!CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
-  var N = 6, FADE = 110, SHOW = 160;
+  var N = 6, FADE = 40, SHOW = 220;
   // borde inferior de la banda: varios pasos para que no se note una línea
   function fade(c, a) {
     return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
@@ -41,19 +41,24 @@
   var band = document.createElement('div');
   band.className = 'pblur-band';
   // encima del oscuro, un toque del color del release (--accent-color-rgb: cambia solo con cada release)
-  band.style.background = fade(function (a) { return 'rgba(var(--accent-color-rgb, 255, 255, 255),' + (a * .1).toFixed(3) + ')'; }, 1) + ', ' +
-    fade(function (a) { return 'rgba(6,6,6,' + (a * .6).toFixed(3) + ')'; }, 1);
-  band.appendChild(blurLayer(28, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1), ' saturate(150%)'));
+  // Nada de opacity en la banda: con opacity < 1 el navegador no aplica el backdrop-filter de dentro y el blur
+  // entraba de golpe al llegar a 1. Lo que crece con el scroll es --o (0 → 1): el oscuro, el color y la fuerza del blur.
+  band.style.background = fade(function (a) { return 'rgba(var(--accent-color-rgb, 255, 255, 255), calc(' + (a * .1).toFixed(3) + ' * var(--o, 0)))'; }, 1) + ', ' +
+    fade(function (a) { return 'rgba(6, 6, 6, calc(' + (a * .6).toFixed(3) + ' * var(--o, 0)))'; }, 1);
+  var glass = blurLayer(0, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1));
+  var gf = 'blur(calc(22px * var(--o, 0))) saturate(calc(1 + .5 * var(--o, 0)))';
+  glass.style.backdropFilter = gf; glass.style.webkitBackdropFilter = gf;
+  band.appendChild(glass);
   top.appendChild(band);
 
   var nav = document.getElementById('navbar'), last = -1;
   function update() {
     if (!nav) return;
-    var nb = Math.ceil(nav.getBoundingClientRect().bottom), h = Math.max(130, nb + FADE);
-    if (nb !== last) { last = nb; top.style.height = h + 'px'; band.style.height = (nb + FADE) + 'px'; }
-    // aparece y se va a la vez que el scroll (sin animación propia): arriba del todo ya no está
-    var o = Math.max(0, Math.min(1, scrollY / SHOW));
-    band.style.opacity = o; band.style.visibility = o ? 'visible' : 'hidden';
+    var nb = Math.ceil(nav.getBoundingClientRect().bottom), h = nb + FADE;
+    if (nb !== last) { last = nb; top.style.height = h + 'px'; band.style.height = h + 'px'; }
+    // aparece y se va a la vez que el scroll (sin animación propia), con entrada y salida suaves; arriba del todo ya no está
+    var t = Math.max(0, Math.min(1, scrollY / SHOW)), o = t * t * (3 - 2 * t);
+    band.style.setProperty('--o', o.toFixed(3)); band.style.visibility = o ? 'visible' : 'hidden';
   }
   update();
   addEventListener('scroll', update, { passive: true });

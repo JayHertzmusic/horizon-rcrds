@@ -141,6 +141,19 @@
     html.has-pblur #navbar.scrolled { background: transparent; border-bottom-color: transparent; }
     /* al bajar: banda oscura y desenfocada detrás de todo el menú (pblur.js le da el alto) */
     .pblur-band { position: absolute; top: 0; left: 0; right: 0; opacity: 0; visibility: hidden; }
+    /* al bajar, el menú se encoge (menos alto → la banda tapa menos). "html #navbar" gana a la transición de notice.js */
+    html #navbar { transition: top .45s cubic-bezier(.2,.8,.2,1), padding .35s ease, background .4s; }
+    #nav-logo { transition: filter .5s ease, height .35s ease !important; }
+    @media (min-width: 768px) {
+      #navbar.scrolled { padding-top: 9px; padding-bottom: 9px; }
+      #navbar.scrolled #nav-logo { height: 38px !important; }
+    }
+    @media (max-width: 767px) {
+      #navbar.scrolled { padding-top: 6px; padding-bottom: 6px; }
+      #navbar.scrolled #nav-logo { height: 36px !important; }
+    }
+    html.has-pblur #navbar.scrolled .nav-link { color: #c3c8d0; }
+    html.has-pblur #navbar.scrolled .nav-link:hover { color: #fff; }
     .nav-link {
       position: relative;
       font-family: 'Barlow', sans-serif; font-weight: 600;
@@ -1080,7 +1093,7 @@
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
   <script src="./assets/smooth-scroll.js?v=2" defer></script>
   <script src="./bg-fx.js?v=3" defer></script>
-  <script src="./pblur.js?v=3" defer></script>
+  <script src="./pblur.js?v=4" defer></script>
   <script src="/notice.js?v=2" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 <!-- el formulario de demos se prepara en cuanto el ratón se acerca al botón (o el dedo lo toca): al pulsar, aparece al instante -->

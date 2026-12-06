@@ -12,9 +12,9 @@
     return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
       c(a * .3) + ' calc(100% - ' + FADE * .4 + 'px), ' + c(a * .08) + ' calc(100% - ' + FADE * .15 + 'px), ' + c(0) + ')';
   }
-  function blurLayer(px, m) {
-    var l = document.createElement('div');
-    l.style.cssText = 'position:absolute;inset:0;-webkit-backdrop-filter:blur(' + px + 'px);backdrop-filter:blur(' + px + 'px);-webkit-mask-image:' + m + ';mask-image:' + m;
+  function blurLayer(px, m, extra) {
+    var l = document.createElement('div'), f = 'blur(' + px + 'px)' + (extra || '');
+    l.style.cssText = 'position:absolute;inset:0;-webkit-backdrop-filter:' + f + ';backdrop-filter:' + f + ';-webkit-mask-image:' + m + ';mask-image:' + m;
     return l;
   }
   function make(pos, h) {
@@ -36,11 +36,12 @@
   var top = make('top', 130);
   make('bottom', 90);
 
-  // banda del menú: blur fuerte + oscuro hasta el borde inferior del menú, y se desvanece en FADE px
+  // banda del menú, tipo cristal esmerilado: blur fuerte con algo más de color y un oscuro medio (se siguen
+  // intuyendo los colores de detrás) hasta el borde inferior del menú; se desvanece en FADE px
   var band = document.createElement('div');
   band.className = 'pblur-band';
-  band.style.background = fade(function (a) { return 'rgba(6,6,6,' + (a * .86).toFixed(3) + ')'; }, 1);
-  band.appendChild(blurLayer(18, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1)));
+  band.style.background = fade(function (a) { return 'rgba(6,6,6,' + (a * .6).toFixed(3) + ')'; }, 1);
+  band.appendChild(blurLayer(28, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1), ' saturate(150%)'));
   top.appendChild(band);
 
   var nav = document.getElementById('navbar'), last = -1;

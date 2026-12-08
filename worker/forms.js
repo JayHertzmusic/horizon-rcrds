@@ -178,7 +178,14 @@ async function linkGoogle(DB, f, g) {
   await DB.prepare('UPDATE forms SET google = ? WHERE id = ?').bind(JSON.stringify(google), f.id).run();
   return { matched: Object.keys(map).length, notInWeb: missing, notInGoogle: fields.filter(x => !map[x.id]).map(x => x.label.slice(0, 80)) };
 }
-const okSecret = (env, s) => !!env.GFORM_SECRET && typeof s === 'string' && s.length === env.GFORM_SECRET.length && s === env.GFORM_SECRET;
+// comparación en tiempo constante: no corta antes por longitud ni por ===, para no filtrar el secreto por el tiempo de respuesta
+const okSecret = (env, s) => {
+  const secret = env.GFORM_SECRET;
+  if (!secret || typeof s !== 'string') return false;
+  let diff = s.length ^ secret.length;
+  for (let i = 0; i < s.length; i++) diff |= s.charCodeAt(i) ^ secret.charCodeAt(i % secret.length);
+  return diff === 0;
+};
 
 export async function gformHook(req, env, url) {
   const DB = env.DB, b = parse(await req.text()) || {};

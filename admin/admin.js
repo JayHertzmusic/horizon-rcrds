@@ -2335,6 +2335,12 @@
         if (view === 'log' && !$('#sheet')?.open) loadLog(false);
         done.audit = r.audit;
       }
+      // otra persona del equipo contestó una demo (accept/reject/feedback) o envió un Release Form: si tienes abiertas
+      // las respuestas de un formulario, se refrescan solas (la demo pasa a su pestaña y desaparecen los botones)
+      if (r.rep !== done.rep) {
+        if (view === 'forms' && formOpen?.mode === 'responses' && !$('#sheet')?.open) await searchResponses();
+        done.rep = r.rep;
+      }
       if (r.v !== done.v && repo && !busy && !editing && !isDirty()) {
         repo = await loadRepo();
         done.v = r.v;
@@ -2916,7 +2922,12 @@
           const tabs = $('#resp-tabs'); if (f && tabs) tabs.outerHTML = respTabs(f);
         }
       }
-    } catch (err) { if (err.status === 401) { busy = false; logout(err.message); return; } toast(err.message); }
+    } catch (err) {
+      if (err.status === 401) { busy = false; logout(err.message); return; }
+      toast(err.message);
+      // otra persona contestó esta demo mientras tanto (el servidor no manda dos correos): se cierra y se corrige la vista sola
+      if (err.status === 409 && fm.id === 'reply-send') { closeSheet(); if (formOpen?.id === fid && formOpen.mode === 'responses') searchResponses(); }
+    }
     finally { busy = false; btn.disabled = false; }
   });
   async function formAction(fn, ok) {

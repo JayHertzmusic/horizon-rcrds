@@ -792,15 +792,18 @@ async function api(req, env, p, ctx) {
   if (p === '/api/live' && req.method === 'GET') {
     const DB = env.DB;
     // una sola pregunta para todo: el panel solo pide lo demás (contratos…) cuando cambia su huella
-    const [v, a, m, c, un] = await Promise.all([
+    const [v, a, m, c, un, rp] = await Promise.all([
       DB.prepare("SELECT v FROM site_meta WHERE k = 'version'").first(),
       DB.prepare('SELECT MAX(id) id FROM panel_audit').first(),
       DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(added_at, 0)) a, GROUP_CONCAT(COALESCE(perms, '') || COALESCE(forms, '') || COALESCE(color, '') || COALESCE(label, ''), ',') r FROM panel_members").first(),
       DB.prepare(`SELECT (SELECT COUNT(*) || '|' || COALESCE(MAX(updated_at), 0) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(SUM(length(drive_url)), 0) || '|' || COALESCE(SUM(length(status)), 0) FROM contracts) || '|' ||
         (SELECT COUNT(*) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(MAX(emailed_at), 0) || '|' || COALESCE(SUM(fails), 0) || '|' || COALESCE(SUM(length(COALESCE(email, '')) + length(COALESCE(label, ''))), 0) FROM contract_signers) AS f`).first().catch(() => null),
       s.sync ? null : formsUnseen(env, s).catch(() => null),
+      // huella de las contestaciones (accept/reject/feedback) y Release Forms enviados: cambia cuando alguien del equipo
+      // contesta una demo, para que los demás lo vean sin recargar (las respuestas nuevas ya van por «unseen»)
+      DB.prepare("SELECT (SELECT COUNT(*) || '|' || COALESCE(MAX(id), 0) || '|' || COALESCE(MAX(at), 0) FROM form_replies) || '|' || (SELECT COUNT(*) || '|' || COALESCE(MAX(at), 0) FROM demo_rf_sent) AS f").first().catch(() => null),
     ]);
-    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un });
+    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un, rep: rp?.f || '' });
   }
   if (p === '/api/data' && req.method === 'GET') {
     if (!s.sync && !anyCan(s, 'view')) throw new HttpError(403, 'You have no sections yet.');

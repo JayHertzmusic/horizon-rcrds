@@ -74,7 +74,7 @@ export const sendHtml = (env, msg) => send(env, msg);
 export function demoReplyMail(env, to, subject, text) {
   let body = esc(text).replace(/https?:\/\/[^\s<>&"]+/g, u => `<a href="${u}" style="color:#111111;word-break:break-all">${u}</a>`);
   // «demo form» (la primera vez que sale, fuera de un enlace) lleva al formulario de demos de la web
-  body = body.replace(/(<a\b[^>]*>.*?<\/a>)|\b(demo form)\b/i, (m, a, t) => a || `<a href="${SITE}/forms/demo-submission" style="color:#111111;font-weight:700">${t}</a>`);
+  body = body.replace(/(<a\b[^>]*>.*?<\/a>)|\b(demo form)\b/i, (m, a, t) => a || `<a href="${SITE}/demo-submission" style="color:#111111;font-weight:700">${t}</a>`);
   body = body.replace(/\r?\n/g, '<br>');
   // título: el asunto sin « — HORIZON RCRDS» al final (así cabe en una línea); el nombre va debajo, pequeño
   const main = String(subject).replace(/\s*[—–-]\s*HORIZON RCRDS\s*$/i, '');

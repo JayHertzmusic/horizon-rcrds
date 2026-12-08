@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (!CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
-  var N = 6, FADE = 40, SHOW = 220;
+  var N = 6, FADE = 24, SHOW = 220;
   // borde inferior de la banda: varios pasos para que no se note una línea
   function fade(c, a) {
     return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
@@ -27,7 +27,7 @@
       var dir = pos === 'top' ? 'to top' : 'to bottom';
       // cada capa: transparente → opaca → transparente en su franja (la última llega hasta el borde)
       var m = 'linear-gradient(' + dir + ', transparent ' + a + '%, #000 ' + b + '%' + (i < N - 1 ? ', #000 ' + c + '%, transparent ' + Math.min(100, c + 100 / N) + '%' : '') + ')';
-      box.appendChild(blurLayer(Math.pow(2, i) * 0.5, m));
+      box.appendChild(blurLayer(Math.pow(2, i) * 0.4, m));
     }
     document.body.appendChild(box);
     return box;

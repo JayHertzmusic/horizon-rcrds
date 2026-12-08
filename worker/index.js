@@ -879,6 +879,13 @@ export default {
       const res = await env.ASSETS.fetch(req);
       // dirección que no existe (enlace mal escrito, página quitada): la página 404 de la web en vez de una página en blanco
       if (res.status === 404 && (req.method === 'GET' || req.method === 'HEAD') && !p.startsWith('/assets/')) {
+        // enlace corto de un formulario: /<enlace> (sin /forms/) → su página, si ese formulario existe
+        const fm = p.match(/^\/([a-z0-9-]{1,60})\/?$/);
+        if (fm) {
+          await ensureSchema(env);
+          const f = await env.DB.prepare('SELECT 1 FROM forms WHERE slug = ?').bind(fm[1]).first();
+          if (f) return env.ASSETS.fetch(new Request(new URL('/form', url), req));
+        }
         const page = await env.ASSETS.fetch(new Request(new URL('/404', url)));
         if (page.ok) return new Response(req.method === 'HEAD' ? null : page.body, { status: 404, headers: page.headers });
       }

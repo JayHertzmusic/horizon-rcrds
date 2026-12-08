@@ -43,10 +43,10 @@
   // encima del oscuro, un toque del color del release (--accent-color-rgb: cambia solo con cada release)
   // Nada de opacity en la banda: con opacity < 1 el navegador no aplica el backdrop-filter de dentro y el blur
   // entraba de golpe al llegar a 1. Lo que crece con el scroll es --o (0 → 1): el oscuro, el color y la fuerza del blur.
-  band.style.background = fade(function (a) { return 'rgba(var(--accent-color-rgb, 255, 255, 255), calc(' + (a * .1).toFixed(3) + ' * var(--o, 0)))'; }, 1) + ', ' +
+  band.style.background = fade(function (a) { return 'rgba(var(--accent-color-rgb, 255, 255, 255), calc(' + (a * .05).toFixed(3) + ' * var(--o, 0)))'; }, 1) + ', ' +
     fade(function (a) { return 'rgba(6, 6, 6, calc(' + (a * .6).toFixed(3) + ' * var(--o, 0)))'; }, 1);
   var glass = blurLayer(0, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1));
-  var gf = 'blur(calc(22px * var(--o, 0))) saturate(calc(1 + .5 * var(--o, 0)))';
+  var gf = 'blur(calc(22px * var(--o, 0))) saturate(calc(1 - .2 * var(--o, 0)))';
   glass.style.backdropFilter = gf; glass.style.webkitBackdropFilter = gf;
   band.appendChild(glass);
   top.appendChild(band);

@@ -47,18 +47,27 @@
     fade(function (a) { return 'rgba(6, 6, 6, calc(' + (a * .6).toFixed(3) + ' * var(--o, 0)))'; }, 1);
   var glass = blurLayer(0, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1));
   var gf = 'blur(calc(12px * var(--o, 0))) saturate(calc(1 - .2 * var(--o, 0)))';
-  glass.style.backdropFilter = gf; glass.style.webkitBackdropFilter = gf;
+  // Arriba del todo (o = 0) el cristal NO lleva filtro: un backdrop-filter: blur(0) sigue dibujando el borde de su
+  // máscara como una raya fina sobre la portada. Solo se pone el filtro cuando la banda está activa (al bajar).
+  glass.style.backdropFilter = 'none'; glass.style.webkitBackdropFilter = 'none';
   band.appendChild(glass);
   top.appendChild(band);
 
-  var nav = document.getElementById('navbar'), last = -1;
+  var nav = document.getElementById('navbar'), last = -1, bandOn = false;
   function update() {
     if (!nav) return;
     var nb = Math.ceil(nav.getBoundingClientRect().bottom), h = nb + FADE;
     if (nb !== last) { last = nb; top.style.height = h + 'px'; band.style.height = h + 'px'; }
     // aparece y se va a la vez que el scroll (sin animación propia), con entrada y salida suaves; arriba del todo ya no está
     var t = Math.max(0, Math.min(1, scrollY / SHOW)), o = t * t * (3 - 2 * t);
-    band.style.setProperty('--o', o.toFixed(3)); band.style.visibility = o ? 'visible' : 'hidden';
+    band.style.setProperty('--o', o.toFixed(3));
+    var on = o > 0;
+    if (on !== bandOn) {
+      bandOn = on;
+      band.style.visibility = on ? 'visible' : 'hidden';
+      var f = on ? gf : 'none';   // sin filtro cuando no se ve: así no deja raya arriba del todo
+      glass.style.backdropFilter = f; glass.style.webkitBackdropFilter = f;
+    }
   }
   update();
   addEventListener('scroll', update, { passive: true });

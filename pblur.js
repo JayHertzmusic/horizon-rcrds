@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   if (!CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
-  var N = 6, FADE = 24, SHOW = 220;
+  var N = 6, FADE = 20, SHOW = 220;
   // borde inferior de la banda: varios pasos para que no se note una línea
   function fade(c, a) {
     return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
@@ -44,7 +44,7 @@
   // Nada de opacity en la banda: con opacity < 1 el navegador no aplica el backdrop-filter de dentro y el blur
   // entraba de golpe al llegar a 1. Lo que crece con el scroll es --o (0 → 1): el oscuro, el color y la fuerza del blur.
   band.style.background = fade(function (a) { return 'rgba(var(--accent-color-rgb, 255, 255, 255), calc(' + (a * .05).toFixed(3) + ' * var(--o, 0)))'; }, 1) + ', ' +
-    fade(function (a) { return 'rgba(6, 6, 6, calc(' + (a * .6).toFixed(3) + ' * var(--o, 0)))'; }, 1);
+    fade(function (a) { return 'rgba(6, 6, 6, calc(' + (a * .5).toFixed(3) + ' * var(--o, 0)))'; }, 1);
   var glass = blurLayer(0, fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1));
   var gf = 'blur(calc(12px * var(--o, 0))) saturate(calc(1 - .2 * var(--o, 0)))';
   // Arriba del todo (o = 0) el cristal NO lleva filtro: un backdrop-filter: blur(0) sigue dibujando el borde de su

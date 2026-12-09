@@ -2745,7 +2745,6 @@
             ${l.used_at && l.response_id ? '<button type="button" class="btn ghost sm" data-lk="resp">See answers</button>' : ''}
             ${ed && !l.used_at ? `<button type="button" class="btn ghost sm" data-lk="extend" title="30 more days">+30 days</button>` : ''}
             ${ed && l.state === 'opened' ? '<button type="button" class="btn ghost sm" data-lk="reset" title="If the artist already used their 3 devices or browsers: the link can be opened again on new ones">New device</button>' : ''}
-            ${ed && live ? '<button type="button" class="btn ghost sm" data-lk="revoke">Cancel</button>' : ''}
             ${ed ? '<button type="button" class="btn ghost sm danger-txt" data-lk="delete">Delete</button>' : ''}
           </div>` : ''}
         </article>`;
@@ -2755,11 +2754,11 @@
     const bulk = ed && shown.length ? `<div class="lk-bulk">
         <label class="lk-ck all" title="Select all"><input type="checkbox" data-lk-selall ${allSel ? 'checked' : ''} aria-label="Select all"><span${nSel && !allSel ? ' class="part"' : ''}></span></label>
         ${nSel ? `<span class="lk-nsel">${nSel} selected</span>
-          <button type="button" class="btn ghost sm" data-lk="bulk-revoke">Cancel links</button>
           <button type="button" class="btn ghost sm danger-txt" data-lk="bulk-delete">Delete</button>
-          <button type="button" class="btn ghost sm" data-lk="bulk-none">Clear</button>` : '<span class="muted sm-txt">Select links to cancel or delete several at once</span>'}
+          <button type="button" class="btn ghost sm" data-lk="bulk-none">Clear</button>` : '<span class="muted sm-txt">Select links to delete several at once</span>'}
       </div>` : '';
-    const chips = [['all', 'All'], ['unused', 'Not opened'], ['opened', 'Opened'], ['sent', 'Sent'], ['expired', 'Expired'], ['revoked', 'Cancelled']];
+    const chips = [['all', 'All'], ['unused', 'Not opened'], ['opened', 'Opened'], ['sent', 'Sent'], ['expired', 'Expired']];
+    if (count('revoked')) chips.push(['revoked', 'Cancelled']);   // ya no cancelamos; solo se muestra si quedara alguno antiguo
     return `
       <button type="button" class="back" data-act="form-resp-back">← ${esc(f.title)}</button>
       <div class="head"><div><p class="eyebrow">Private form</p><h1>PERSONAL LINKS <span class="count">${(all || []).length}</span></h1></div></div>

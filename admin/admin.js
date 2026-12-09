@@ -2417,7 +2417,7 @@
           <div class="fm-body">
             <div class="fm-stat"><span class="resp-n"><b>${f.total}</b><i>${f.total === 1 ? 'response' : 'responses'}</i></span></div>
           </div>
-          <div class="fm-btns">${f.public && !f.invite ? `<a class="btn ghost sm fm-b" href="${esc(publicUrl(f))}" target="_blank" rel="noopener"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View</a>` : ''}<button type="button" class="btn ghost sm fm-b" data-act="form-resp"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H7l-3 3z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Responses</button>${canEditForm(f) ? '<button type="button" class="btn primary sm fm-b" data-act="form-edit"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>Edit</button>' : ''}</div>
+          <div class="fm-btns">${f.public && !f.invite ? `<a class="btn ghost sm fm-b" href="${esc(publicUrl(f))}" target="_blank" rel="noopener" title="Open the public form" aria-label="Open the public form"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></a>` : ''}<button type="button" class="btn ghost sm fm-b fm-b-ic" data-act="form-resp" title="See responses" aria-label="See responses"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H7l-3 3z"/><path d="M8 9.5h8M8 12.5h5"/></svg></button>${canEditForm(f) ? '<button type="button" class="btn primary sm fm-b" data-act="form-edit" title="Edit this form" aria-label="Edit this form"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg><span>Edit</span></button>' : ''}</div>
         </li>`).join('') : '<li class="empty">No forms.</li>'}
       </ol>`;
   }
@@ -2595,7 +2595,7 @@
     d.title = f.elements.title.value; d.slug = f.elements.slug.value.trim().toLowerCase(); d.description = f.elements.description.value;
     if (f.elements.public) d.public = f.elements.public.checked;   // solo owners
     if (f.elements.on_site) { d.on_site = f.elements.on_site.checked; d.button = f.elements.button.value; }   // solo owners
-    d.access = { roles: [], emails: $$('input[name="acc-email"]:checked', f).map(i => i.value) };
+    // La visibilidad de las respuestas se gestiona en Team (permisos por perfil), no aquí: se conserva el access que tuviera.
     d.fields = $$('.qe', f).map(q => {
       const type = q.querySelector('[name=type]').value;
       const x = { id: q.dataset.id, type, label: q.querySelector('[name=label]').value, help: q.querySelector('[name=help]').value, important: !!q.querySelector('[name=important]')?.checked };
@@ -2625,7 +2625,6 @@
   }
   function formEditor() {
     const d = formOpen.draft, isNew = !formOpen.id;
-    const roles = teamData?.roles || [], members = teamData?.members || [];
     return `
       <form id="form-ed" class="editor fe" novalidate>
         <button type="button" class="back" data-act="form-back">← Forms</button>
@@ -2645,12 +2644,6 @@
                 <div class="field"><label for="fe-btn">Button text</label><input id="fe-btn" name="button" value="${esc(d.button || '')}" maxlength="60" placeholder="Submit via Form" autocomplete="off"></div>`
                   : `<p class="info">${d.on_site ? 'It shows on the homepage. ' : ''}Only owners can open or close a form and put it on horizonrcrds.com.</p>`}
               </div>
-              ${isOwnerNow() ? `<div class="fe-box">
-                <b class="fe-h">Who sees the responses</b>
-                <p class="info">Owners always. Tap the people who also see them:</p>
-                ${!teamData ? '<p class="info">Loading team…</p>' : members.length ? `<div class="who-chips">${members.map(m => { const on = d.access.emails.includes(m.email) || d.access.roles.includes(m.role_id), nm = m.label || m.name || m.email.split('@')[0]; return `
-                  <label class="who-chip" style="--c:${esc(m.color || '#ffffff')}"><input type="checkbox" name="acc-email" value="${esc(m.email)}" ${on ? 'checked' : ''}>${avatar(m.picture, nm, m.color)}<span>${esc(nm)}</span></label>`; }).join('')}</div>` : '<p class="info">No team yet.</p>'}
-              </div>` : ''}
             </div>
             <p class="group">Questions</p>
             <div class="qes">${d.fields.map((x, i) => questionEditor(x, i, d.fields.length)).join('')}</div>

@@ -1953,16 +1953,31 @@
     e.preventDefault();
     const row = g.closest('.perm-row, .row.fm'), list = row.parentElement, sel = row.classList.contains('fm') ? '.row.fm' : ':scope > .perm-row';
     row.classList.add('dragging'); list.classList.add('sorting');
-    let lastY = e.clientY, raf = 0;
+    let lastY = e.clientY, lastX = e.clientX, raf = 0;
+    const grid = list.classList.contains('forms-list');
     const place = () => {
       raf = 0;
       const rows = [...list.querySelectorAll(sel + ':not(.dragging)')];
-      const after = rows.find(r => { const b = r.getBoundingClientRect(); return lastY < b.top + b.height / 2; });
-      if (after) { if (after !== row.nextElementSibling) list.insertBefore(row, after); } else if (rows.length && rows[rows.length - 1].nextElementSibling !== row) rows[rows.length - 1].after(row);
+      if (grid) {
+        // rejilla de tarjetas: se coloca junto a la tarjeta cuyo centro queda más cerca del cursor
+        let best = null, bestD = Infinity, before = false;
+        for (const r of rows) {
+          const b = r.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+          const d = (lastX - cx) ** 2 + (lastY - cy) ** 2;
+          if (d < bestD) { bestD = d; best = r; before = lastY < cy - 4 || (lastY <= cy + b.height / 2 && lastX < cx); }
+        }
+        if (best) {
+          if (before) { if (best !== row.nextElementSibling) list.insertBefore(row, best); }
+          else if (best.nextElementSibling !== row) best.after(row);
+        }
+      } else {
+        const after = rows.find(r => { const b = r.getBoundingClientRect(); return lastY < b.top + b.height / 2; });
+        if (after) { if (after !== row.nextElementSibling) list.insertBefore(row, after); } else if (rows.length && rows[rows.length - 1].nextElementSibling !== row) rows[rows.length - 1].after(row);
+      }
       // cerca del borde de la ventana: se desplaza sola para poder llegar arriba o abajo del todo
       if (lastY < 70) window.scrollBy(0, -12); else if (lastY > innerHeight - 70) window.scrollBy(0, 12);
     };
-    const move = ev => { lastY = ev.clientY; if (!raf) raf = requestAnimationFrame(place); };
+    const move = ev => { lastY = ev.clientY; lastX = ev.clientX; if (!raf) raf = requestAnimationFrame(place); };
     const up = () => {
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       if (raf) cancelAnimationFrame(raf);
@@ -2387,15 +2402,16 @@
       <div class="head"><div><p class="eyebrow">Responses and links</p><h1>FORMS <span class="count">${list.length}</span></h1></div>
         ${own ? `<div class="head-btns"><span class="demos-sw">Send your demo on the site <button type="button" class="pub-sw${formsData.demos_open ? ' on' : ''}" data-act="demos-open" aria-pressed="${!!formsData.demos_open}" title="${formsData.demos_open ? 'Open: artists can send demos from the site. Click to close.' : 'Closed: the site says demos are closed. Click to open.'}"><span class="pub-knob" aria-hidden="true"></span>${formsData.demos_open ? 'Open' : 'Closed'}</button></span><button type="button" class="btn primary" data-act="form-new">+ New form</button></div>` : ''}</div>
       <p class="info lead">${own ? 'Click a form to see its responses; “Edit” changes it with a live preview of how it looks on the site. Owners drag ⋮⋮ to set the order everyone sees. Each form has its own public link (when open) and can appear as a button in “Send your demo” on the site.' : 'The forms you have access to.'}</p>
-      <ol class="list forms-list">${list.length ? list.map((f, i) => `
-        <li class="row fm" data-form="${esc(f.id)}" title="See responses">
-          ${isOwnerNow() ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(f.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : '<span></span>'}
-          <span class="meta"><span class="fm-ico">${navIcon('forms')}</span><span class="fm-txt"><b>${esc(f.title)}</b>${f.slug ? `<small class="fm-slug">/${esc(f.slug)}</small>` : ''}</span></span>
-          <span class="resp-n"><b>${f.total}</b> ${f.total === 1 ? 'response' : 'responses'}</span>
-          ${f.unseen ? `<span class="new-pill">${f.unseen} new</span>` : '<span></span>'}
-          <span class="fm-site"></span>
-          <span class="fm-state">${isOwnerNow() ? `<button type="button" class="pub-sw${f.public ? ' on' : ''}" data-act="form-public" aria-pressed="${f.public}" title="${f.public ? 'Open: anyone with the link can send it. Click to close it.' : 'Closed: nobody can send it. Click to open it.'}"><span class="pub-knob" aria-hidden="true"></span>${f.public ? 'Open' : 'Closed'}</button>` : f.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</span>
-          <span class="fm-btns"><a class="btn ghost sm${f.public ? '' : ' is-off'}" href="${esc(publicUrl(f))}" target="_blank" rel="noopener" ${f.public ? '' : 'tabindex="-1" aria-hidden="true"'}>View ↗</a><button type="button" class="btn ghost sm" data-act="form-resp">Responses</button>${canEditForm(f) ? '<button type="button" class="btn primary sm" data-act="form-edit">Edit</button>' : ''}</span>
+      <ol class="list forms-list">${list.length ? list.map((f) => `
+        <li class="row fm fm-card${f.unseen ? ' has-new' : ''}${f.public ? '' : ' is-closed'}" data-form="${esc(f.id)}" title="See responses">
+          <div class="fm-top">
+            <span class="fm-ico">${navIcon('forms')}</span>
+            <span class="fm-state">${isOwnerNow() ? `<button type="button" class="pub-sw${f.public ? ' on' : ''}" data-act="form-public" aria-pressed="${f.public}" title="${f.public ? 'Open: anyone with the link can send it. Click to close it.' : 'Closed: nobody can send it. Click to open it.'}"><span class="pub-knob" aria-hidden="true"></span>${f.public ? 'Open' : 'Closed'}</button>` : f.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</span>
+            ${isOwnerNow() ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(f.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : ''}
+          </div>
+          <div class="fm-body"><b class="fm-title">${esc(f.title)}</b>${f.slug ? `<small class="fm-slug">/${esc(f.slug)}</small>` : ''}</div>
+          <div class="fm-stat"><span class="resp-n"><b>${f.total}</b><i>${f.total === 1 ? 'response' : 'responses'}</i></span>${f.unseen ? `<span class="new-pill">${f.unseen} new</span>` : ''}</div>
+          <div class="fm-btns"><a class="btn ghost sm${f.public ? '' : ' is-off'}" href="${esc(publicUrl(f))}" target="_blank" rel="noopener" ${f.public ? '' : 'tabindex="-1" aria-hidden="true"'}>View ↗</a><button type="button" class="btn ghost sm" data-act="form-resp">Responses</button>${canEditForm(f) ? '<button type="button" class="btn primary sm" data-act="form-edit">Edit</button>' : ''}</div>
         </li>`).join('') : '<li class="empty">No forms.</li>'}
       </ol>`;
   }

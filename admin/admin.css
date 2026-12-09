@@ -634,14 +634,21 @@ img.av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; displ
 
 /* Editor de formularios con vista previa en vivo */
 .fe-grid { grid-template-columns: minmax(0, 1fr) minmax(360px, 46%); gap: 28px; }
-.fe-side { position: static; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 6px 0 10px; }
+.fe-side { position: static; display: block; margin: 8px 0 12px; }
+.fe-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; align-items: start; }
+.fe-settings .fe-set { min-width: 0; display: grid; gap: 4px; align-content: start; }
+.fe-settings .fe-set + .fe-set { position: relative; }
+@media (min-width: 701px) { .fe-settings .fe-set + .fe-set { padding-left: 32px; margin-left: -16px; border-left: 1px solid var(--line); } }
+.fe-settings .field { margin-top: 10px; }
+/* la descripción crece con el texto (JS pone la altura); tope con scroll si es larguísima */
+#fe-desc { max-height: 48vh; overflow-y: auto; }
 .fe-prev { position: sticky; top: 16px; display: flex; flex-direction: column; height: calc(100vh - 32px); border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; background: #050505; }
 .prev-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line-2); }
 .prev-head b { color: #fff; font-size: 14px; }
 .prev-head .btn { margin-left: auto; }
 .fe-prev iframe { flex: 1; width: 100%; border: 0; background: #050505; }
 @media (max-width: 1200px) { .fe-grid { grid-template-columns: 1fr; } .fe-prev { position: static; height: 80vh; } }
-@media (max-width: 700px) { .fe-side { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .fe-settings { grid-template-columns: 1fr; gap: 16px; } }
 
 .role-tag.owner { --c: #ffffff; }
 

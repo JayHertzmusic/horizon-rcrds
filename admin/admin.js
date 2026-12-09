@@ -2641,14 +2641,18 @@
             <div class="field"><label for="fe-slug">Link</label><div class="slug-row"><span>${esc(location.host)}/forms/</span><input id="fe-slug" name="slug" value="${esc(d.slug)}" maxlength="60" placeholder="demo-submission" autocomplete="off" spellcheck="false"></div></div>
             <div class="field"><label for="fe-desc">Description</label><textarea id="fe-desc" name="description" rows="4" maxlength="4000">${esc(d.description || '')}</textarea></div>
           <div class="fe-side">
-              <div class="fe-box">
-                ${isOwnerNow() ? `<label class="switch"><input type="checkbox" name="public" ${d.public ? 'checked' : ''}><span></span><b>Public link</b></label>
-                <p class="info">Open: anyone with the link can fill it in. Closed: nobody can send responses.</p>` : `<p class="badges">${d.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</p>`}
-                ${!isNew && d.public ? `<p class="copy-row"><a href="${esc(publicUrl(d))}" target="_blank" rel="noopener">${esc(publicUrl(d).replace(/^https?:\/\//, ''))}</a> <button type="button" class="btn ghost sm" data-act="copy-link">Copy</button></p>` : ''}
-                ${isOwnerNow() ? `<label class="switch"><input type="checkbox" name="on_site" ${d.on_site ? 'checked' : ''}><span></span><b>On the site</b></label>
-                <p class="info">Shows as a button in “Send your demo” on the homepage (it has to be open).</p>
-                <div class="field"><label for="fe-btn">Button text</label><input id="fe-btn" name="button" value="${esc(d.button || '')}" maxlength="60" placeholder="Submit via Form" autocomplete="off"></div>`
+              <div class="fe-box fe-settings">
+                <div class="fe-set">
+                  ${isOwnerNow() ? `<label class="switch"><input type="checkbox" name="public" ${d.public ? 'checked' : ''}><span></span><b>Public link</b></label>
+                  <p class="info">Open: anyone with the link can fill it in. Closed: nobody can send responses.</p>` : `<p class="badges">${d.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</p>`}
+                  ${!isNew && d.public ? `<p class="copy-row"><a href="${esc(publicUrl(d))}" target="_blank" rel="noopener">${esc(publicUrl(d).replace(/^https?:\/\//, ''))}</a> <button type="button" class="btn ghost sm" data-act="copy-link">Copy</button></p>` : ''}
+                </div>
+                <div class="fe-set">
+                  ${isOwnerNow() ? `<label class="switch"><input type="checkbox" name="on_site" ${d.on_site ? 'checked' : ''}><span></span><b>On the site</b></label>
+                  <p class="info">Shows as a button in “Send your demo” on the homepage (it has to be open).</p>
+                  <div class="field"><label for="fe-btn">Button text</label><input id="fe-btn" name="button" value="${esc(d.button || '')}" maxlength="60" placeholder="Submit via Form" autocomplete="off"></div>`
                   : `<p class="info">${d.on_site ? 'It shows on the homepage. ' : ''}Only owners can open or close a form and put it on horizonrcrds.com.</p>`}
+                </div>
               </div>
             </div>
             <p class="group">Questions</p>
@@ -2681,7 +2685,9 @@
   }
   window.addEventListener('resize', fitPreview);
   document.addEventListener('change', e => { if (e.target.name === 'prev-size') { prevSize = e.target.value; fitPreview(); } });
-  new MutationObserver(() => { if ($('.prev-stage') && !$('.prev-stage').dataset.fit) { $('.prev-stage').dataset.fit = 1; fitPreview(); } }).observe(document.body, { childList: true, subtree: true });
+  function growArea(t) { if (!t) return; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  document.addEventListener('input', e => { if (e.target.id === 'fe-desc') growArea(e.target); });
+  new MutationObserver(() => { if ($('.prev-stage') && !$('.prev-stage').dataset.fit) { $('.prev-stage').dataset.fit = 1; fitPreview(); growArea($('#fe-desc')); } }).observe(document.body, { childList: true, subtree: true });
   function sendPreview(focus) {
     const fr = $('#fe-prev'), d = formOpen?.draft;
     if (!fr?.contentWindow || !d) return;

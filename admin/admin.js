@@ -2399,10 +2399,20 @@
   const publicUrl = f => `${location.origin}/forms/${f.slug}`;
   // tono estable por formulario → portada de color propia (sin foto)
   const formHue = f => { const s = String(f.slug || f.id || f.title || ''); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; };
+  // ---- primitivas visuales compartidas: skeletons de carga y estados vacíos ----
+  const ES_ICONS = {
+    inbox: '<svg viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13 6 5h12l2 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></svg>',
+    link: '<svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>',
+    search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
+    forms: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>'
+  };
+  const emptyState = (icon, title, hint, action = '') => `<div class="empty-state"><span class="es-ic">${ES_ICONS[icon] || ES_ICONS.inbox}</span><h3>${esc(title)}</h3>${hint ? `<p>${esc(hint)}</p>` : ''}${action}</div>`;
+  const skelForms = (n = 6) => `<div class="skel-forms" aria-hidden="true">${Array.from({ length: n }, () => '<div class="skel skel-cover"></div>').join('')}</div>`;
+  const skelRows = (n = 5) => `<div class="skel-list" aria-hidden="true">${Array.from({ length: n }, () => '<div class="skel skel-row"></div>').join('')}</div>`;
   function formsPage() {
     if (!formsData) {
       if (!formsErr) setTimeout(loadForms, 0);
-      return `<div class="head"><div><p class="eyebrow">Forms</p><h1>FORMS</h1></div></div>${formsErr ? `<p class="login-error" role="alert">${esc(formsErr)}</p>` : '<p class="info">Loading…</p>'}`;
+      return `<div class="head"><div><p class="eyebrow">Forms</p><h1>FORMS</h1></div></div>${formsErr ? `<p class="login-error" role="alert">${esc(formsErr)}</p>` : skelForms()}`;
     }
     if (formOpen?.mode === 'edit') return formEditor();
     if (formOpen?.mode === 'responses') return formResponses();
@@ -2512,8 +2522,8 @@
   const respOpen = (r, rs) => formOpen.openIds?.has(r.id) || (rs.length === 1 && !!(formOpen.q || '').trim());
   function respList(f) {
     const qs = f.fields.filter(x => x.type !== 'section'), own = canEditForm(f), rs = formOpen.responses, q = (formOpen.q || '').trim();
-    return `${!rs ? '<p class="info">Loading…</p>' : rs.length ? `${q ? `<p class="info">${rs.length}${formOpen.more ? '+' : ''} ${rs.length === 1 ? 'response matches' : 'responses match'} “${esc(q)}”</p>` : ''}<div class="resps">${rs.map(r => respItem(f, r, rs, q, qs, own)).join('')}</div>
-        ${formOpen.more ? '<button type="button" class="btn ghost log-more" data-act="resp-more">Show more</button>' : ''}` : `<p class="info">${q ? `Nothing matches “${esc(q)}”.` : 'No responses yet.'}</p>`}`;
+    return `${!rs ? skelRows() : rs.length ? `${q ? `<p class="info">${rs.length}${formOpen.more ? '+' : ''} ${rs.length === 1 ? 'response matches' : 'responses match'} “${esc(q)}”</p>` : ''}<div class="resps">${rs.map(r => respItem(f, r, rs, q, qs, own)).join('')}</div>
+        ${formOpen.more ? '<button type="button" class="btn ghost log-more" data-act="resp-more">Show more</button>' : ''}` : q ? emptyState('search', 'No matches', `Nothing matches “${q}”.`) : emptyState('inbox', 'No responses yet', 'When someone sends this form, their answers show up here.')}`;
   }
   // fotitos de quién del team ya ha visto la respuesta (la tuya también)
   function seenByHtml(r) {
@@ -2787,8 +2797,8 @@
       <div class="lk-tools">
         <div class="ct-tabs lk-tabs" role="tablist">${chips.map(([k, t]) => `<button type="button" role="tab" class="${o.filter === k ? 'on' : ''}" data-lk-filter="${k}">${t}<span>${count(k)}</span></button>`).join('')}</div>
       </div>
-      ${!all ? '<p class="info">Loading…</p>' : list.length ? `${bulk}<div class="resps lk-list">${shown.map(card).join('')}</div>
-        ${list.length > o.show ? `<div class="lk-more"><button type="button" class="btn ghost" data-lk="more">Show more (${list.length - o.show})</button></div>` : ''}` : '<p class="info lk-empty">No links here.</p>'}`;
+      ${!all ? skelRows() : list.length ? `${bulk}<div class="resps lk-list">${shown.map(card).join('')}</div>
+        ${list.length > o.show ? `<div class="lk-more"><button type="button" class="btn ghost" data-lk="more">Show more (${list.length - o.show})</button></div>` : ''}` : (o.q || o.filter !== 'all') ? emptyState('search', 'No links', 'No links match this filter or search.') : emptyState('link', 'No personal links yet', ed ? 'Add an artist above and generate their private link.' : 'There are no links for this form yet.')}`;
   }
   document.addEventListener('input', e => { if (e.target.closest?.('#lk-new')) e.target.removeAttribute('aria-invalid'); });
   // Send again: el artista sin marcar queda apagado (no se edita ni se envía)

@@ -13,6 +13,8 @@
   --danger: #ff5a5f;
   --ok: #3ddc84;
   --radius: 8px;
+  --ease: cubic-bezier(.22, .7, .25, 1);
+  --ease-out: cubic-bezier(.2, .7, .2, 1);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -2412,3 +2414,34 @@ html.vt-nav::view-transition-old(root) { animation: hzNavOut .2s ease both; }
 html.vt-nav::view-transition-new(root) { animation: hzNavIn .34s cubic-bezier(.2, .7, .2, 1) both; }
 @keyframes hzNavOut { to { opacity: 0; } }
 @keyframes hzNavIn { from { opacity: 0; } }
+
+/* ============ Pulido visual: skeletons, estados vacíos, tarjetas, micro-interacciones ============ */
+/* Skeletons de carga (sustituyen al texto «Loading…») */
+@keyframes hzShimmer { from { background-position: 180% 0; } to { background-position: -180% 0; } }
+.skel { border-radius: 12px; background: linear-gradient(100deg, rgba(255, 255, 255, .035) 30%, rgba(255, 255, 255, .09) 50%, rgba(255, 255, 255, .035) 70%); background-size: 200% 100%; animation: hzShimmer 1.25s linear infinite; }
+.skel-list { display: grid; gap: 10px; }
+.skel-row { height: 58px; border-radius: 14px; }
+.skel-forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.skel-cover { height: 232px; border-radius: 18px; }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
+/* Estados vacíos con icono + acción */
+@keyframes hzEsIn { from { opacity: 0; transform: translateY(6px); } }
+.empty-state { display: grid; justify-items: center; gap: 12px; padding: 54px 20px; text-align: center; animation: hzEsIn .3s var(--ease-out) both; }
+.empty-state .es-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 15px; border: 1px solid rgba(255, 255, 255, .1); background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015)); color: var(--muted); }
+.empty-state .es-ic svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.empty-state h3 { margin: 0; font: 400 26px/1 'Bebas Neue', sans-serif; letter-spacing: .05em; color: #fff; }
+.empty-state p { margin: 0; max-width: 380px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.empty-state .btn { margin-top: 4px; }
+
+/* Responses: misma tarjeta cuidada que Personal Links */
+.resps .resp { border-radius: 14px; border-color: rgba(255, 255, 255, .08); background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .01)); transition: border-color .2s var(--ease-out), background .2s var(--ease-out); }
+.resps .resp:not(.is-open):hover { border-color: rgba(255, 255, 255, .16); background: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .02)); }
+.resps .resp.is-open { border-color: rgba(255, 255, 255, .14); }
+
+/* Responsive: respiración en móvil */
+@media (max-width: 560px) {
+  .empty-state { padding: 40px 14px; }
+  .skel-cover { height: 200px; }
+  .resp header { gap: 8px; }
+}

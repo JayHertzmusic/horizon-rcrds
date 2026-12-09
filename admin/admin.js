@@ -2415,10 +2415,9 @@
             <b class="fm-title">${esc(f.title)}</b>
           </div>
           <div class="fm-body">
-            ${f.slug ? `<small class="fm-slug">/${esc(f.slug)}</small>` : ''}
             <div class="fm-stat"><span class="resp-n"><b>${f.total}</b><i>${f.total === 1 ? 'response' : 'responses'}</i></span></div>
           </div>
-          <div class="fm-btns"><a class="btn ghost sm${f.public ? '' : ' is-off'}" href="${esc(publicUrl(f))}" target="_blank" rel="noopener" ${f.public ? '' : 'tabindex="-1" aria-hidden="true"'}>View ↗</a><button type="button" class="btn ghost sm" data-act="form-resp">Responses</button>${canEditForm(f) ? '<button type="button" class="btn primary sm" data-act="form-edit">Edit</button>' : ''}</div>
+          <div class="fm-btns">${f.public && !f.invite ? `<a class="btn ghost sm fm-b" href="${esc(publicUrl(f))}" target="_blank" rel="noopener"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>View</a>` : ''}<button type="button" class="btn ghost sm fm-b" data-act="form-resp"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H7l-3 3z"/><path d="M8 9.5h8M8 12.5h5"/></svg>Responses</button>${canEditForm(f) ? '<button type="button" class="btn primary sm fm-b" data-act="form-edit"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg>Edit</button>' : ''}</div>
         </li>`).join('') : '<li class="empty">No forms.</li>'}
       </ol>`;
   }

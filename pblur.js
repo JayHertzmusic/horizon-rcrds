@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   if (!CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
-  var N = 6, FADE = 20, SHOW = 220;
+  var N = 6, FADE = 10, SHOW = 220;
   // borde inferior: varios pasos para que el oscuro no corte en seco (nada de línea)
   function fade(c, a) {
     return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
@@ -47,7 +47,7 @@
 
   // oscuro detrás del menú: concentrado arriba y a cero mucho antes del borde (nunca hace contraste donde el blur
   // se desvanece); además crece con --o, así a scroll 0 es transparente del todo
-  top.style.background = 'linear-gradient(rgba(6,6,6,calc(.42 * var(--o,0))), rgba(6,6,6,calc(.12 * var(--o,0))) 45%, rgba(6,6,6,0) 72%)';
+  top.style.background = 'linear-gradient(rgba(6,6,6,calc(.42 * var(--o,0))), rgba(6,6,6,calc(.4 * var(--o,0))) 55%, rgba(6,6,6,0))';
 
   // toque del color del release encima, también según --o (--accent-color-rgb cambia con cada release)
   var band = document.createElement('div');
@@ -55,7 +55,7 @@
   band.style.background = fade(function (a) { return 'rgba(var(--accent-color-rgb, 255, 255, 255), calc(' + (a * .05).toFixed(3) + ' * var(--o, 0)))'; }, 1);
   // cristal esmerilado del menú: su blur también arranca apagado y se enciende al bajar
   var glass = blurLayer('none', fade(function (a) { return 'rgba(0,0,0,' + a.toFixed(3) + ')'; }, 1));
-  var gf = 'blur(calc(12px * var(--o, 0))) saturate(calc(1 - .2 * var(--o, 0)))';
+  var gf = 'blur(calc(8px * var(--o, 0)))';
   glass._on = gf;
   band.appendChild(glass);
   top.appendChild(band);

@@ -2389,6 +2389,8 @@
     return id;
   }
   const publicUrl = f => `${location.origin}/forms/${f.slug}`;
+  // tono estable por formulario → portada de color propia (sin foto)
+  const formHue = f => { const s = String(f.slug || f.id || f.title || ''); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360; };
   function formsPage() {
     if (!formsData) {
       if (!formsErr) setTimeout(loadForms, 0);
@@ -2403,14 +2405,19 @@
         ${own ? `<div class="head-btns"><span class="demos-sw">Send your demo on the site <button type="button" class="pub-sw${formsData.demos_open ? ' on' : ''}" data-act="demos-open" aria-pressed="${!!formsData.demos_open}" title="${formsData.demos_open ? 'Open: artists can send demos from the site. Click to close.' : 'Closed: the site says demos are closed. Click to open.'}"><span class="pub-knob" aria-hidden="true"></span>${formsData.demos_open ? 'Open' : 'Closed'}</button></span><button type="button" class="btn primary" data-act="form-new">+ New form</button></div>` : ''}</div>
       <p class="info lead">${own ? 'Click a form to see its responses; “Edit” changes it with a live preview of how it looks on the site. Owners drag ⋮⋮ to set the order everyone sees. Each form has its own public link (when open) and can appear as a button in “Send your demo” on the site.' : 'The forms you have access to.'}</p>
       <ol class="list forms-list">${list.length ? list.map((f) => `
-        <li class="row fm fm-card${f.unseen ? ' has-new' : ''}${f.public ? '' : ' is-closed'}" data-form="${esc(f.id)}" title="See responses">
-          <div class="fm-top">
-            <span class="fm-ico">${navIcon('forms')}</span>
-            <span class="fm-state">${isOwnerNow() ? `<button type="button" class="pub-sw${f.public ? ' on' : ''}" data-act="form-public" aria-pressed="${f.public}" title="${f.public ? 'Open: anyone with the link can send it. Click to close it.' : 'Closed: nobody can send it. Click to open it.'}"><span class="pub-knob" aria-hidden="true"></span>${f.public ? 'Open' : 'Closed'}</button>` : f.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</span>
-            ${isOwnerNow() ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(f.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : ''}
+        <li class="row fm fm-card${f.unseen ? ' has-new' : ''}${f.public ? '' : ' is-closed'}" data-form="${esc(f.id)}" title="See responses" style="--h:${formHue(f)}">
+          <div class="fm-cover">
+            <div class="fm-cv-bar">
+              ${f.unseen ? `<span class="new-pill">${f.unseen} new</span>` : ''}
+              <span class="fm-state">${isOwnerNow() ? `<button type="button" class="pub-sw${f.public ? ' on' : ''}" data-act="form-public" aria-pressed="${f.public}" title="${f.public ? 'Open: anyone with the link can send it. Click to close it.' : 'Closed: nobody can send it. Click to open it.'}"><span class="pub-knob" aria-hidden="true"></span>${f.public ? 'Open' : 'Closed'}</button>` : f.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</span>
+              ${isOwnerNow() ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(f.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : ''}
+            </div>
+            <b class="fm-title">${esc(f.title)}</b>
           </div>
-          <div class="fm-body"><b class="fm-title">${esc(f.title)}</b>${f.slug ? `<small class="fm-slug">/${esc(f.slug)}</small>` : ''}</div>
-          <div class="fm-stat"><span class="resp-n"><b>${f.total}</b><i>${f.total === 1 ? 'response' : 'responses'}</i></span>${f.unseen ? `<span class="new-pill">${f.unseen} new</span>` : ''}</div>
+          <div class="fm-body">
+            ${f.slug ? `<small class="fm-slug">/${esc(f.slug)}</small>` : ''}
+            <div class="fm-stat"><span class="resp-n"><b>${f.total}</b><i>${f.total === 1 ? 'response' : 'responses'}</i></span></div>
+          </div>
           <div class="fm-btns"><a class="btn ghost sm${f.public ? '' : ' is-off'}" href="${esc(publicUrl(f))}" target="_blank" rel="noopener" ${f.public ? '' : 'tabindex="-1" aria-hidden="true"'}>View ↗</a><button type="button" class="btn ghost sm" data-act="form-resp">Responses</button>${canEditForm(f) ? '<button type="button" class="btn primary sm" data-act="form-edit">Edit</button>' : ''}</div>
         </li>`).join('') : '<li class="empty">No forms.</li>'}
       </ol>`;

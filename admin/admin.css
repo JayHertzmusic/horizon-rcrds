@@ -636,6 +636,7 @@ img.av { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; displ
 .fe-grid { grid-template-columns: minmax(0, 1fr) minmax(360px, 46%); gap: 28px; }
 .fe-side { position: static; display: block; margin: 8px 0 12px; }
 .fe-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 32px; align-items: start; }
+.fe-settings.one { grid-template-columns: 1fr; }
 .fe-settings .fe-set { min-width: 0; display: grid; gap: 4px; align-content: start; }
 .fe-settings .fe-set + .fe-set { position: relative; }
 @media (min-width: 701px) { .fe-settings .fe-set + .fe-set { padding-left: 32px; margin-left: -16px; border-left: 1px solid var(--line); } }

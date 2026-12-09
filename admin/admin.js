@@ -2631,6 +2631,7 @@
   }
   function formEditor() {
     const d = formOpen.draft, isNew = !formOpen.id;
+    const inviteForm = !!formsData.forms.find(x => x.id === formOpen.id)?.invite;   // privado por enlace personal: nunca va en la web
     return `
       <form id="form-ed" class="editor fe" novalidate>
         <button type="button" class="back" data-act="form-back">← Forms</button>
@@ -2641,18 +2642,18 @@
             <div class="field"><label for="fe-slug">Link</label><div class="slug-row"><span>${esc(location.host)}/forms/</span><input id="fe-slug" name="slug" value="${esc(d.slug)}" maxlength="60" placeholder="demo-submission" autocomplete="off" spellcheck="false"></div></div>
             <div class="field"><label for="fe-desc">Description</label><textarea id="fe-desc" name="description" rows="4" maxlength="4000">${esc(d.description || '')}</textarea></div>
           <div class="fe-side">
-              <div class="fe-box fe-settings">
+              <div class="fe-box fe-settings${inviteForm ? ' one' : ''}">
                 <div class="fe-set">
                   ${isOwnerNow() ? `<label class="switch"><input type="checkbox" name="public" ${d.public ? 'checked' : ''}><span></span><b>Public link</b></label>
                   <p class="info">Open: anyone with the link can fill it in. Closed: nobody can send responses.</p>` : `<p class="badges">${d.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</p>`}
                   ${!isNew && d.public ? `<p class="copy-row"><a href="${esc(publicUrl(d))}" target="_blank" rel="noopener">${esc(publicUrl(d).replace(/^https?:\/\//, ''))}</a> <button type="button" class="btn ghost sm" data-act="copy-link">Copy</button></p>` : ''}
                 </div>
-                <div class="fe-set">
+                ${inviteForm ? '' : `<div class="fe-set">
                   ${isOwnerNow() ? `<label class="switch"><input type="checkbox" name="on_site" ${d.on_site ? 'checked' : ''}><span></span><b>On the site</b></label>
                   <p class="info">Shows as a button in “Send your demo” on the homepage (it has to be open).</p>
                   <div class="field"><label for="fe-btn">Button text</label><input id="fe-btn" name="button" value="${esc(d.button || '')}" maxlength="60" placeholder="Submit via Form" autocomplete="off"></div>`
                   : `<p class="info">${d.on_site ? 'It shows on the homepage. ' : ''}Only owners can open or close a form and put it on horizonrcrds.com.</p>`}
-                </div>
+                </div>`}
               </div>
             </div>
             <p class="group">Questions</p>

@@ -1829,6 +1829,14 @@
     window.scrollTo(0, 0);
     if (editing) $('#f-title')?.focus({ preventScroll: true }); else main?.focus({ preventScroll: true });
   }
+  // Transición suave (cross-fade) al entrar o salir de un formulario
+  function viewSwap(fn) {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { fn(); return; }
+    const root = document.documentElement;
+    root.classList.add('vt-nav');
+    try { document.startViewTransition(fn).finished.finally(() => root.classList.remove('vt-nav')); }
+    catch { root.classList.remove('vt-nav'); fn(); }
+  }
   function render() {
     if (!auth || !repo) return;
     accent();
@@ -2408,14 +2416,13 @@
         <li class="row fm fm-card${f.unseen ? ' has-new' : ''}${f.public ? '' : ' is-closed'}" data-form="${esc(f.id)}" title="See responses" style="--h:${formHue(f)}">
           <div class="fm-cover">
             <div class="fm-cv-bar">
-              ${f.unseen ? `<span class="new-pill">${f.unseen} new</span>` : ''}
               <span class="fm-state">${isOwnerNow() ? `<button type="button" class="pub-sw${f.public ? ' on' : ''}" data-act="form-public" aria-pressed="${f.public}" title="${f.public ? 'Open: anyone with the link can send it. Click to close it.' : 'Closed: nobody can send it. Click to open it.'}"><span class="pub-knob" aria-hidden="true"></span>${f.public ? 'Open' : 'Closed'}</button>` : f.public ? '<span class="tag">Open</span>' : '<span class="tag off">Closed</span>'}</span>
               ${isOwnerNow() ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(f.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : ''}
             </div>
             <b class="fm-title">${esc(f.title)}</b>
           </div>
           <div class="fm-body">
-            <div class="fm-stat"><span class="resp-n"><b>${f.total}</b><i>${f.total === 1 ? 'response' : 'responses'}</i></span></div>
+            <div class="fm-stat"><span class="resp-n"><b>${f.total}</b><i>${f.total === 1 ? 'response' : 'responses'}</i></span><span class="fm-new${f.unseen ? ' on' : ''}"><b>${f.unseen || 0}</b>new</span></div>
           </div>
           <div class="fm-btns">${f.public && !f.invite ? `<a class="btn ghost sm fm-b" href="${esc(publicUrl(f))}" target="_blank" rel="noopener" title="Open the public form" aria-label="Open the public form"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>View</span></a>` : ''}<button type="button" class="btn ghost sm fm-b fm-b-ic" data-act="form-resp" title="See responses" aria-label="See responses"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H7l-3 3z"/><path d="M8 9.5h8M8 12.5h5"/></svg></button>${canEditForm(f) ? '<button type="button" class="btn primary sm fm-b" data-act="form-edit" title="Edit this form" aria-label="Edit this form"><svg class="fm-bi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/></svg><span>Edit</span></button>' : ''}</div>
         </li>`).join('') : '<li class="empty">No forms.</li>'}
@@ -2424,7 +2431,7 @@
   /* Respuestas */
   async function openResponses(id) {
     formOpen = { mode: 'responses', id, responses: null, more: false, err: '', status: '' };
-    render();
+    viewSwap(render);
     try {
       const r = await api('GET', `/api/forms/${encodeURIComponent(id)}/responses`);
       if (formOpen?.id !== id) return;
@@ -2586,8 +2593,7 @@
     formOpen = { mode: 'edit', id: f?.id || null, draft: f ? JSON.parse(JSON.stringify({ title: f.title, slug: f.slug, description: f.description, public: f.public, on_site: f.on_site, button: f.button, access: f.access || { roles: [], emails: [] }, fields: f.fields }))
       : { title: '', slug: '', description: '', public: false, on_site: false, button: '', access: { roles: [], emails: [] }, fields: [{ id: 'q1', type: 'text', label: '', help: '', required: true }] } };
     if (!teamData && isOwnerNow()) loadTeam().then(() => view === 'forms' && formOpen?.mode === 'edit' && (syncDraft(), render()));
-    render();
-    $('#fe-title')?.focus();
+    viewSwap(() => { render(); $('#fe-title')?.focus(); });
   }
   function syncDraft() {
     const f = $('#form-ed'), d = formOpen?.draft;
@@ -2981,7 +2987,7 @@
       } catch (err) { await anim; swAnim(t, !open); toast(err.message); }
       finally { busy = false; }
     }
-    else if (act === 'form-back') { formOpen = null; render(); loadForms(); }
+    else if (act === 'form-back') { viewSwap(() => { formOpen = null; render(); }); loadForms(); }
     else if (act === 'form-resp-back') openResponses(formOpen.id);
     else if (act === 'form-up' || act === 'form-down') {
       const ids = formsData.forms.map(f => f.id), i = ids.indexOf(id), j = act === 'form-up' ? i - 1 : i + 1;

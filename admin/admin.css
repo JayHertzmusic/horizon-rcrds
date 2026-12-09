@@ -2342,7 +2342,6 @@ main:has(.spf) { padding-bottom: 0; }
 
 .fm-cv-bar { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; }
 .fm-cv-bar .fm-state { margin-left: auto; display: flex; }
-.fm-cv-bar .new-pill { backdrop-filter: blur(6px); }
 .fm-cover .pub-sw { min-width: 0; padding: 0 12px; gap: 7px; background: rgba(0, 0, 0, .42); border-color: rgba(255, 255, 255, .2); backdrop-filter: blur(6px); color: #eef0f3; }
 .fm-cover .pub-sw .pub-knob { width: 7px; height: 7px; border-radius: 50%; background: #9aa0a8; box-shadow: none; transition: background .2s, box-shadow .2s; }
 .fm-cover .pub-sw .pub-knob::after { display: none; }
@@ -2363,6 +2362,11 @@ main:has(.spf) { padding-bottom: 0; }
 .fm-stat .resp-n b { font: 400 clamp(48px, 5.5vw, 58px)/.8 'Bebas Neue', sans-serif; letter-spacing: .01em; background: linear-gradient(180deg, hsl(var(--h, 210) 20% 100%), hsl(var(--h, 210) 45% 62%)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; transition: transform .25s; }
 .row.fm.is-closed .fm-stat .resp-n b { background: linear-gradient(180deg, #aeb2ba, rgba(174, 178, 186, .45)); -webkit-background-clip: text; background-clip: text; }
 .fm-stat .resp-n i { font-style: normal; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); padding-bottom: 7px; }
+/* «N new» al lado del contador, mismo estilo; rojo si hay, gris si 0 */
+.fm-new { margin-left: auto; align-self: flex-end; display: inline-flex; align-items: baseline; gap: 5px; padding-bottom: 7px; font: 700 11px/1 'Barlow', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+.fm-new b { font-weight: 700; font-size: 14px; color: #7a7f88; font-variant-numeric: tabular-nums; }
+.fm-new.on { color: #ff9aa1; }
+.fm-new.on b { color: #ff5a63; }
 
 /* pie: acciones — View/Edit con texto (flexibles), Responses solo icono (fijo) */
 .fm-btns { display: flex; gap: 7px; padding: 12px; border-top: 1px solid rgba(255, 255, 255, .06); background: rgba(0, 0, 0, .28); }
@@ -2384,3 +2388,9 @@ main:has(.spf) { padding-bottom: 0; }
 @media (max-width: 640px) {
   .forms-list { grid-template-columns: 1fr; }
 }
+
+/* transición al entrar/salir de un formulario (cross-fade del contenido; el menú no cambia) */
+html.vt-nav::view-transition-old(root) { animation: hzNavOut .2s ease both; }
+html.vt-nav::view-transition-new(root) { animation: hzNavIn .34s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes hzNavOut { to { opacity: 0; } }
+@keyframes hzNavIn { from { opacity: 0; } }

@@ -2390,7 +2390,7 @@
       <ol class="list forms-list">${list.length ? list.map((f, i) => `
         <li class="row fm" data-form="${esc(f.id)}" title="See responses">
           ${isOwnerNow() ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(f.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : '<span></span>'}
-          <span class="meta"><b>${esc(f.title)}</b></span>
+          <span class="meta"><span class="fm-ico">${navIcon('forms')}</span><span class="fm-txt"><b>${esc(f.title)}</b>${f.slug ? `<small class="fm-slug">/${esc(f.slug)}</small>` : ''}</span></span>
           <span class="resp-n"><b>${f.total}</b> ${f.total === 1 ? 'response' : 'responses'}</span>
           ${f.unseen ? `<span class="new-pill">${f.unseen} new</span>` : '<span></span>'}
           <span class="fm-site"></span>

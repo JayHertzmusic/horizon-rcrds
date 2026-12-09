@@ -2306,3 +2306,55 @@ main:has(.spf) { padding-bottom: 0; }
 .gt-mp3 svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .gt-it:not(.is-on):has(.gt-mp3) .sp-img { filter: grayscale(.4) brightness(.75); }
 .sp-m .mp3 { color: var(--text); }
+
+/* ============ Lista de formularios: tarjetas ============ */
+.forms-list { border-top: 0; display: grid; gap: 10px; margin-top: 2px; }
+.forms-list .row.fm {
+  grid-template-columns: 30px minmax(0, 1fr) auto auto auto auto auto;
+  column-gap: 14px;
+  padding: 15px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .022), rgba(255, 255, 255, 0));
+  transition: border-color .2s, background .2s, box-shadow .2s;
+}
+.forms-list .row.fm:hover {
+  border-color: var(--line-2);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .01));
+  box-shadow: 0 10px 30px -18px rgba(0, 0, 0, .9);
+}
+.forms-list .row.fm.dragging { border-color: rgba(255, 255, 255, .28); box-shadow: 0 16px 40px -16px rgba(0, 0, 0, .95); }
+.forms-list .row.fm:has(.new-pill) { box-shadow: inset 3px 0 0 #ff3b47; }
+.forms-list .row.fm:has(.new-pill):hover { box-shadow: inset 3px 0 0 #ff3b47, 0 10px 30px -18px rgba(0, 0, 0, .9); }
+
+/* icono + nombre + enlace */
+.row.fm .meta { display: flex; align-items: center; gap: 13px; }
+.fm-ico {
+  flex: none; display: grid; place-items: center; width: 40px; height: 40px;
+  border-radius: 10px; background: rgba(var(--accent-rgb), .07);
+  border: 1px solid rgba(var(--accent-rgb), .16); color: var(--accent);
+}
+.fm-ico .tab-i { width: 19px; height: 19px; opacity: .9; }
+.fm-txt { display: grid; gap: 3px; min-width: 0; }
+.fm-txt b { font: 400 22px/1 'Bebas Neue', sans-serif; letter-spacing: .05em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fm-slug { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* contador como stat (número grande + etiqueta) */
+.forms-list .resp-n { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
+.forms-list .resp-n b { font: 400 25px/1 'Bebas Neue', sans-serif; letter-spacing: .02em; color: #fff; }
+
+/* forma cerrada: icono y nombre atenuados */
+.forms-list .row.fm:has(.pub-sw:not(.on)) .fm-ico,
+.forms-list .row.fm:has(.tag.off) .fm-ico { background: rgba(255, 255, 255, .03); border-color: var(--line); color: var(--faint); }
+.forms-list .row.fm:has(.pub-sw:not(.on)) .fm-txt b,
+.forms-list .row.fm:has(.tag.off) .fm-txt b { color: #cfd2d8; }
+
+@media (max-width: 1100px) {
+  .forms-list .row.fm { grid-template-columns: 30px minmax(0, 1fr) auto auto; }
+  .forms-list .resp-n, .forms-list .row.fm .new-pill, .forms-list .row.fm > span:empty, .forms-list .fm-site { display: none; }
+}
+@media (max-width: 640px) {
+  .forms-list .row.fm { grid-template-columns: minmax(0, 1fr) auto; padding: 13px 14px; }
+  .forms-list .row.fm .grip { display: none; }
+  .fm-ico { width: 34px; height: 34px; }
+}

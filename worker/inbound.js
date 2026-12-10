@@ -6,6 +6,7 @@
      venta/promoción/phishing → entra como siempre y Gmail decide (sus filtros mandan esa basura a spam). Nunca empeora nada.
    Si algo falla (IA, Gmail, lo que sea) se reenvía al Gmail como siempre: nunca se pierde nada. */
 import { horizonToken } from './gdocs.js';
+import { notify } from './push.js';
 
 // modelos vigentes en Workers AI (gratis hasta 10.000 «neurons»/día: de sobra); si el primero falla o lo retiran, el segundo
 const AI_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/mistralai/mistral-small-3.1-24b-instruct'];
@@ -143,6 +144,11 @@ export async function inboundMail(message, env) {
     const d = await sortMail(env, m);
     await importToGmail(env, bytes, d.v === 'person');
     await logIt(env, m, d.v, d.why, message.to);
+    // persona (no spam ni publicidad): aviso al móvil de los owners
+    if (d.v === 'person') {
+      const name = (m.from.replace(/<[^>]*>/, '').replace(/"/g, '').trim() || m.addr).slice(0, 60);
+      await notify(env, { title: `✉️ ${name}`, body: (m.subject || '(no subject)').slice(0, 140), tag: 'mail-' + Date.now(), open: 'mail', need: 'mail' }).catch(e => console.error('push', e));
+    }
   } catch (e) {
     // pase lo que pase, llega: reenvío normal como antes
     console.error('inbound → forward', e?.message || e);

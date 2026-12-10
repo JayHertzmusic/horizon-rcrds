@@ -20,6 +20,7 @@ import { VISIT_SCHEMA, countVisit, visitStats, pruneVisitors } from './visits.js
 import { TRACKS_SCHEMA, TracksError, tracksApi, refreshTracks } from './tracks.js';
 import { STREAM_SCHEMA, StreamError, streamApi, streamPublic, streamSweep } from './stream.js';
 import { RELMAIL_SCHEMA, RelMailError, releaseMailsApi, runReleaseMails } from './release-mails.js';
+import { PUSH_SCHEMA, pushApi } from './push.js';
 
 // Secciones del panel y lo que se puede hacer en cada una. Una sección nueva (p. ej. eventos) se añade aquí.
 const SECTIONS = [
@@ -105,6 +106,7 @@ const BASE_SCHEMA = [
     ...TRACKS_SCHEMA,
     ...STREAM_SCHEMA,
     ...RELMAIL_SCHEMA,
+    ...PUSH_SCHEMA,
 ];
 // columnas añadidas después: [ALTER, lo que hay que hacer solo la vez que se añade]
 const ALTERS = [
@@ -134,6 +136,7 @@ const ALTERS = [
   ['ALTER TABLE sc_members ADD COLUMN auth_error TEXT'],   // SoundCloud no quiso renovar su acceso (motivo); se borra al volver a conectar
   ['ALTER TABLE form_responses ADD COLUMN gseen INTEGER'],   // última vez que la respuesta se vio en su Google Form (si luego falta allí, es que se borró)
   ['ALTER TABLE gform_del ADD COLUMN tries INTEGER NOT NULL DEFAULT 0'],   // veces que se pidió al script borrar esa respuesta en Google   // conteo de descargas reales por release
+  ['ALTER TABLE panel_members ADD COLUMN push INTEGER NOT NULL DEFAULT 0'],   // avisos al móvil (la app): solo quien elija un owner
 ];
 const ALL_SCHEMA = [...BASE_SCHEMA, ...VISIT_SCHEMA];   // (ya lleva las tablas de formularios, contratos y calendario)
 const SCHEMA_SIG = (() => { let h = 5381; for (const ch of JSON.stringify([ALL_SCHEMA, ALTERS])) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'v' + h.toString(36); })();
@@ -196,10 +199,10 @@ function normPerms(p) {
 const fullPerms = () => { const o = Object.fromEntries(SECTIONS.map(s => [s.id, Object.fromEntries(s.actions.map(a => [a, true]))])); o.chain.tabs = Object.fromEntries(CHAIN_TABS.map(k => [k, k === 'stats' ? 'view' : 'edit'])); return o; };
 async function resolve(env, email) {
   if (owners(env).includes(email)) return { owner: true, role: { id: 'owner', name: 'Owner' }, perms: fullPerms() };
-  const m = await env.DB.prepare('SELECT email, label, mail, perms, forms FROM panel_members WHERE email = ?').bind(email).first();
+  const m = await env.DB.prepare('SELECT email, label, mail, push, perms, forms FROM panel_members WHERE email = ?').bind(email).first();
   if (!m) return null;
   const forms = parse(m.forms);
-  return { owner: false, label: m.label || '', mail: m.mail === 1, role: { id: null, name: null, forms: forms && typeof forms === 'object' ? forms : {} }, perms: normPerms(parse(m.perms)) };
+  return { owner: false, label: m.label || '', mail: m.mail === 1, push: m.push === 1, role: { id: null, name: null, forms: forms && typeof forms === 'object' ? forms : {} }, perms: normPerms(parse(m.perms)) };
 }
 const can = (s, sec, act) => s.owner || !!s.perms?.[sec]?.[act];
 const anyCan = (s, act) => s.owner || SECTIONS.some(x => s.perms?.[x.id]?.[act]);
@@ -361,7 +364,7 @@ async function colorApi(req, env, s) {
   await env.DB.prepare('INSERT INTO panel_profiles (email, color, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET color = excluded.color, updated_at = excluded.updated_at').bind(s.email, c, now()).run();
   return { ok: true, color: c };
 }
-const userOut = s => ({ email: s.email, name: s.name, picture: s.picture, color: s.color, soundcloud: s.soundcloud || '', owner: s.owner, mail: !!(s.owner || s.mail), role: s.role, perms: s.perms });
+const userOut = s => ({ email: s.email, name: s.name, picture: s.picture, color: s.color, soundcloud: s.soundcloud || '', owner: s.owner, mail: !!(s.owner || s.mail), push: !!(s.owner || s.push), role: s.role, perms: s.perms });
 
 /* ---------------- Datos y archivos de la web ---------------- */
 async function readData(env) {
@@ -582,7 +585,7 @@ async function team(req, env, s, p) {
   const body = m === 'POST' ? parse(await req.text()) || {} : null;
   if (p === '/api/team' && m === 'GET') {
     const [members, roles] = await Promise.all([
-      DB.prepare(`SELECT m.email, m.label, m.mail, m.perms, m.forms, COALESCE(p.color, m.color) AS color, m.name, COALESCE(${AVATAR_SQL}, m.picture) AS picture, p.soundcloud, m.added_at, m.last_login, m.last_seen FROM panel_members m LEFT JOIN panel_profiles p ON p.email = m.email ORDER BY m.added_at`).all(),
+      DB.prepare(`SELECT m.email, m.label, m.mail, m.push, m.perms, m.forms, COALESCE(p.color, m.color) AS color, m.name, COALESCE(${AVATAR_SQL}, m.picture) AS picture, p.soundcloud, m.added_at, m.last_login, m.last_seen FROM panel_members m LEFT JOIN panel_profiles p ON p.email = m.email ORDER BY m.added_at`).all(),
     ]);
     for (const x of members.results) { const f = parse(x.forms); x.perms = normPerms(parse(x.perms)); x.forms = f && typeof f === 'object' ? f : {}; }
     const profs = (await DB.prepare(`SELECT p.email, ${AVATAR_SQL} AS picture, p.color FROM panel_profiles p`).all()).results, pics = Object.fromEntries(profs.map(r => [r.email, r.picture])), cols = Object.fromEntries(profs.map(r => [r.email, r.color]));
@@ -629,6 +632,15 @@ async function team(req, env, s, p) {
         await audit(env, s, `${on ? 'Gave' : 'Removed'} Mail access ${on ? 'to' : 'from'} ${email}`);
       }
     }
+    // avisos al móvil (la app de HORIZON): el owner decide quién; al quitarlo, sus móviles dejan de recibirlos
+    if ('push' in body && exists) {
+      const on = body.push ? 1 : 0, cur = await DB.prepare('SELECT push FROM panel_members WHERE email = ?').bind(email).first();
+      if (on !== (cur?.push || 0)) {
+        await DB.prepare('UPDATE panel_members SET push = ? WHERE email = ?').bind(on, email).run();
+        if (!on) await DB.prepare('DELETE FROM push_subs WHERE email = ?').bind(email).run();
+        await audit(env, s, `${on ? 'Gave' : 'Removed'} phone notifications ${on ? 'to' : 'from'} ${email}`);
+      }
+    }
     const acc = body.access && typeof body.access === 'object' ? accessFrom(body.access) : null;
     if (!exists) {
       await DB.prepare('INSERT INTO panel_members (email, label, color, perms, forms, added_by, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(email, label || null, color, acc?.perms || '{}', acc?.forms || '{}', s.email, now()).run();
@@ -652,6 +664,7 @@ async function team(req, env, s, p) {
     const r = await DB.prepare('DELETE FROM panel_members WHERE email = ?').bind(email).run();
     if (!r.meta.changes) throw new HttpError(404, 'That person was no longer on the team.');
     await DB.prepare('DELETE FROM panel_sessions WHERE email = ?').bind(email).run();
+    await DB.prepare('DELETE FROM push_subs WHERE email = ?').bind(email).run();
     await audit(env, s, `Removed ${email} from the team`);
     return json({ ok: true });
   }
@@ -749,7 +762,7 @@ async function api(req, env, p, ctx) {
   }
   if (p === '/api/sc/login' || p === '/api/sc/callback') return await scOauth(req, env, url);   // cadena de SoundCloud (OAuth del artista)
   if (p.startsWith('/api/public/download/')) { const r = await chainPublic(req, env, url); return r instanceof Response ? r : json(r); }   // download gate (sin sesión)
-  if (p.startsWith('/api/hooks/gform/') && req.method === 'POST') return json(await gformHook(req, env, url));   // Google Forms ↔ web
+  if (p.startsWith('/api/hooks/gform/') && req.method === 'POST') return json(await gformHook(req, env, url, ctx));   // Google Forms ↔ web
   if (p === '/api/hooks/discord-calendar' && req.method === 'POST') {   // #horizon-calendar (bot de Discord) → Calendar
     // se contesta al bot al momento y el calendario se pone al día por detrás: si el bot termina su turno antes,
     // Cloudflare cancelaba la petición a medias (salía «canceled») y la fecha podía no llegar
@@ -769,7 +782,7 @@ async function api(req, env, p, ctx) {
   if (p === '/api/visit' && req.method === 'POST') { const body = (await req.text()).slice(0, 300), job = countVisit(req, env, body).catch(e => console.error('visit', e)); ctx?.waitUntil ? ctx.waitUntil(job) : await job; return new Response(null, { status: 204 }); }   // contador de visitas (sin sesión)
   if (p === '/api/public/notice' && req.method === 'GET') return json(await siteNotice(env));   // aviso de arriba de la web (sin sesión)
   if (p === '/api/public/stream') return json(await streamPublic(req, env));   // página /stream: mandar un track a la cola del directo
-  if (p.startsWith('/api/public/')) return json(await publicFormsApi(req, env, url));   // formularios públicos (sin sesión)
+  if (p.startsWith('/api/public/')) return json(await publicFormsApi(req, env, url, ctx));   // formularios públicos (sin sesión)
   const s = await session(req, env);
   // aviso de arriba de la web: solo los owners lo cambian
   if (p === '/api/notice' && req.method === 'POST') {
@@ -836,6 +849,7 @@ async function api(req, env, p, ctx) {
   if (p === '/api/chain' || p.startsWith('/api/chain/')) { const r = await chainApi(req, env, s, url, action => audit(env, s, action)); return r instanceof Response ? r : json(r); }
   if (p === '/api/stream' || p.startsWith('/api/stream/')) return json(await streamApi(req, env, s, url, act => can(s, 'stream', act), action => audit(env, s, action), ctx));
   if (p === '/api/team' || p.startsWith('/api/team/')) return team(req, env, s, p);
+  if (p.startsWith('/api/push/')) { const r = await pushApi(req, env, s, p); return r.error ? fail(r.status, r.error) : json(r); }   // avisos al móvil (owners)
   if (p.startsWith('/api/mail/')) { const r = await mailApi(req, env, s, url, action => audit(env, s, action)); return r instanceof Response ? r : json(r); }
   throw new HttpError(404, 'Not found.');
 }

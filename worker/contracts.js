@@ -12,6 +12,7 @@
 
 import { inviteMail, doneMail, mailName } from './contract-mail.js';
 import { horizonToken, docFromTemplate, saveToDrive, docValues, shrinkValues } from './gdocs.js';
+import { notifyLater, contractMessage } from './push.js';
 
 export class ContractError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const parse = s => { try { return JSON.parse(s); } catch { return null; } };
@@ -691,6 +692,7 @@ export async function signApi(req, env, url, mail, ctx) {
   c = { ...c, status: all ? 'signed' : c.status };
   me = sg.find(x => x.id === me.id);
   await log('signed', `as ${name}`);
+  await notifyLater(env, ctx, contractMessage(mailName(c), name, all));   // aviso al móvil de los owners
   // todos han firmado: correo a cada firmante con su enlace para descargar (a la cuenta de Horizon no le llega nada)
   const after = async () => { if (all) { try { await finalize(env, c.id, url.origin); } catch (e) { console.error('finalize', e); } } };
   if (ctx?.waitUntil) ctx.waitUntil(after()); else await after();

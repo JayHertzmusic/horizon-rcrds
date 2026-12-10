@@ -407,6 +407,7 @@
       repo = ['none', 'mail'].includes(firstView()) ? emptyRepo() : await loadRepo();
       saveAuth(auth, remember);
       go(firstView());
+      pushInit();
     } catch (e) {
       if (auth?.token) api('POST', '/api/auth/logout').catch(() => {});
       auth = null; repo = null;
@@ -460,6 +461,58 @@
       root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${end}px at ${x}px ${y}px)`] }, { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: '::view-transition-new(root)' });
     });
   }
+
+  /* Avisos en el móvil (push): campana arriba. Owners siempre; del team, quien elija un owner en Team (y solo de lo que ve).
+     Llegan con demos y respuestas a formularios, contratos firmados y correos. En el iPhone solo con el panel en la pantalla de inicio. */
+  let pushOn = false;
+  const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const showPushBtn = () => !!auth?.user?.push && !preview;
+  const swReg = () => navigator.serviceWorker.register(`/${MODE}/sw.js`, { scope: `/${MODE}/` });
+  function pushPaint() {
+    $$('.push-tg').forEach(b => { b.style.color = pushOn ? '#4ade80' : ''; b.title = pushOn ? 'Notifications on (this device)' : 'Turn on notifications on this device'; b.setAttribute('aria-pressed', String(pushOn)); });
+  }
+  async function pushInit() {
+    if (!('serviceWorker' in navigator)) return;
+    try {
+      const reg = await swReg();
+      if (!showPushBtn() || !pushOk()) return;
+      const sub = await reg.pushManager.getSubscription();
+      pushOn = !!sub && Notification.permission === 'granted' && !!(await api('POST', '/api/push/status', { endpoint: sub.endpoint })).on;
+      pushPaint();
+    } catch { /* nada */ }
+  }
+  async function pushToggle() {
+    if (!pushOn && isIOS() && !standalone()) { toast('On iPhone: tap Share → “Add to Home Screen”, open HORIZON from the new icon and tap the bell there.'); return; }
+    if (!pushOk()) { toast('This browser can’t receive notifications.'); return; }
+    if (pushOn) {
+      if (!await confirmBox('Turn off notifications on this device?', 'Turn off')) return;
+      const cur = await (await swReg()).pushManager.getSubscription().catch(() => null);
+      if (cur) { await api('POST', '/api/push/unsubscribe', { endpoint: cur.endpoint }).catch(() => {}); await cur.unsubscribe().catch(() => {}); }
+      pushOn = false; pushPaint(); toast('Notifications off on this device.'); return;
+    }
+    // el permiso primero, aún dentro del toque (Safari solo lo pide si viene directo de un toque)
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { toast('Notifications are blocked. Allow them in Settings → Notifications → HORIZON.'); return; }
+    try {
+      const reg = await swReg();
+      await navigator.serviceWorker.ready;
+      const { key } = await api('GET', '/api/push/key');
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) });
+      await api('POST', '/api/push/subscribe', sub.toJSON());
+      pushOn = true; pushPaint(); toast('Notifications on. A test notification is on its way.');
+    } catch (e) { toast(e.message || 'Could not turn on notifications.'); }
+  }
+  // al tocar un aviso: abre lo que ha llegado (form:<id> → sus respuestas, contracts → Contracts)
+  function openFromLink(spec) {
+    const [k, id] = String(spec || '').split(':');
+    if (k === 'form' && showForms()) { go('forms'); if (id) openResponses(id); return true; }
+    if ((k === 'contract' || k === 'contracts') && can('contracts')) { go('contracts'); if (id) openContract(id); return true; }
+    if (k === 'mail' && canMail()) { go('mail'); return true; }
+    return false;
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'open' && auth && repo) openFromLink(e.data.open); });
   // menú: grupos e iconos
   const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'links', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log']]];
   const NAV_ICONS = {
@@ -506,7 +559,7 @@
           <span class="who" title="${esc(u.email)}">
             <button type="button" class="who-pic" data-act="me" title="Your profile" aria-label="Your profile" style="--c:${esc(u.color || '#ffffff')}">${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="who-ini">${esc(initials)}</span>`}<span class="who-cam" aria-hidden="true">✎</span></button>
             <span class="who-txt"><b>${esc(u.name || u.email.split('@')[0])}</b><small>${esc(preview ? 'Testing: ' + preview.name : u.owner ? 'Owner' : 'Team')}</small></span>
-            <span class="who-acts"><button type="button" class="theme-tg who-act" data-act="theme" title="Light / dark mode (test)" aria-label="Light / dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tg-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g><path class="tg-moon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button><button type="button" class="who-act" data-act="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></button></span>
+            <span class="who-acts">${showPushBtn() ? `<button type="button" class="who-act push-tg" data-act="push" title="${pushOn ? 'Notifications on (this device)' : 'Turn on notifications on this device'}" aria-label="Notifications" aria-pressed="${pushOn}"${pushOn ? ' style="color:#4ade80"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button>` : ''}<button type="button" class="theme-tg who-act" data-act="theme" title="Light / dark mode (test)" aria-label="Light / dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tg-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g><path class="tg-moon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button><button type="button" class="who-act" data-act="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></button></span>
           </span>
         </div>
       </header>
@@ -663,6 +716,7 @@
           <label class="ps-f ps-c"><span>Colour</span><span class="color-dot big" style="--c:${esc(p.color || '#ffffff')}"><input type="color" name="color" value="${esc(p.color || '#ffffff')}"></span></label>
           <label class="ps-f"><span>SoundCloud <small>(their photo comes from here)</small></span><input name="soundcloud" value="${esc(p.soundcloud || '')}" placeholder="https://soundcloud.com/name" autocomplete="off" spellcheck="false"></label>
           ${isNew ? '' : `<label class="ps-f ps-mail" title="Horizon’s Gmail in the panel: read, reply and write. One person at a time."><span>Mail</span><span class="switch"><input type="checkbox" name="mail" ${p.mail ? 'checked' : ''}><span></span></span></label>`}
+          ${isNew ? '' : `<label class="ps-f ps-mail" title="The HORIZON app on their phone: notifications for new demos, forms, signed contracts and emails — only for what they can see here."><span>Phone notifications</span><span class="switch"><input type="checkbox" name="push" ${p.push ? 'checked' : ''}><span></span></span></label>`}
         </div>
         ${rpPanel({ id: p.email, perms: p.perms || {}, forms: p.forms || {} })}
         <p class="ed-error" role="alert" hidden></p>
@@ -718,7 +772,7 @@
     const MAIL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
     // lo que tiene cada uno: un icono por sección (relleno = Edit, contorno = View)
     const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return has.length || m.mail
-      ? has.map(sec => { const lv = levelOf(m, sec); return `<span class="tp-ch ${lv}" title="${esc(sec.label)}: ${lv === 'edit' ? 'can change things' : 'can only look'}">${navIcon(sec.id)}${esc(sec.label)}</span>`; }).join('') + (m.mail ? `<span class="tp-ch mail" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '')
+      ? has.map(sec => { const lv = levelOf(m, sec); return `<span class="tp-ch ${lv}" title="${esc(sec.label)}: ${lv === 'edit' ? 'can change things' : 'can only look'}">${navIcon(sec.id)}${esc(sec.label)}</span>`; }).join('') + (m.mail ? `<span class="tp-ch mail" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '') + (m.push ? '<span class="tp-ch mail" title="Phone notifications (the HORIZON app)">🔔 Notifications</span>' : '')
       : '<span class="tp-none">No access yet</span>'; };
     const row = (e, nm, pic, col, sub, acc, btns) => `<li class="tp-row tm${btns.includes('edit-member') ? ' click" data-act="edit-member' : ''}" data-email="${esc(e)}" style="--c:${esc(col)}">
         ${avatar(pic, nm, col)}
@@ -2040,6 +2094,7 @@
       case 'team-retry': teamErr = ''; render(); break;
       case 'log-more': loadLog(true); break;
       case 'theme': toggleTheme(t); break;
+      case 'push': pushToggle(); break;
       case 'stream-open': streamShown = true; streamSync(); break;
       case 'preview-person': {
         const e = t.closest('[data-email]')?.dataset.email, td = teamData;
@@ -2194,7 +2249,7 @@
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)) { box.textContent = 'Enter a valid email.'; box.hidden = false; form.elements.email.focus(); return; }
       const forms = {};
       form.querySelectorAll('input[name^="form:"]:checked').forEach(i => { if (i.value) forms[i.name.slice(5)] = i.value; });
-      teamAction(() => api('POST', '/api/team/members', { email, label: form.elements.label.value.trim(), color: form.elements.color.value, soundcloud: form.elements.soundcloud.value.trim(), ...(form.elements.mail ? { mail: form.elements.mail.checked } : {}), access: { perms: rolePerms(form), forms } }), isNew ? `${email} added to the team` : 'Saved', box);
+      teamAction(() => api('POST', '/api/team/members', { email, label: form.elements.label.value.trim(), color: form.elements.color.value, soundcloud: form.elements.soundcloud.value.trim(), ...(form.elements.mail ? { mail: form.elements.mail.checked } : {}), ...(form.elements.push ? { push: form.elements.push.checked } : {}), access: { perms: rolePerms(form), forms } }), isNew ? `${email} added to the team` : 'Saved', box);
       return;
     }
     if (form.id !== 'ed' || busy) return;
@@ -6084,8 +6139,14 @@
       saveAuth(auth, remembered);
       repo = ['none', 'mail'].includes(firstView()) ? emptyRepo() : await loadRepo();
       const place = readPlace();
-      go(lastView());   // al refrescar, sigues en la misma sección…
-      restorePlace(place);   // …y en el mismo sitio dentro de ella
+      // abierto desde un aviso del móvil (?open=…): directo a lo que ha llegado
+      const link = new URLSearchParams(location.search).get('open');
+      if (link) history.replaceState(null, '', location.pathname);
+      if (!(link && openFromLink(link))) {
+        go(lastView());   // al refrescar, sigues en la misma sección…
+        restorePlace(place);   // …y en el mismo sitio dentro de ella
+      }
+      pushInit();
     } catch (e) {
       if (e.status === 401 || e.status === 403 || e.status === 404) { logout(e.message); return; }
       app.innerHTML = `<main class="login"><div class="login-card"><p class="login-error" role="alert">${esc(e.message)}</p>

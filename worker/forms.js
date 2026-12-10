@@ -12,6 +12,7 @@ const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/
 const now = () => Date.now();
 import { demoReplyMail, sendHtml } from './contract-mail.js';
 import { renderReleaseFormMail } from './release-mails.js';
+import { notifyLater, formMessage } from './push.js';
 
 export const FORM_SCHEMA = [
   // respuestas por correo a una respuesta del formulario (demos: aceptada / rechazada)
@@ -187,7 +188,7 @@ const okSecret = (env, s) => {
   return diff === 0;
 };
 
-export async function gformHook(req, env, url) {
+export async function gformHook(req, env, url, ctx) {
   const DB = env.DB, b = parse(await req.text()) || {};
   if (!okSecret(env, b.secret)) throw new FormError(403, 'Not allowed.');
   if (url.pathname === '/api/hooks/gform/setup') {
@@ -267,7 +268,7 @@ export async function gformHook(req, env, url) {
   }
   if (url.pathname === '/api/hooks/gform/response') {
     const gid = String(b.googleId || '');
-    const f = gid ? (await DB.prepare('SELECT id, fields, google FROM forms WHERE google IS NOT NULL').all()).results.find(r => (parse(r.google) || {}).id === gid) : null;
+    const f = gid ? (await DB.prepare('SELECT id, slug, title, fields, access, google FROM forms WHERE google IS NOT NULL').all()).results.find(r => (parse(r.google) || {}).id === gid) : null;
     if (!f) throw new FormError(404, 'That Google Form is not connected.');
     const fields = (parse(f.fields) || []).filter(x => x.type !== 'section'), byQ = new Map(fields.map(x => [normQ(x.label), x]));
     const data = {};
@@ -288,7 +289,8 @@ export async function gformHook(req, env, url) {
     // (con al menos 2 respuestas iguales: una sola coincidencia, p. ej. la misma opción elegida, no basta para tirarla)
     if (keys.length >= 2 && recent.some(w => keys.every(k => same(data[k], w[k])))) return { ok: true, duplicate: true };
     const at = Number(b.at) > 0 && Number(b.at) < now() + 60e3 ? Number(b.at) : now();
-    await DB.prepare('INSERT INTO form_responses (form_id, at, data, ip) VALUES (?, ?, ?, ?)').bind(f.id, at, JSON.stringify(data), 'google').run();
+    const gi = await DB.prepare('INSERT INTO form_responses (form_id, at, data, ip) VALUES (?, ?, ?, ?)').bind(f.id, at, JSON.stringify(data), 'google').run();
+    await notifyLater(env, ctx, formMessage(f, data, gi.meta?.last_row_id));   // aviso al móvil de los owners
     return { ok: true };
   }
   throw new FormError(404, 'Not found.');
@@ -766,7 +768,7 @@ export async function formsApi(req, env, s, url, audit) {
 }
 
 /* Público (sin sesión): ver un formulario abierto, enviarlo, y la lista de los que salen en la web. */
-export async function publicFormsApi(req, env, url) {
+export async function publicFormsApi(req, env, url, ctx) {
   const DB = env.DB, p = url.pathname;
   if (p === '/api/public/site-forms' && req.method === 'GET') {
     if (!await demosOpen(DB)) return { demos_open: false, forms: [] };
@@ -866,5 +868,6 @@ export async function publicFormsApi(req, env, url) {
   catch (e) { if (link) await DB.prepare('UPDATE form_links SET used_at = NULL WHERE hash = ?').bind(link.hash).run(); throw e; }   // no se guardó: el enlace sigue valiendo
   if (link) await DB.prepare('UPDATE form_links SET response_id = ? WHERE hash = ?').bind(ins.meta.last_row_id || null, link.hash).run();
   try { await toGoogle(env, f, data); } catch (e) { console.error('google form copy', e); }   // copia en Google Forms (si está conectado)
+  await notifyLater(env, ctx, formMessage(f, data, ins.meta.last_row_id));   // aviso al móvil de los owners
   return { ok: true };
 }

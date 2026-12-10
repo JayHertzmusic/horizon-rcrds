@@ -120,6 +120,7 @@ export function notifyLater(env, ctx, msg) {
 /* ---------------- Mensajes ---------------- */
 // respuesta nueva a un formulario: «🎧 New demo · Artista — Track» / «📝 Release Form · Artista»
 export function formMessage(f, data, responseId) {
+  data = data && typeof data === 'object' ? data : {};   // (nunca rompe el guardado de la respuesta)
   const qs = (parse(f.fields) || []).filter(x => x.type !== 'section');
   const val = x => { const v = x && data[x.id]; return Array.isArray(v) ? v.join(', ') : String(v || '').trim(); };
   const artist = val(qs.find(x => x.type === 'text' && /artist|name/i.test(x.label || '')));

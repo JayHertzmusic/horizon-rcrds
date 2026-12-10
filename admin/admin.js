@@ -406,7 +406,10 @@
       useSession(res);
       repo = ['none', 'mail'].includes(firstView()) ? emptyRepo() : await loadRepo();
       saveAuth(auth, remember);
-      go(firstView());
+      // vienes de tocar un aviso sin sesión: tras entrar, se abre lo que había llegado
+      const link = new URLSearchParams(location.search).get('open');
+      if (link) history.replaceState(null, '', location.pathname);
+      if (!(link && openFromLink(link))) go(firstView());
       pushInit();
     } catch (e) {
       if (auth?.token) api('POST', '/api/auth/logout').catch(() => {});

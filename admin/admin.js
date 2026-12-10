@@ -471,7 +471,8 @@
   const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const showPushBtn = () => !!auth?.user?.push && !preview;
+  // (los owners solo desde /admin: si la activaran también en /team, cada aviso les llegaría dos veces)
+  const showPushBtn = () => !!auth?.user?.push && !preview && !(MODE === 'team' && auth.user.owner);
   const swReg = () => navigator.serviceWorker.register(`/${MODE}/sw.js`, { scope: `/${MODE}/` });
   function pushPaint() {
     $$('.push-tg').forEach(b => { b.style.color = pushOn ? '#4ade80' : ''; b.title = pushOn ? 'Notifications on (this device)' : 'Turn on notifications on this device'; b.setAttribute('aria-pressed', String(pushOn)); });
@@ -503,8 +504,9 @@
       await navigator.serviceWorker.ready;
       const { key } = await api('GET', '/api/push/key');
       const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) });
-      await api('POST', '/api/push/subscribe', sub.toJSON());
-      pushOn = true; pushPaint(); toast('Notifications on. A test notification is on its way.');
+      const r = await api('POST', '/api/push/subscribe', sub.toJSON());
+      pushOn = true; pushPaint();
+      toast(r?.sent ? 'Notifications on. A test notification is on its way.' : 'Notifications on, but the test notification could not be delivered. Tap the bell to turn them off and on again.');
     } catch (e) { toast(e.message || 'Could not turn on notifications.'); }
   }
   // al cerrar sesión a mano: este dispositivo deja de recibir avisos (si no, seguirían llegando sin sesión)
@@ -525,7 +527,12 @@
     if (k === 'mail' && canMail()) { go('mail'); return true; }
     return false;
   }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data?.type === 'open' && auth && repo) openFromLink(e.data.open); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data?.type !== 'open') return;
+    if (auth && repo) openFromLink(e.data.open);
+    // (en la pantalla de entrar: se guarda, y al iniciar sesión se abre lo que había llegado)
+    else if (e.data.open) history.replaceState(null, '', location.pathname + '?open=' + encodeURIComponent(e.data.open));
+  });
   // menú: grupos e iconos
   const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'links', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log']]];
   const NAV_ICONS = {

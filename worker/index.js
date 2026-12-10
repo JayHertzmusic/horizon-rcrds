@@ -198,7 +198,7 @@ function normPerms(p) {
 }
 const fullPerms = () => { const o = Object.fromEntries(SECTIONS.map(s => [s.id, Object.fromEntries(s.actions.map(a => [a, true]))])); o.chain.tabs = Object.fromEntries(CHAIN_TABS.map(k => [k, k === 'stats' ? 'view' : 'edit'])); return o; };
 async function resolve(env, email) {
-  if (owners(env).includes(email)) return { owner: true, role: { id: 'owner', name: 'Owner' }, perms: fullPerms() };
+  if (owners(env).includes(email)) return { owner: true, push: true, role: { id: 'owner', name: 'Owner' }, perms: fullPerms() };
   const m = await env.DB.prepare('SELECT email, label, mail, push, perms, forms FROM panel_members WHERE email = ?').bind(email).first();
   if (!m) return null;
   const forms = parse(m.forms);

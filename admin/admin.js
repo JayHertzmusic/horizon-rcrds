@@ -784,7 +784,7 @@
       return 'Last seen ' + (min < 60 ? min + ' min ago' : h < 24 ? h + ' h ago' : d === 1 ? 'yesterday' : d < 30 ? d + ' days ago' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })); };
     const MAIL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
     // lo que tiene cada uno: un icono por sección (relleno = Edit, contorno = View)
-    const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return has.length || m.mail
+    const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return has.length || m.mail || m.push
       ? has.map(sec => { const lv = levelOf(m, sec); return `<span class="tp-ch ${lv}" title="${esc(sec.label)}: ${lv === 'edit' ? 'can change things' : 'can only look'}">${navIcon(sec.id)}${esc(sec.label)}</span>`; }).join('') + (m.mail ? `<span class="tp-ch mail" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '') + (m.push ? '<span class="tp-ch mail" title="Phone notifications (the HORIZON app)">🔔 Notifications</span>' : '')
       : '<span class="tp-none">No access yet</span>'; };
     const row = (e, nm, pic, col, sub, acc, btns) => `<li class="tp-row tm${btns.includes('edit-member') ? ' click" data-act="edit-member' : ''}" data-email="${esc(e)}" style="--c:${esc(col)}">

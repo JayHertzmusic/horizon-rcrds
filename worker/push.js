@@ -79,7 +79,8 @@ async function sendOne(env, sub, msg) {
   }
   if (!res.ok) {
     console.error('push', res.status, (await res.text().catch(() => '')).slice(0, 200));
-    await env.DB.prepare('UPDATE push_subs SET fails = fails + 1 WHERE endpoint = ?').bind(sub.endpoint).run();
+    // (un móvil que falla 20 veces seguidas ya no sirve: fuera)
+    await env.DB.batch([env.DB.prepare('UPDATE push_subs SET fails = fails + 1 WHERE endpoint = ?').bind(sub.endpoint), env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND fails >= 20').bind(sub.endpoint)]);
     return false;
   }
   await env.DB.prepare('UPDATE push_subs SET last_ok = ?, fails = 0 WHERE endpoint = ?').bind(now(), sub.endpoint).run();
@@ -138,7 +139,7 @@ export function contractMessage(title, signer, all) {
   return {
     title: all ? '✅ Contract signed' : '✍️ New signature',
     body: all ? `${title} — everyone has signed` : `${signer} signed “${title}”`.slice(0, 160),
-    tag: `contract-${title}`.slice(0, 60),
+    tag: `contract-${now()}`,   // (cada firma su propio aviso: con el mismo tag, la segunda tapaba la primera sin sonar)
     open: 'contracts',
     need: 'contracts',
   };

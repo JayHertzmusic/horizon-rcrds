@@ -504,6 +504,16 @@
       pushOn = true; pushPaint(); toast('Notifications on. A test notification is on its way.');
     } catch (e) { toast(e.message || 'Could not turn on notifications.'); }
   }
+  // al cerrar sesión a mano: este dispositivo deja de recibir avisos (si no, seguirían llegando sin sesión)
+  async function pushOffHere() {
+    if (!pushOn || !pushOk()) return;
+    try {
+      const cur = await (await navigator.serviceWorker.getRegistration(`/${MODE}/`))?.pushManager.getSubscription();
+      if (cur) await Promise.race([api('POST', '/api/push/unsubscribe', { endpoint: cur.endpoint }), new Promise(r => setTimeout(r, 3000))]).catch(() => {});
+      await cur?.unsubscribe().catch(() => {});
+    } catch { /* nada */ }
+    pushOn = false;
+  }
   // al tocar un aviso: abre lo que ha llegado (form:<id> → sus respuestas, contracts → Contracts)
   function openFromLink(spec) {
     const [k, id] = String(spec || '').split(':');
@@ -2141,7 +2151,7 @@
         break;
       }
       case 'logout':
-        if (await leaveOk()) logout();
+        if (await leaveOk()) { await pushOffHere(); logout(); }
         break;
       case 'back':
         if (await leaveOk()) go(editing?.view || view);

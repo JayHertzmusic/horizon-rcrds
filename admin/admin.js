@@ -4958,7 +4958,7 @@
         // todos abiertos (se pueden plegar con un clic en la cabecera, sin recargar nada)
         const open = !m.closedUi;
         const files = b.files.map((f, j) => mailInline(b, f) ? '' : `<button type="button" class="m-file" data-mail="file" data-mfile="${i}:${j}"${mailPreviewable(f) ? ' title="Preview (nothing is downloaded)"' : ''}>${mico(mailPreviewable(f) ? 'eye' : 'download')}${esc(f.name)} <span class="muted">${fmtSize(f.size)}</span></button>`).join('')
-          + b.links.map(l => `<a class="m-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="Opens the QQ Mail download page${l.exp ? ' (available until ' + esc(l.exp) + ')' : ''}">⤓ ${esc(l.name)} <span class="muted">${esc(l.size)}</span> ↗</a>`).join('');
+          + b.links.map(l => `<a class="m-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="Opens the QQ Mail download page${l.exp ? ' (available until ' + esc(l.exp) + ')' : ''}">${mico('download')}${esc(l.name)} <span class="muted">${esc(l.size)}</span> ↗</a>`).join('');
         return `<article class="m-msg${open ? ' open' : ''}${mine ? ' mine' : ''}${m.labels.includes('DRAFT') ? ' draft' : ''}" data-mmsg="${i}">
           <header data-mail="toggle"><span class="m-who"><b>${m.labels.includes('DRAFT') ? '<em>Draft</em> ' : ''}${esc(mailWho(hd(m, 'from')))}</b>${mine ? '<span class="m-me">You</span>' : ''} <span class="muted">&lt;${esc(mailAddr(hd(m, 'from')))}&gt;</span></span><time>${esc(mailDate(m.at, true))}</time>
             <small class="muted m-to">to ${esc(hd(m, 'to'))}${hd(m, 'cc') ? ' · cc ' + esc(hd(m, 'cc')) : ''}</small><small class="muted m-snip">${esc((b.text || b.html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').slice(0, 140))}</small></header>
@@ -5012,6 +5012,16 @@
   const PIX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   // el cuerpo va en un iframe aislado (sin scripts): el correo no puede tocar el panel.
   // Se pinta UNA vez; las fotos se ponen después en su sitio (sin recargar el recuadro: no parpadea)
+  // al abrir un correo se ve la última respuesta (su cabecera arriba; si es corta, el final del hilo con Reply)
+  // y se vuelve a colocar si algo de arriba crece al cargar (fotos), mientras no lo hayas movido tú
+  function mailScrollLast() {
+    const box = $('#m-read'), arts = box ? box.querySelectorAll('.m-msg') : [];
+    if (!box || arts.length < 2) return;
+    const put = () => { const last = arts[arts.length - 1]; if (!last.isConnected) return -1; box.style.scrollBehavior = 'auto';
+      box.scrollTop = last.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8; box.style.scrollBehavior = ''; return box.scrollTop; };
+    let at = put();
+    [250, 700, 1500].forEach(ms => setTimeout(() => { if (at >= 0 && box.isConnected && Math.abs(box.scrollTop - at) < 2) at = put(); }, ms));
+  }
   function fillFrames() {
     const t = mail.thread; if (!t || view !== 'mail') return;
     t.messages.forEach(x => Object.values(mailParsed(x).cids).forEach(c => { c.mid = x.id; }));
@@ -5020,11 +5030,10 @@
     const ready = () => {
       if (--pending > 0 || !wrap || wrap.classList.contains('ready')) return;
       // el último mensaje arriba del todo, y luego se enseña todo de golpe (sin saltos)
-      const box = $('#m-read'), arts = box ? box.querySelectorAll('.m-msg') : [];
-      if (box && t.scrollLast && arts.length > 1) { box.style.scrollBehavior = 'auto'; box.scrollTop = arts[arts.length - 1].offsetTop - 8; box.style.scrollBehavior = ''; }
+      if (t.scrollLast) mailScrollLast();
       t.scrollLast = false; t.ready = true; wrap.classList.add('ready');
     };
-    if (!pending) { if (wrap) wrap.classList.add('ready'); return; }
+    if (!pending) { if (t.scrollLast) mailScrollLast(); t.scrollLast = false; if (wrap) wrap.classList.add('ready'); return; }
     setTimeout(() => { pending = 1; ready(); }, 2500);   // por si un recuadro tarda: no se queda en blanco
     frames.forEach(fr => {
       const m = visMsgs(t)[+fr.dataset.mframe], b = mailParsed(m);
@@ -5845,7 +5854,8 @@
   document.addEventListener('click', e => { if (e.target.closest?.('[data-ch=sup-log]')) supLogSheet(); });
   // el catálogo llega hasta abajo de la pantalla (sin marco, sin hueco ni scroll de página)
   function spFit() { const box = document.querySelector('.spf');   // (no «.sp»: la columna de Spotify de la Home también se llama sp)
-    if (box) box.style.height = Math.max(360, innerHeight - box.getBoundingClientRect().top - 28) + 'px'; }
+    // en el teléfono ocupa toda la pantalla bajo la barra de arriba (si no, la lista se quedaba en una franja de 100 px)
+    if (box) box.style.height = (matchMedia('(max-width: 760px)').matches ? Math.max(420, innerHeight - (document.querySelector('.top')?.offsetHeight || 0) - 16) : Math.max(360, innerHeight - box.getBoundingClientRect().top - 28)) + 'px'; }
   addEventListener('resize', spFit);
   function chainCatRefresh(rows) {
     const box = document.querySelector('.spf'); if (!box) return;

@@ -333,6 +333,7 @@ html.light .m-sel:hover svg { color: #000000; }
 html.light .m-sel:focus-within svg { color: #000000; }
 html.light .m-tool select.m-move:hover { color: #000000; border-color: rgba(0, 0, 0, 0.2); }
 html.light .m-tool select.m-move:focus { color: #000000; border-color: rgba(0, 0, 0, 0.2); }
+@media (max-width: 760px) { html.light .m-sel { border: 1px solid rgba(0, 0, 0, 0.08); background: rgba(0, 0, 0, 0.03); } }
 html.light .mx-menu { border: 1px solid rgba(0, 0, 0, 0.09); background: rgba(236, 236, 236, 0.97); box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.18); }
 html.light .mx-menu button:hover { background: rgba(0, 0, 0, 0.08); color: #000000; }
 html.light .mx-menu button:focus-visible { background: rgba(0, 0, 0, 0.08); color: #000000; }

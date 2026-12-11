@@ -1837,6 +1837,26 @@ html.light .theme-tg .tg-moon { opacity: 0; transform: rotate(90deg) scale(.4); 
 .m-tool select.m-move option { background: #141414; color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; }
 .m-sel:hover svg, .m-sel:focus-within svg { color: #fff; }
 .m-tool select.m-move:hover, .m-tool select.m-move:focus { color: #fff; border-color: rgba(255,255,255,.2); }
+/* teléfono: Move y Label como botones redondos de icono (el menú sigue siendo el del sistema, invisible encima: sin letras gigantes de 16px);
+   con un correo abierto la barra va en dos filas: volver + estrella arriba, las acciones repartidas debajo */
+@media (max-width: 760px) {
+  .m-sel { width: 34px; height: 34px; margin-left: 2px; justify-content: center; border: 1px solid rgba(255,255,255,.08); border-radius: 999px; background: rgba(255,255,255,.03); }
+  .m-sel svg { position: static; width: 17px; height: 17px; }
+  .m-tool select.m-move { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; padding: 0; opacity: 0; cursor: pointer; }
+  .m-wrap.reading > .m-tool { flex-wrap: wrap; row-gap: 8px; padding: 8px 10px; }
+  .m-wrap.reading > .m-tool .m-tl { display: contents; }
+  .m-wrap.reading > .m-tool .m-div { display: none; }
+  .m-wrap.reading > .m-tool .m-ract { order: 0; margin-left: auto; }
+  .m-wrap.reading > .m-tool::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
+  .m-wrap.reading > .m-tool .m-act.one, .m-wrap.reading > .m-tool .m-sel { order: 2; }
+  .m-wrap.reading > .m-tool .m-act.one:first-of-type { margin-left: 0; }
+  .m-wrap.reading > .m-tool { justify-content: space-between; }
+  /* los mensajes casi a lo ancho (en el ordenador van desplazados 56 px como un chat) */
+  .m-read { padding: 12px 10px; }
+  .m-msg.mine { margin-left: 16px; }
+  .m-msg:not(.mine) { margin-right: 16px; }
+  .m-rhead h2 { font-size: 20px; }
+}
 
 /* Mail: menú de clic derecho en la lista */
 .mx-menu { position: fixed; z-index: 9000; min-width: 236px; padding: 6px; border-radius: 14px; border: 1px solid rgba(255,255,255,.09); background: rgba(18,18,20,.97); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 24px 60px -12px rgba(0,0,0,.75); animation: mx-in .14s cubic-bezier(.2,.8,.2,1); transform-origin: top left; }
@@ -2465,4 +2485,44 @@ html.vt-nav::view-transition-new(root) { animation: hzNavIn .34s cubic-bezier(.2
   .empty-state { padding: 40px 14px; }
   .skel-cover { height: 200px; }
   .resp header { gap: 8px; }
+}
+
+/* ---------- Teléfono: ordenar lo que se descolocaba ---------- */
+.spf { grid-template-columns: minmax(0, 1fr); }   /* Gates: la cuadrícula no empuja la página de lado */
+.ct-tabs button { white-space: nowrap; flex: none; }
+@media (max-width: 760px) {
+  /* Gates: título arriba, filtros y buscador debajo a lo ancho */
+  .sp-top { flex-wrap: wrap; row-gap: 10px; }
+  .sp-h { flex: 1 1 100%; }
+  .sp-h span { white-space: normal; }
+  .sp-q { flex: 1 1 100%; width: 100%; }
+  /* Personal links: nombre a lo ancho, «Add artist» y «Generate link» juntos debajo, buscador a lo ancho; pestañas en una fila que se desliza */
+  .lk-bar { flex-direction: column; align-items: stretch; gap: 10px; }
+  .lk-bar > .lk-new { flex-wrap: wrap; gap: 8px; }
+  .lk-bar .lk-new > input, .lk-bar .lk-co { flex: 1 1 100%; min-width: 0; }
+  .lk-bar .lk-new > .btn { flex: 1 1 0; justify-content: center; }
+  .lk-bar > input.lk-search[type="search"] { flex: none; width: 100%; margin: 0; }
+  .lk-tabs { flex-wrap: nowrap; }
+  .lk-tabs button { padding: 10px 12px; }
+  .lk-bulk { padding-left: 12px; }
+  /* Support: barra de abajo en filas (contador, otro enlace, Repost/Like/Follow, cuándo + Send) */
+  .sp-bar { gap: 8px; }
+  .sp-n { flex: 1 1 100%; min-width: 0; }
+  .sp-other { flex: 1 1 100%; }
+  .sp-chip { flex: 1 1 0; justify-content: center; }
+  .sp-sel { flex: 1 1 0; min-width: 0; }
+  .sp-bar .btn.primary { flex: 1 1 0; }
+  .sp-follow { flex-wrap: wrap; }
+  .sp-follow input { flex: 1 1 100%; }
+  /* Respuestas: arriba número + artista — track; debajo etiquetas, fecha, quién lo vio y los botones a la derecha */
+  .resp header { row-gap: 8px; }
+  .resp header .resp-who { flex: 1 1 0; min-width: 62%; flex-wrap: wrap; row-gap: 2px; column-gap: 6px; }
+  .resp header .resp-btns { margin-left: auto; }
+  /* barra de Guardar de los editores: los tres botones en una sola fila */
+  /* barra de Guardar de los editores: botones en dos columnas iguales (el último, si sobra, a lo ancho) */
+  .ed-actions { gap: 8px; padding-right: 16px; }
+  .ed-actions.fe-actions { padding-right: 0; }
+  .ed-actions:not(:has(> :not(.btn))) { display: grid; grid-template-columns: 1fr 1fr; }
+  .ed-actions:not(:has(> :not(.btn))) > .btn { width: 100%; margin: 0; justify-content: center; }
+  .ed-actions:not(:has(> :not(.btn))) > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }

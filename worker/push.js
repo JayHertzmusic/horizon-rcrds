@@ -12,7 +12,11 @@ const enc = new TextEncoder();
 
 export const PUSH_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, email TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, ua TEXT, created_at INTEGER NOT NULL, last_ok INTEGER, fails INTEGER NOT NULL DEFAULT 0)`,
+  // qué avisos ha apagado cada persona (lista de claves: 'mail', 'contracts', 'form:<id>'); sin fila = todos encendidos
+  `CREATE TABLE IF NOT EXISTS push_prefs (email TEXT PRIMARY KEY, off TEXT NOT NULL DEFAULT '[]', updated_at INTEGER)`,
 ];
+// clave de cada tipo de aviso (la misma que guarda push_prefs)
+const needKey = need => need?.form ? 'form:' + need.form.id : typeof need === 'string' ? need : '';
 
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => { const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(s).length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); };
@@ -101,7 +105,23 @@ async function recipients(env, need) {
     else if (need === 'mail') yes = m.mail === 1;
     if (yes) ok.add(m.email);
   }
+  // cada uno puede apagar los avisos que no quiere (Notifications en el panel)
+  const key = needKey(need);
+  if (key && ok.size) {
+    const rows = (await env.DB.prepare('SELECT email, off FROM push_prefs WHERE email IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...ok])).all().catch(() => ({ results: [] }))).results;
+    for (const r of rows) if ((parse(r.off) || []).includes(key)) ok.delete(r.email);
+  }
   return ok;
+}
+// los avisos que puede recibir esta persona (solo lo que puede ver), para elegir cuáles quiere
+async function pushChoices(env, s) {
+  const sees = sec => !!s.owner || !!(s.perms?.[sec]?.view || s.perms?.[sec]?.edit || s.perms?.[sec]?.delete);
+  const forms = (await env.DB.prepare('SELECT id, slug, title, access FROM forms ORDER BY position, title').all().catch(() => ({ results: [] }))).results.filter(f => canSeeForm(s, f));
+  return [
+    ...forms.map(f => ({ key: 'form:' + f.id, label: /demo/i.test(f.slug || '') && !/demo/i.test(f.title || '') ? `${f.title} (demos)` : f.title, kind: 'form', demo: /demo/i.test(f.slug || '') })),
+    ...(sees('contracts') ? [{ key: 'contracts', label: 'Contracts', sub: 'When someone signs', kind: 'contracts' }] : []),
+    ...(s.owner || s.mail ? [{ key: 'mail', label: 'Emails', sub: 'New emails from people (no spam or ads)', kind: 'mail' }] : []),
+  ];
 }
 // a los móviles de quien deba recibirlo (o solo a los de un email: aviso de prueba)
 export async function notify(env, msg, email = null) {
@@ -168,6 +188,20 @@ export async function pushApi(req, env, s, p) {
   if (p === '/api/push/test' && req.method === 'POST') {
     const sent = await notify(env, { title: '🔔 HORIZON RCRDS', body: 'Test notification. Everything works.', tag: 'push-test', open: '' }, s.email);
     return { ok: true, sent };
+  }
+  // qué avisos quiere cada uno (vale para todos sus dispositivos)
+  if (p === '/api/push/prefs' && req.method === 'GET') {
+    const row = await env.DB.prepare('SELECT off FROM push_prefs WHERE email = ?').bind(s.email).first().catch(() => null);
+    return { items: await pushChoices(env, s), off: parse(row?.off) || [] };
+  }
+  if (p === '/api/push/prefs' && req.method === 'POST') {
+    const allowed = new Set((await pushChoices(env, s)).map(x => x.key));
+    const row = await env.DB.prepare('SELECT off FROM push_prefs WHERE email = ?').bind(s.email).first().catch(() => null);
+    // (se guardan también las de cosas que ahora no ve, por si se las vuelven a dar: no se pierden)
+    const keep = (parse(row?.off) || []).filter(k => !allowed.has(k));
+    const off = [...new Set([...keep, ...(Array.isArray(b.off) ? b.off.map(String).filter(k => allowed.has(k)) : [])])].slice(0, 200);
+    await env.DB.prepare('INSERT INTO push_prefs (email, off, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET off = excluded.off, updated_at = excluded.updated_at').bind(s.email, JSON.stringify(off), now()).run();
+    return { ok: true, off: off.filter(k => allowed.has(k)) };
   }
   if (p === '/api/push/status' && req.method === 'POST') {
     const row = endpoint ? await env.DB.prepare('SELECT 1 FROM push_subs WHERE endpoint = ? AND email = ?').bind(endpoint, s.email).first() : null;

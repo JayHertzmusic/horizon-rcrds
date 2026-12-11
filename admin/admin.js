@@ -475,7 +475,7 @@
   const showPushBtn = () => !!auth?.user?.push && !preview && !(MODE === 'team' && auth.user.owner);
   const swReg = () => navigator.serviceWorker.register(`/${MODE}/sw.js`, { scope: `/${MODE}/` });
   function pushPaint() {
-    $$('.push-tg').forEach(b => { b.style.color = pushOn ? '#4ade80' : ''; b.title = pushOn ? 'Notifications on (this device)' : 'Turn on notifications on this device'; b.setAttribute('aria-pressed', String(pushOn)); });
+    $$('.push-tg').forEach(b => { b.style.color = pushOn ? '#4ade80' : ''; b.title = pushOn ? 'Notifications · on here' : 'Notifications · off here'; b.setAttribute('aria-pressed', String(pushOn)); });
   }
   async function pushInit() {
     if (!('serviceWorker' in navigator)) return;
@@ -487,11 +487,11 @@
       pushPaint();
     } catch { /* nada */ }
   }
-  async function pushToggle() {
+  async function pushToggle(noAsk) {
     if (!pushOn && isIOS() && !standalone()) { toast('On iPhone: tap Share → “Add to Home Screen”, open HORIZON from the new icon and tap the bell there.'); return; }
     if (!pushOk()) { toast('This browser can’t receive notifications.'); return; }
     if (pushOn) {
-      if (!await confirmBox('Turn off notifications on this device?', 'Turn off')) return;
+      if (!noAsk && !await confirmBox('Turn off notifications on this device?', 'Turn off')) return;
       const cur = await (await swReg()).pushManager.getSubscription().catch(() => null);
       if (cur) { await api('POST', '/api/push/unsubscribe', { endpoint: cur.endpoint }).catch(() => {}); await cur.unsubscribe().catch(() => {}); }
       pushOn = false; pushPaint(); toast('Notifications off on this device.'); return;
@@ -508,6 +508,41 @@
       pushOn = true; pushPaint();
       toast(r?.sent ? 'Notifications on. A test notification is on its way.' : 'Notifications on, but the test notification could not be delivered. Tap the bell to turn them off and on again.');
     } catch (e) { toast(e.message || 'Could not turn on notifications.'); }
+  }
+  // campana: este dispositivo sí/no y qué avisos quiere cada uno (demos, cada formulario, contratos, correos); vale para todos sus dispositivos
+  const PN_SUB = { mail: 'New emails from people (no spam or ads)', contracts: 'When someone signs a contract' };
+  async function pushSheet() {
+    const d = sheet(`<div class="pn"><div class="sheet-head"><h2>Notifications</h2><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
+      <label class="pn-row pn-dev"><span class="pn-t"><b>This device</b><small>${pushOn ? 'Notifications arrive on this phone / computer' : 'Off here: turn on to get them on this device'}</small></span><span class="switch"><input type="checkbox" data-pn-dev ${pushOn ? 'checked' : ''}><span></span></span></label>
+      <div class="pn-h"><span>What you get</span><span class="pn-q"><button type="button" class="btn sm" data-pn-all="1">All</button><button type="button" class="btn sm" data-pn-all="0">None</button></span></div>
+      <div class="pn-list"><p class="muted sm-txt">Loading…</p></div>
+      <p class="muted sm-txt pn-foot">The same on all your devices. Only what you can see in the panel.</p></div>`);
+    const box = d.querySelector('.pn'), list = box.querySelector('.pn-list');
+    let items = [];
+    try {
+      const r = await api('GET', '/api/push/prefs'); items = r.items || [];
+      const off = new Set(r.off || []);
+      list.innerHTML = items.length ? items.map(x => `<label class="pn-row"><span class="pn-t"><b>${esc(x.label)}</b><small>${esc(x.kind === 'form' ? (x.demo ? 'New demos' : 'New responses') : PN_SUB[x.kind] || x.sub || '')}</small></span><span class="switch"><input type="checkbox" data-pn="${esc(x.key)}" ${off.has(x.key) ? '' : 'checked'}><span></span></span></label>`).join('')
+        : '<p class="muted sm-txt">Nothing to get notifications about yet.</p>';
+    } catch (e) { list.innerHTML = `<p class="ed-error">${esc(e.message)}</p>`; }
+    const save = async () => {
+      const off = [...list.querySelectorAll('[data-pn]')].filter(i => !i.checked).map(i => i.dataset.pn);
+      try { await api('POST', '/api/push/prefs', { off }); } catch (e) { toast(e.message); }
+    };
+    box.addEventListener('change', async e => {
+      const t = e.target;
+      if (t.matches('[data-pn-dev]')) {
+        t.disabled = true;
+        if (t.checked !== pushOn) await pushToggle(true);
+        t.checked = pushOn; t.disabled = false;
+        box.querySelector('.pn-dev small').textContent = pushOn ? 'Notifications arrive on this phone / computer' : 'Off here: turn on to get them on this device';
+      } else if (t.matches('[data-pn]')) save();
+    });
+    box.addEventListener('click', e => {
+      const b = e.target.closest('[data-pn-all]'); if (!b) return;
+      list.querySelectorAll('[data-pn]').forEach(i => { i.checked = b.dataset.pnAll === '1'; });
+      save();
+    });
   }
   // al cerrar sesión a mano: este dispositivo deja de recibir avisos (si no, seguirían llegando sin sesión)
   async function pushOffHere() {
@@ -579,7 +614,7 @@
           <span class="who" title="${esc(u.email)}">
             <button type="button" class="who-pic" data-act="me" title="Your profile" aria-label="Your profile" style="--c:${esc(u.color || '#ffffff')}">${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : `<span class="who-ini">${esc(initials)}</span>`}<span class="who-cam" aria-hidden="true">✎</span></button>
             <span class="who-txt"><b>${esc(u.name || u.email.split('@')[0])}</b><small>${esc(preview ? 'Testing: ' + preview.name : u.owner ? 'Owner' : 'Team')}</small></span>
-            <span class="who-acts">${showPushBtn() ? `<button type="button" class="who-act push-tg" data-act="push" title="${pushOn ? 'Notifications on (this device)' : 'Turn on notifications on this device'}" aria-label="Notifications" aria-pressed="${pushOn}"${pushOn ? ' style="color:#4ade80"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button>` : ''}<button type="button" class="theme-tg who-act" data-act="theme" title="Light / dark mode (test)" aria-label="Light / dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tg-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g><path class="tg-moon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button><button type="button" class="who-act" data-act="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></button></span>
+            <span class="who-acts">${showPushBtn() ? `<button type="button" class="who-act push-tg" data-act="push" title="${pushOn ? 'Notifications · on here' : 'Notifications · off here'}" aria-label="Notifications" aria-pressed="${pushOn}"${pushOn ? ' style="color:#4ade80"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg></button>` : ''}<button type="button" class="theme-tg who-act" data-act="theme" title="Light / dark mode (test)" aria-label="Light / dark mode"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="tg-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></g><path class="tg-moon" d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button><button type="button" class="who-act" data-act="logout" title="Sign out" aria-label="Sign out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 16l-4-4 4-4M6 12h10"/></svg></button></span>
           </span>
         </div>
       </header>
@@ -2116,7 +2151,7 @@
       case 'team-retry': teamErr = ''; render(); break;
       case 'log-more': loadLog(true); break;
       case 'theme': toggleTheme(t); break;
-      case 'push': pushToggle(); break;
+      case 'push': pushSheet(); break;
       case 'stream-open': streamShown = true; streamSync(); break;
       case 'preview-person': {
         const e = t.closest('[data-email]')?.dataset.email, td = teamData;

@@ -2528,3 +2528,16 @@ html.vt-nav::view-transition-new(root) { animation: hzNavIn .34s cubic-bezier(.2
   .ed-actions:not(:has(> :not(.btn))) > .btn { width: 100%; margin: 0; justify-content: center; }
   .ed-actions:not(:has(> :not(.btn))) > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+/* Campana: qué avisos quiere cada uno */
+.pn-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.pn-row:last-child { border-bottom: 0; }
+.pn-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pn-t b { color: #fff; font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
+.pn-t small { color: var(--muted); font-size: 12px; }
+.pn-dev { padding: 12px 14px; border: 1px solid var(--line-2); border-radius: 12px; background: rgba(255,255,255,.03); }
+.pn-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.pn-q { display: flex; gap: 6px; }
+.pn-q .btn.sm { min-height: 28px; padding: 0 12px; text-transform: none; letter-spacing: 0; }
+.pn-foot { margin: 12px 0 0; }
+.pn .switch input:checked + span::after { background: #0b0b0c; }

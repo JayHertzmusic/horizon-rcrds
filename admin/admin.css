@@ -1347,6 +1347,10 @@ html, body, * { scrollbar-width: none; }
 .m-file.m-all { margin-left: auto; background: #fff; color: #000; border-color: #fff; font-weight: 600; }
 .m-file:disabled { opacity: .6; cursor: progress; }
 .m-reply { display: flex; justify-content: center; gap: 10px; padding: 8px 0 2px; }
+.m-rbtn, .m-file { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+@media (max-width: 760px) { .m-reply { gap: 6px; } .m-rbtn { padding: 0 13px; gap: 6px; } }
+.m-rbtn svg, .m-file svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.m-file svg { width: 15px; height: 15px; }
 .m-rbtn { height: 38px; padding: 0 20px; border: 1px solid var(--line-2); border-radius: 19px; background: none; color: var(--text); font: 500 14px 'Barlow', sans-serif; cursor: pointer; transition: background .15s, border-color .15s; }
 .m-rbtn:hover { background: rgba(255, 255, 255, .06); border-color: #555; }
 /* redactar */

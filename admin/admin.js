@@ -4618,6 +4618,9 @@
     forward: '<path d="m14.5 7.5 5 4.5-5 4.5"/><path d="M19.2 12H10a5.5 5.5 0 0 0-5.5 5.5v1"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
     back: '<path d="M14.5 6 8.5 12l6 6"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12"/><circle cx="12" cy="12" r="2.8"/>',
+    download: '<path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>',
+    link: '<path d="M10 13.5a4.5 4.5 0 0 0 6.8.5l2.7-2.7a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5"/><path d="M14 10.5a4.5 4.5 0 0 0-6.8-.5l-2.7 2.7a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5"/>',
     move: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10 13.5h5.5M13.3 11.2l2.3 2.3-2.3 2.3"/>',
     template: '<rect x="4" y="3.5" width="16" height="17" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
   };
@@ -4845,7 +4848,7 @@
     const info = mail.info;
     if (!mail.list && !mail.err && !mail.loading) setTimeout(loadMail, 0);
     const lab = id => (info?.labels || []).find(l => l.id === id);
-    const rows = !mail.list || (mail.more && !mail.list.slice(mail.off).length) ? `<li class="empty">${mail.err ? '' : 'Loading…'}</li>` : !mail.list.length ? `<li class="empty">${mail.q ? `Nothing matches “${esc(mail.q)}”.` : mail.box === 'inbox' ? 'Nothing here. 🎉' : 'No emails here.'}</li>`
+    const rows = !mail.list || (mail.more && !mail.list.slice(mail.off).length) ? `<li class="empty">${mail.err ? '' : 'Loading…'}</li>` : !mail.list.length ? `<li class="empty">${mail.q ? `Nothing matches “${esc(mail.q)}”.` : mail.box === 'inbox' ? 'Nothing here.' : 'No emails here.'}</li>`
       : mail.list.slice(mail.off, mail.off + 25).map(t => `<li class="mrow${mailNew(t) ? ' unread' : ''}${mail.sel.has(t.id) ? ' sel' : ''}" data-mth="${esc(t.id)}" tabindex="0">
           <label class="m-ck" title="Select"><input type="checkbox" data-msel="${esc(t.id)}" ${mail.sel.has(t.id) ? 'checked' : ''} aria-label="Select"><span></span></label>
           <button type="button" class="m-star${t.starred ? ' on' : ''}" data-mstar="${esc(t.id)}" title="${t.starred ? 'Unstar' : 'Star'}" aria-label="${t.starred ? 'Unstar' : 'Star'}" aria-pressed="${!!t.starred}">${t.starred ? '★' : '☆'}</button>
@@ -4954,7 +4957,7 @@
         const b = mailParsed(m), mine = m.labels.includes('SENT') || m.labels.includes('DRAFT');
         // todos abiertos (se pueden plegar con un clic en la cabecera, sin recargar nada)
         const open = !m.closedUi;
-        const files = b.files.map((f, j) => mailInline(b, f) ? '' : `<button type="button" class="m-file" data-mail="file" data-mfile="${i}:${j}"${mailPreviewable(f) ? ' title="Preview (nothing is downloaded)"' : ''}>${mailPreviewable(f) ? '👁' : '⤓'} ${esc(f.name)} <span class="muted">${fmtSize(f.size)}</span></button>`).join('')
+        const files = b.files.map((f, j) => mailInline(b, f) ? '' : `<button type="button" class="m-file" data-mail="file" data-mfile="${i}:${j}"${mailPreviewable(f) ? ' title="Preview (nothing is downloaded)"' : ''}>${mico(mailPreviewable(f) ? 'eye' : 'download')}${esc(f.name)} <span class="muted">${fmtSize(f.size)}</span></button>`).join('')
           + b.links.map(l => `<a class="m-file" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="Opens the QQ Mail download page${l.exp ? ' (available until ' + esc(l.exp) + ')' : ''}">⤓ ${esc(l.name)} <span class="muted">${esc(l.size)}</span> ↗</a>`).join('');
         return `<article class="m-msg${open ? ' open' : ''}${mine ? ' mine' : ''}${m.labels.includes('DRAFT') ? ' draft' : ''}" data-mmsg="${i}">
           <header data-mail="toggle"><span class="m-who"><b>${m.labels.includes('DRAFT') ? '<em>Draft</em> ' : ''}${esc(mailWho(hd(m, 'from')))}</b>${mine ? '<span class="m-me">You</span>' : ''} <span class="muted">&lt;${esc(mailAddr(hd(m, 'from')))}&gt;</span></span><time>${esc(mailDate(m.at, true))}</time>
@@ -4964,7 +4967,7 @@
         </article>`;
       }).join('')}</div>
       ${mailSeenLine(t0, true)}
-      <div class="m-reply"><button type="button" class="m-rbtn" data-mail="reply">↩ Reply</button><button type="button" class="m-rbtn" data-mail="replyall">↩↩ Reply all</button><button type="button" class="m-rbtn" data-mail="forward">↪ Forward</button></div>`;
+      <div class="m-reply"><button type="button" class="m-rbtn" data-mail="reply">${mico('reply')}Reply</button><button type="button" class="m-rbtn" data-mail="replyall">${mico('replyall')}Reply all</button><button type="button" class="m-rbtn" data-mail="forward">${mico('forward')}Forward</button></div>`;
   }
   // una foto que ya se ve dentro del correo no va en la lista de adjuntos (va en «N images»)
   const mailInline = (b, f) => !!f.cid && /^image\//.test(f.type) && b.html.includes('cid:' + f.cid);
@@ -5314,7 +5317,7 @@
           <div class="m-attach" id="mc-files">${composeFiles()}</div>
         </div>
         <p class="ed-error" role="alert" hidden></p>
-        <div class="m-toolbar">${tb('bold', 'Bold', '<b>B</b>')}${tb('italic', 'Italic', '<i>I</i>')}${tb('underline', 'Underline', '<u>U</u>')}${tb('strikeThrough', 'Strikethrough', '<s>S</s>')}<span class="m-tbsep"></span>${tb('insertUnorderedList', 'Bulleted list', '•≡')}${tb('insertOrderedList', 'Numbered list', '1≡')}${tb('createLink', 'Link', '🔗')}${tb('removeFormat', 'Clear formatting', 'T̸')}</div>
+        <div class="m-toolbar">${tb('bold', 'Bold', '<b>B</b>')}${tb('italic', 'Italic', '<i>I</i>')}${tb('underline', 'Underline', '<u>U</u>')}${tb('strikeThrough', 'Strikethrough', '<s>S</s>')}<span class="m-tbsep"></span>${tb('insertUnorderedList', 'Bulleted list', '•≡')}${tb('insertOrderedList', 'Numbered list', '1≡')}${tb('createLink', 'Link', mico('link'))}${tb('removeFormat', 'Clear formatting', 'T̸')}</div>
         <div class="m-cfoot"><button type="submit" class="btn primary m-send">Send</button><label class="m-tb" for="mc-file" title="Attach files">⎘ <span>Attach</span></label><input type="file" id="mc-file" class="sr-only" multiple>
           <div class="m-tplwrap"><button type="button" class="m-tb m-tplbtn" data-mail="tpl" aria-haspopup="true" aria-expanded="false">${mico('template')}<span>Templates</span></button><div class="m-tplmenu" id="mc-tplmenu" hidden></div></div>
           <button type="button" class="m-tb m-discard" data-mail="cclose" title="Discard" aria-label="Discard">${mico('trash')}</button></div>

@@ -792,8 +792,8 @@
     const MAIL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
     // lo que tiene cada uno: un icono por sección (relleno = Edit, contorno = View)
     const BELL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9"/><path d="M10.3 20.5a2 2 0 0 0 3.4 0"/></svg>';
-    // lo que tiene cada uno: una pastilla por sección (blanca = Edit, gris = View) y, al final, Mail y avisos del móvil (borde de rayas)
-    const extras = m => (m.mail ? `<span class="tp-ch x" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '') + (m.push ? `<span class="tp-ch x" title="Phone notifications (the HORIZON app)">${BELL_I}Notifications</span>` : '');
+    // lo que tiene cada uno: una pastilla por sección (blanca = Edit, gris = View) y, al final, Mail y avisos del móvil (igual, en blanco: los tiene puestos)
+    const extras = m => (m.mail ? `<span class="tp-ch edit" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '') + (m.push ? `<span class="tp-ch edit" title="Phone notifications (the HORIZON app)">${BELL_I}Notifications</span>` : '');
     const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return (has.length
       ? has.map(sec => { const lv = levelOf(m, sec); return `<span class="tp-ch ${lv}" title="${esc(sec.label)}: ${lv === 'edit' ? 'can change things' : 'can only look'}">${navIcon(sec.id)}${esc(sec.label)}</span>`; }).join('')
       : m.mail || m.push ? '' : '<span class="tp-none">No access yet</span>') + extras(m); };

@@ -406,7 +406,6 @@ html.light .tp-key.view { border: 1px solid rgba(0, 0, 0, 0.3); }
 html.light .tp-row:hover { background: rgba(0, 0, 0, 0.04); }
 html.light .tp-ch { border: 1px solid rgba(0, 0, 0, 0.14); color: #5e5e5e; }
 html.light .tp-ch.edit { border-color: #000000; background: #000000; color: #f4f4f4; }
-html.light .tp-ch.x { border: 1px dashed rgba(0, 0, 0, 0.5); color: #000000; }
 html.light .rp-back:hover { background: rgba(0, 0, 0, 0.06); color: #000000; }
 html.light .sp-cv { background: rgba(0, 0, 0, 0.05); }
 html.light .sp-ck { background: #000000; color: #f3f3f3; }

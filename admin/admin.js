@@ -41,14 +41,14 @@
   class GhError extends Error { constructor(msg, status = 0) { super(msg); this.status = status; } }
   const P = p => p;   // rutas de la web (assets/…) tal cual
   /* Sus errores ya vienen explicados ({ message }). */
-  async function api(method, path, body) {
+  async function api(method, path, body, keep) {   // keep: la petición sigue aunque se cierre la app / la pestaña (keepalive)
     // Test (ver como otra persona): se ve todo lo que ve ella, pero nada se guarda
     if (preview && method !== 'GET' && !path.startsWith('/api/auth/')) throw new GhError(`You are testing ${preview.name}: nothing is saved.`, 0);
     let res;
     const form = typeof FormData !== 'undefined' && body instanceof FormData;
     try {
       res = await fetch(CFG.api + path, {
-        method, cache: 'no-store',
+        method, cache: 'no-store', ...(keep ? { keepalive: true } : {}),
         headers: { ...(auth?.token ? { Authorization: `Bearer ${auth.token}` } : {}), ...(body && !form ? { 'Content-Type': 'application/json' } : {}) },
         body: body ? (form ? body : JSON.stringify(body)) : undefined,
       });
@@ -4719,12 +4719,14 @@
   }
   const boxLabel = id => (MAIL_BOXES.find(x => x[0] === id) || [])[1] || (mail.info?.labels || []).find(l => 'L:' + l.id === id)?.name || 'Inbox';
   const mnum = n => n > 9999 ? '9999+' : n;
+  // sin abrir = los de Primary (lo que se ve al entrar, como el contador de Gmail y el de la Home), no Promotions/Social/Updates
+  function mailCount() { const c = mail.info?.counts; return c?.primary ?? mail.info?.unread ?? 0; }
   function mailNav() {
     const c = mail.info?.counts || {};
     const folder = (id, label, icon, n, color) => `<button type="button" class="m-fold${mail.box === id ? ' on' : ''}" data-mbox="${esc(id)}" ${mail.box === id ? 'aria-current="page"' : ''} title="${esc(label)}">${color ? `<i class="m-ldot" style="--c:${esc(color)}"></i>` : mico(icon)}<span>${esc(label)}</span>${n ? `<b>${mnum(n)}</b>` : ''}</button>`;
     const labs = mail.info?.labels || [];
     return `<nav class="m-nav" aria-label="Mail folders"><button type="button" class="m-compose-btn" data-mail="compose">${mico('compose')}<span>Compose</span></button>
-      ${MAIL_BOXES.map(([id, l]) => folder(id, l, id, id === 'inbox' ? c.inbox : id === 'drafts' ? c.drafts : id === 'spam' ? c.spam : 0)).join('')}
+      ${MAIL_BOXES.map(([id, l]) => folder(id, l, id, id === 'inbox' ? mailCount() : id === 'drafts' ? c.drafts : id === 'spam' ? c.spam : 0)).join('')}
       ${mail.info ? `<p class="m-nav-h">Labels<button type="button" class="m-labadd" data-mlabnew title="Create new label" aria-label="Create new label">+</button></p>${labelTree(labs)}` : ''}</nav>`;
   }
   // etiquetas como en Gmail: subetiquetas dentro de la suya (plegables), las ocultas en «More», y ⋮ con sus opciones
@@ -4868,7 +4870,7 @@
           <span class="m-pager"><span class="muted sm-txt" id="m-range"></span><button type="button" class="ic" data-mail="prev" title="Newer" aria-label="Newer" ${mail.off ? '' : 'disabled'}>‹</button><button type="button" class="ic" data-mail="next" title="Older" aria-label="Older" ${mail.more ? 'disabled' : ''}>›</button></span></div>
         ${cats}<ol class="m-list" aria-busy="${mail.loading && !mail.more}">${rows}</ol>`;
     return `
-      <div class="head m-head"><div><p class="eyebrow">Gmail</p><h1>MAIL${info?.unread ? ` <span class="count">${info.unread}</span>` : ''}</h1></div>
+      <div class="head m-head"><div><p class="eyebrow">Gmail</p><h1>MAIL${mailCount() ? ` <span class="count">${mailCount()}</span>` : ''}</h1></div>
         <div class="head-btns m-hbtns"><form class="m-search" id="m-search" role="search"><input type="search" name="q" placeholder="Search mail" aria-label="Search mail" value="${esc(mail.q)}" autocomplete="off"></form></div></div>
       <div class="m-top">${mail.err ? `<p class="login-error" role="alert">${esc(mail.err)}</p>` : ''}${info && !info.contact ? `<p class="info m-warn">Replies go out as <b>${esc(info.from)}</b> until contact@horizonrcrds.com is set up in Gmail (“Send mail as”).</p>` : ''}</div>
       <div class="m-layout">${mailNav()}<div class="m-wrap${mail.open ? ' reading' : ''}" id="m-wrap">${inner}</div></div>`;
@@ -5216,7 +5218,14 @@
     mail.open = id; mail.thread = null; mail.threadErr = '';
     const row = mail.list?.find(x => x.id === id);
     const wasNew = !!row && mailNew(row);
-    if (row && !preview) { mailSeenMine(row, true); row.unread = false; }
+    // «visto» (y leído en Gmail) en cuanto lo abres, no al acabar de cargar: si volvías atrás antes o cerrabas la app
+    // (en el iPhone pasa mucho), no llegaba nunca y el correo salía otra vez como no abierto y sumaba en el contador
+    if (row && !preview) {
+      const wasUnread = !!row.unread;
+      mailSeenMine(row, true); row.unread = false;
+      if (wasNew) (wasUnread ? api('POST', '/api/mail/bulk', { ids: [id], act: 'read' }, true) : api('POST', `/api/mail/thread/${id}/seen`, null, true)).catch(() => {});
+      if (wasNew && mail.info?.unread && mail.box === 'inbox') { mail.info.unread--; if (mail.info.counts) { mail.info.counts.inbox = mail.info.unread; if (mail.cat === 'primary' && mail.info.counts.primary > 0) mail.info.counts.primary--; } }
+    }
     if (view === 'mail') { mailRender(); mailToTop(); }
     try {
       const t = structuredClone(await fetchThread(id));
@@ -5230,7 +5239,6 @@
       (t.also || []).forEach(x => api('POST', `/api/mail/thread/${x}/seen${mq('?')}`).then(r => { const o = mail.list?.find(y => y.id === x); if (o) o.seen_by = r.seen_by || []; }).catch(() => {}));   // y la parte separada
       api('POST', `/api/mail/thread/${id}/seen${mq('?')}`).then(r => { if (row) row.seen_by = r.seen_by || []; if (mail.thread?.id === id) { mail.thread.seen_by = r.seen_by || []; $$('.m-seenline').forEach(el => { el.outerHTML = mailSeenLine(mail.thread, el.classList.contains('m-seenend')); }); } }).catch(() => {});
       t.seen_by = row?.seen_by || [];
-      if (wasNew) { if (mail.info?.unread && mail.box === 'inbox') { mail.info.unread--; if (mail.info.counts) { mail.info.counts.inbox = mail.info.unread; if (mail.cat === 'primary' && mail.info.counts.primary > 0) mail.info.counts.primary--; } } }
     } catch (e) {
       if (mail.open !== id) return;
       // Gmail ocupado un momento: se sigue cargando y se reintenta solo

@@ -401,11 +401,11 @@ html.light .rp-link:hover { border-color: rgba(0, 0, 0, 0.25); background: rgba(
 html.light .tp { background: rgba(0, 0, 0, 0.015); }
 html.light .tp-g { background: rgba(0, 0, 0, 0.02); }
 html.light .tp-g span { background: rgba(0, 0, 0, 0.06); }
-html.light .tp-key.edit { border: 1px solid #000000; background: #000000; }
-html.light .tp-key.view { border: 1px solid rgba(0, 0, 0, 0.3); }
+html.light .tp-key.edit { border: 1px solid rgba(0, 0, 0, 0.28); background: rgba(0, 0, 0, 0.1); }
+html.light .tp-key.view { border: 1px solid rgba(0, 0, 0, 0.14); }
 html.light .tp-row:hover { background: rgba(0, 0, 0, 0.04); }
-html.light .tp-ch { border: 1px solid rgba(0, 0, 0, 0.14); color: #5e5e5e; }
-html.light .tp-ch.edit { border-color: #000000; background: #000000; color: #f4f4f4; }
+html.light .tp-ch { border: 1px solid rgba(0, 0, 0, 0.1); color: #7c7c7c; }
+html.light .tp-ch.edit { border-color: rgba(0, 0, 0, 0.28); background: rgba(0, 0, 0, 0.1); color: #151515; }
 html.light .rp-back:hover { background: rgba(0, 0, 0, 0.06); color: #000000; }
 html.light .sp-cv { background: rgba(0, 0, 0, 0.05); }
 html.light .sp-ck { background: #000000; color: #f3f3f3; }

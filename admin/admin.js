@@ -792,14 +792,14 @@
     const MAIL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
     // lo que tiene cada uno: un icono por sección (relleno = Edit, contorno = View)
     const BELL_I = '<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9"/><path d="M10.3 20.5a2 2 0 0 0 3.4 0"/></svg>';
-    // lo que tiene cada uno: una pastilla por sección (blanca = Edit, gris = View); Mail y avisos del móvil, iconos junto al nombre
-    const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return has.length
+    // lo que tiene cada uno: una pastilla por sección (blanca = Edit, gris = View) y, al final, Mail y avisos del móvil (borde de rayas)
+    const extras = m => (m.mail ? `<span class="tp-ch x" title="Horizon’s Gmail in the panel">${MAIL_I}Mail</span>` : '') + (m.push ? `<span class="tp-ch x" title="Phone notifications (the HORIZON app)">${BELL_I}Notifications</span>` : '');
+    const access = m => { const has = secs.filter(sec => levelOf(m, sec)); return (has.length
       ? has.map(sec => { const lv = levelOf(m, sec); return `<span class="tp-ch ${lv}" title="${esc(sec.label)}: ${lv === 'edit' ? 'can change things' : 'can only look'}">${navIcon(sec.id)}${esc(sec.label)}</span>`; }).join('')
-      : `<span class="tp-none">${m.mail || m.push ? 'No sections' : 'No access yet'}</span>`; };
-    const extras = m => (m.mail ? `<span class="tp-x" title="Horizon’s Gmail in the panel" aria-label="Mail">${MAIL_I}</span>` : '') + (m.push ? `<span class="tp-x" title="Phone notifications (the HORIZON app)" aria-label="Notifications">${BELL_I}</span>` : '');
-    const row = (e, nm, pic, col, sub, acc, btns, ex = '') => `<li class="tp-row tm${btns.includes('edit-member') ? ' click" data-act="edit-member' : ''}" data-email="${esc(e)}" style="--c:${esc(col)}">
+      : m.mail || m.push ? '' : '<span class="tp-none">No access yet</span>') + extras(m); };
+    const row = (e, nm, pic, col, sub, acc, btns) => `<li class="tp-row tm${btns.includes('edit-member') ? ' click" data-act="edit-member' : ''}" data-email="${esc(e)}" style="--c:${esc(col)}">
         ${avatar(pic, nm, col)}
-        <span class="tp-who"><span class="tp-nm"><b class="nm" style="--c:${esc(col)}">${esc(nm)}</b>${ex}</span><span class="tp-em">${esc(e)}</span><span class="tp-seen">${sub}</span></span>
+        <span class="tp-who"><span class="tp-nm"><b class="nm" style="--c:${esc(col)}">${esc(nm)}</b></span><span class="tp-em">${esc(e)}</span><span class="tp-seen">${sub}</span></span>
         <span class="tp-acc">${acc}</span>
         <span class="tp-btns">${btns}</span></li>`;
     const testB = '<button type="button" class="btn ghost sm" data-act="preview-person" title="View the panel as this person">Test</button>';
@@ -810,7 +810,7 @@
           return row(e, nm, me ? auth.user.picture : pics[e], oc, me ? 'You' : 'Owner', '<span class="tp-all">All sections</span>', me ? '' : testB); }).join('')}</ol>
         <p class="tp-g">Team <span>${members.length}</span><em><i class="tp-key edit"></i>Edit <i class="tp-key view"></i>View</em></p>
         <ol class="tp-list">${members.length ? members.map(m => { const nm = m.label || m.name || m.email.split('@')[0];
-          return row(m.email, nm, m.picture, m.color || '#ffffff', seen(m), access(m), testB + '<button type="button" class="btn ghost sm" data-act="edit-member">Edit</button>', extras(m)); }).join('')
+          return row(m.email, nm, m.picture, m.color || '#ffffff', seen(m), access(m), testB + '<button type="button" class="btn ghost sm" data-act="edit-member">Edit</button>'); }).join('')
           : '<li class="tp-empty">Nobody yet. Use <b>+ Add person</b> and choose what they can do.</li>'}</ol>
       </div>`;
   }

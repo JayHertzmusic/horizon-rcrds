@@ -2185,6 +2185,7 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .tp-ch .tab-i { width: 13px; height: 13px; color: inherit; opacity: 1; }
 .tp-ch.edit { border-color: rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .10); color: #e8eaed; }
 .tp-all, .tp-none { font-size: 12.5px; color: var(--muted); }
+.tp-allm { display: none; }
 .tp-none { color: var(--faint); font-style: italic; }
 .tp-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .tp-empty { padding: 16px 10px; color: var(--muted); font-size: 13px; }
@@ -2192,6 +2193,9 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
   .tp-row { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: 'av who btn' 'acc acc acc'; gap: 10px 12px; align-items: start; }
   .tp-row .av { grid-area: av; } .tp-who { grid-area: who; } .tp-acc { grid-area: acc; } .tp-btns { grid-area: btn; }
   .tp-acc:empty { display: none; }
+  /* owners: «All sections» junto a Owner/You, sin una fila solo para eso */
+  .tp-allm { display: inline; }
+  .tp-acc:has(> .tp-all) { display: none; }
 }
 @media (max-width: 600px) {
   /* teléfono: el email entero (salta de línea si hace falta) y los botones abajo, a lo ancho */

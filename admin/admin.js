@@ -807,7 +807,7 @@
       <div class="tp">
         <p class="tp-g">Owners <span>${owners.length}</span><em>Everything, always</em></p>
         <ol class="tp-list">${owners.map(e => { const me = e === auth.user.email, nm = (teamData.ownerNames || {})[e] || (me ? auth.user.name : '') || e.split('@')[0], oc = (teamData.ownerColors || {})[e] || '#ffffff';
-          return row(e, nm, me ? auth.user.picture : pics[e], oc, me ? 'You' : 'Owner', '<span class="tp-all">All sections</span>', me ? '' : testB); }).join('')}</ol>
+          return row(e, nm, me ? auth.user.picture : pics[e], oc, `${me ? 'You' : 'Owner'}<span class="tp-allm"> · All sections</span>`, '<span class="tp-all">All sections</span>', me ? '' : testB); }).join('')}</ol>
         <p class="tp-g">Team <span>${members.length}</span><em><i class="tp-key edit"></i>Edit <i class="tp-key view"></i>View</em></p>
         <ol class="tp-list">${members.length ? members.map(m => { const nm = m.label || m.name || m.email.split('@')[0];
           return row(m.email, nm, m.picture, m.color || '#ffffff', seen(m), access(m), testB + '<button type="button" class="btn ghost sm" data-act="edit-member">Edit</button>'); }).join('')

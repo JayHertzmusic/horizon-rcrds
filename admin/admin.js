@@ -992,6 +992,7 @@
     if (over > 0) { const r = hm.getBoundingClientRect(), z = Math.max(.7, (r.height - over - 4) / r.height); hm.style.zoom = z.toFixed(3); }
   }
   addEventListener('resize', () => { if (view === 'home') homeFit(); });
+  document.fonts?.ready.then(() => { if (view === 'home') homeFit(); });
   document.addEventListener('click', e => {
     const m = e.target.closest?.('[data-vmenu]'), b = e.target.closest?.('[data-vper]');
     if (!m && !b) { if (visitsMenu) { visitsMenu = false; document.querySelector('.hm-vdd')?.classList.remove('open'); } return; }
@@ -1972,7 +1973,7 @@
     else if (view === 'forms') inner = formsPage();
     else if (view === 'contracts') inner = contractsPage();
     else if (view === 'calendar') inner = calendarPage();
-    else if (view === 'home') { inner = homeView(); setTimeout(homeFit, 0); }
+    else if (view === 'home') inner = homeView();
     else if (view === 'stream') inner = streamPage();
     else if (editing?.view === 'releases') inner = releaseEditor();
     else if (editing?.view === 'playlists') inner = playlistEditor();
@@ -1987,6 +1988,7 @@
     magKeep();
     if (view === 'mail') { sizeMail(); fitMail(); fillFrames(); }
     streamSync();
+    if (view === 'home') homeFit();   // antes de que se pinte: si no, sale grande un instante y luego encoge
     const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream', mail: 'Mail', none: 'Team' };
     document.title = `${unseen.total && !preview ? `(${unseen.total > 99 ? '99+' : unseen.total}) ` : ''}${editing ? (editing.orig?.title || 'New') + ' · ' : ''}${names[view] || ''} — Panel HORIZON RCRDS`;
   }

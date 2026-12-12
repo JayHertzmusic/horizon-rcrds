@@ -49,6 +49,7 @@ html.light .fe-box { background: rgba(242, 242, 242, 0.7); }
 html.light .fe-h { color: #000000; }
 html.light .copy-row a { color: #000000; }
 html.light .switch span::after { background: #000000; }
+html.light .switch input:checked + span::after { background: #f4f4f4; }
 html.light .switch b { color: #000000; }
 html.light .qe { background: rgba(242, 242, 242, 0.7); }
 html.light .subtab.is-on { color: #ffffff; }
@@ -407,6 +408,7 @@ html.light .tp-row:hover { background: rgba(0, 0, 0, 0.04); }
 html.light .tp-ch { border: 1px solid rgba(0, 0, 0, 0.1); color: #7c7c7c; }
 html.light .tp-ch.edit { border-color: rgba(0, 0, 0, 0.28); background: rgba(0, 0, 0, 0.1); color: #151515; }
 html.light .rp-back:hover { background: rgba(0, 0, 0, 0.06); color: #000000; }
+html.light .ps-tg:has(input:checked) .ps-ti { stroke: #000000; }
 html.light .sp-cv { background: rgba(0, 0, 0, 0.05); }
 html.light .sp-ck { background: #000000; color: #f3f3f3; }
 html.light .sp-it:has(input:checked) .sp-cv { box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.12); }

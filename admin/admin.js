@@ -770,8 +770,10 @@
           <label class="ps-f"><span>Name</span><input name="label" value="${esc(p.label || '')}" maxlength="40" placeholder="${esc(p.name || 'e.g. Kris m')}" autocomplete="off"></label>
           <label class="ps-f ps-c"><span>Colour</span><span class="color-dot big" style="--c:${esc(p.color || '#ffffff')}"><input type="color" name="color" value="${esc(p.color || '#ffffff')}"></span></label>
           <label class="ps-f"><span>SoundCloud <small>(their photo comes from here)</small></span><input name="soundcloud" value="${esc(p.soundcloud || '')}" placeholder="https://soundcloud.com/name" autocomplete="off" spellcheck="false"></label>
-          ${isNew ? '' : `<label class="ps-f ps-mail" title="Horizon’s Gmail in the panel: read, reply and write. One person at a time."><span>Mail</span><span class="switch"><input type="checkbox" name="mail" ${p.mail ? 'checked' : ''}><span></span></span></label>`}
-          ${isNew ? '' : `<label class="ps-f ps-mail" title="The HORIZON app on their phone: notifications for new demos, forms, signed contracts and emails — only for what they can see here."><span>Phone notifications</span><span class="switch"><input type="checkbox" name="push" ${p.push ? 'checked' : ''}><span></span></span></label>`}
+          ${isNew ? '' : `<div class="ps-tgs">
+            <label class="ps-tg" title="Mail: Horizon’s Gmail in the panel (read, reply and write)"><svg class="ps-ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="switch"><input type="checkbox" name="mail" aria-label="Mail" ${p.mail ? 'checked' : ''}><span></span></span></label>
+            <label class="ps-tg" title="Phone notifications: the HORIZON app on their phone, only for what they can see here"><svg class="ps-ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9"/><path d="M10.3 20.5a2 2 0 0 0 3.4 0"/></svg><span class="switch"><input type="checkbox" name="push" aria-label="Phone notifications" ${p.push ? 'checked' : ''}><span></span></span></label>
+          </div>`}
         </div>
         ${rpPanel({ id: p.email, perms: p.perms || {}, forms: p.forms || {} })}
         <p class="ed-error" role="alert" hidden></p>

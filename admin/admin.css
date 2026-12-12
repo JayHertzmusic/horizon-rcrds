@@ -456,7 +456,7 @@ select:focus { border-color: rgba(var(--accent-rgb), .7); }
 .switch span { position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--line-2); transition: background .2s; flex: none; }
 .switch span::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .2s; }
 .switch input:checked + span { background: var(--accent); }
-.switch input:checked + span::after { transform: translateX(18px); }
+.switch input:checked + span::after { transform: translateX(18px); background: #0b0b0c; }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .switch b { color: #fff; font-weight: 600; }
 .qes { display: grid; gap: 12px; }
@@ -2148,14 +2148,13 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .ps-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ps-head .av { width: 40px; height: 40px; flex: none; }
 .ps-head .muted { display: block; margin-top: 3px; }
-.ps-fields { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.5fr) 56px; gap: 12px; align-items: end; margin-bottom: 14px; }
+.ps-fields { display: grid; grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1.5fr) auto; gap: 12px; align-items: end; margin-bottom: 14px; }
 .ps-fields.new { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 64px minmax(0, 1.4fr); }
 .ps-f { display: grid; gap: 5px; min-width: 0; }
 .ps-f > span:first-child { font-size: 12px; font-weight: 600; color: var(--muted); }
 .ps-f > span small { font-weight: 400; color: var(--faint); }
 .ps-f input:not([type=color]):not([type=checkbox]) { width: 100%; }
 .ps-c .color-dot.big { display: block; width: 100%; height: 40px; border-radius: 8px; }
-.ps-mail .switch { height: 40px; display: flex; align-items: center; }
 .rp-form.member-form .rp { height: min(420px, calc(100vh - 330px)); }
 @media (max-width: 720px) { .ps-fields, .ps-fields.new { grid-template-columns: 1fr 64px; } }
 
@@ -2214,7 +2213,14 @@ a.ts-tile:hover { border-color: rgba(255, 255, 255, .18); transform: translateY(
 .ps-f { grid-template-rows: auto 1fr; align-content: start; }
 .ps-f > span:first-child { margin: 0; line-height: 16px; height: 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ps-c .color-dot.big { height: auto; min-height: 40px; }
-.ps-mail .switch { height: auto; }
+/* ficha de persona: Mail y avisos del móvil, solo icono y botón (verde = encendido), al final de la fila */
+.ps-tgs { display: flex; align-items: center; align-self: end; gap: 18px; height: 40px; padding-left: 8px; }
+.ps-tg { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.ps-ti { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--faint); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: stroke .25s ease; }
+.ps-tg:has(input:checked) .ps-ti { stroke: #fff; }
+.ps-tg .switch input:checked + span { background: #3ddc84; }
+.ps-fields .ps-f input:not([type=color]) { min-height: 40px; height: 40px; padding: 0 12px; font-size: 14px; }
+@media (max-width: 720px) { .ps-fields:not(.new) > .ps-f:nth-child(3), .ps-tgs { grid-column: 1 / -1; } .ps-tgs { height: auto; padding: 2px 0; } }
 
 /* Gates → Support: catálogo en un marco, barra de acciones abajo */
 .spf { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: min(560px, calc(100vh - 250px)); min-height: 360px; border: 1px solid var(--line-2); border-radius: 16px; overflow: hidden; background: rgba(255, 255, 255, .015); }

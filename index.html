@@ -1627,6 +1627,10 @@ function streamIcon(url, iconClass, extraClass, label) {
 function safeColor(c) {
   return (c && /^#[0-9a-fA-F]{3,6}$/.test(String(c).trim())) ? String(c).trim() : '#ffffff';
 }
+/* Titles and names never break in the middle of a name: "(Kris m Remix)" moves to the next line as one piece
+   (and only breaks before its last word if it cannot fit), "Jay Hertz" stays together. They take text already escaped. */
+const keepTitle = h => String(h).replace(/[(\[][^()\[\]]+[)\]]/g, g => `<span style="display:inline-block">${g.replace(/ (?=.* )/g, '\u00a0')}</span>`);
+const keepNames = h => String(h).split(/(, | & | &amp; | x | feat\.? | ft\.? )/i).map((p, i) => i % 2 ? p : p.replace(/ /g, '\u00a0')).join('');
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
@@ -1651,8 +1655,8 @@ function populateHero(r) {
 
   const cat = r.catalog_number || r.catalog;
   box.querySelector('.hr-text').innerHTML =
-    `<h1 class="hero-title mb-3">${escHtml(r.title || 'UNTITLED')}</h1>
-     <p class="hr-artist">${r.artist ? `<span>${escHtml(r.artist)}</span>` : ''}${cat ? `<span class="num-badge">${escHtml(cat)}</span>` : ''}</p>
+    `<h1 class="hero-title mb-3">${keepTitle(escHtml(r.title || 'UNTITLED'))}</h1>
+     <p class="hr-artist">${r.artist ? `<span>${keepNames(escHtml(r.artist))}</span>` : ''}${cat ? `<span class="num-badge">${escHtml(cat)}</span>` : ''}</p>
      ${r.description ? `<p class="hr-desc">${escHtml(r.description)}</p>` : ''}`;
   applyTitleGradient(color);
   fitHeroTitle();
@@ -1983,10 +1987,10 @@ function buildCard(r, delay) {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
         <div>
           <p style="font-family:'Bebas Neue',sans-serif;font-size:1.05rem;letter-spacing:0.03em;color:#fff;line-height:1.2;">
-            ${r.title || 'Untitled'}
+            ${keepTitle(r.title || 'Untitled')}
           </p>
           <p style="font-size:0.68rem;font-weight:600;letter-spacing:0.14em;color:#6b7280;text-transform:uppercase;margin-top:4px;">
-            ${r.artist || ''}
+            ${keepNames(r.artist || '')}
           </p>
         </div>
         ${catBadge}
@@ -2350,7 +2354,7 @@ function buildRadioCard(m, delay) {
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
         <div>
           <p style="font-family:'Bebas Neue',sans-serif;font-size:1.05rem;letter-spacing:0.03em;color:#fff;line-height:1.2;">${escHtml(name)}</p>
-          <p style="font-size:0.68rem;font-weight:600;letter-spacing:0.14em;color:#6b7280;text-transform:uppercase;margin-top:4px;">${escHtml(m.artist || '')}</p>
+          <p style="font-size:0.68rem;font-weight:600;letter-spacing:0.14em;color:#6b7280;text-transform:uppercase;margin-top:4px;">${keepNames(escHtml(m.artist || ''))}</p>
         </div>
         <span class="num-badge">Mixtape</span>
       </div>

@@ -56,6 +56,10 @@
 <script>
 (() => {
   const root = document.getElementById('root'), bg = document.getElementById('bg');
+  /* Titles and names never break in the middle of a name: "(Kris m Remix)" moves to the next line as one piece
+     (and only breaks before its last word if it cannot fit), "Jay Hertz" stays together. They take text already escaped. */
+  const keepTitle = h => String(h).replace(/[(\[][^()\[\]]+[)\]]/g, g => `<span style="display:inline-block">${g.replace(/ (?=.* )/g, '\u00a0')}</span>`);
+  const keepNames = h => String(h).split(/(, | & | &amp; | x | feat\.? | ft\.? )/i).map((p, i) => i % 2 ? p : p.replace(/ /g, '\u00a0')).join('');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const id = (location.pathname.match(/^\/download\/([\w-]+)/) || [])[1] || '';
   const params = new URLSearchParams(location.search);
@@ -85,8 +89,8 @@
 
     const head = brand +
       (d.image ? '<img class="cover" src="' + esc(img(d.image)) + '" alt="">' : '') +
-      '<h1 style="margin-top:20px">' + esc(d.title || 'Download') + '</h1>' +
-      (d.artist ? '<p class="artist">' + esc(d.artist) + '</p>' : '');
+      '<h1 style="margin-top:20px">' + keepTitle(esc(d.title || 'Download')) + '</h1>' +
+      (d.artist ? '<p class="artist">' + keepNames(esc(d.artist)) + '</p>' : '');
 
     const dl = params.get('dl');
     if (dl) {

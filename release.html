@@ -426,6 +426,10 @@ function hexToRgb(hex) {
 function rgbStr(hex) { const c = hexToRgb(hex); return c ? `${c.r}, ${c.g}, ${c.b}` : '255, 255, 255'; }
 function safeColor(c) { return (c && /^#[0-9a-fA-F]{3,6}$/.test(String(c).trim())) ? String(c).trim() : '#ffffff'; }
 function inkFor(hex) { const c = hexToRgb(hex) || { r: 255, g: 255, b: 255 }; return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 150 ? '#000' : '#fff'; }
+/* Titles and names never break in the middle of a name: "(Kris m Remix)" moves to the next line as one piece
+   (and only breaks before its last word if it cannot fit), "Jay Hertz" stays together. They take text already escaped. */
+const keepTitle = h => String(h).replace(/[(\[][^()\[\]]+[)\]]/g, g => `<span style="display:inline-block">${g.replace(/ (?=.* )/g, '\u00a0')}</span>`);
+const keepNames = h => String(h).split(/(, | & | &amp; | x | feat\.? | ft\.? )/i).map((p, i) => i % 2 ? p : p.replace(/ /g, '\u00a0')).join('');
 function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function imgPath(f) { if (!f) return ''; if (/^(https?:|\.\/|\/)/.test(f)) return f; return './assets/' + f; }
 function fmtTime(sec) { if (!isFinite(sec) || sec < 0) return '0:00'; return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
@@ -710,8 +714,8 @@ new IntersectionObserver(([e]) => e.target.classList.toggle('is-off', !e.isInter
   /* title block */
   document.querySelector('#tag span:last-child').textContent = MIX ? (i === 0 ? 'Latest mixtape · Out now' : 'Mixtape') : i === 0 ? 'Latest release · Out now' : 'Out now';
   document.getElementById('head').innerHTML = `
-    <h1 class="hero-title">${escHtml(r.title || 'Untitled')}</h1>
-    <p class="hr-artist">${r.artist ? `<span>${escHtml(r.artist)}</span>` : ''}${cat ? `<span class="num-badge">${escHtml(cat)}</span>` : ''}</p>`;
+    <h1 class="hero-title">${keepTitle(escHtml(r.title || 'Untitled'))}</h1>
+    <p class="hr-artist">${r.artist ? `<span>${keepNames(escHtml(r.artist))}</span>` : ''}${cat ? `<span class="num-badge">${escHtml(cat)}</span>` : ''}</p>`;
 
   /* player */
   if (r.soundcloud_link) {

@@ -177,7 +177,9 @@
   }
   // en el suelo otra vez: se dice dónde. Si cayó fuera de su sitio (encima del menú), vuelve andando, aunque esté dormido
   function land(b) {
-    b.fly = false; b.said = 0; var x = clamp(b.x, lo(), hi()); if (Math.abs(x - b.x) > 2) go(b, x);
+    b.fly = false; b.said = 0; var x = clamp(b.x, lo(), hi()), at = x, k, y;
+    for (k = 1; !free(b, at) && k < 9; k++) { y = x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * size() * 1.3; if (y >= lo() && y <= hi() && free(b, y)) at = y; }   // (si cae encima de otro, se aparta)
+    x = at; if (Math.abs(x - b.x) > 2) go(b, x);
     places[b.id] = nx(x); out({ t: 'e', id: b.id, x: places[b.id] });
   }
   function recv(o) {

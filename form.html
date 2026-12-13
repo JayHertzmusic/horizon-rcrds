@@ -467,6 +467,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
 <main>
   <div id="root"><p class="msg">Loading…</p></div>
 </main>
+<script src="/send-wave.js?v=1" defer></script>
 <footer class="sig">© HORIZON RCRDS</footer>
 <script>
 (() => {
@@ -1046,6 +1047,8 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       return;
     }
     btn.disabled = true; btn.textContent = 'Sending…'; err.hidden = true;
+    // demos: la pantalla tira hacia el botón y, cuando ha llegado, la ola la cambia por el «Thank you» (send-wave.js)
+    const wave = !EMBED && !EXCL() && window.HZWave && document.documentElement.classList.contains('fit') ? HZWave.pull(btn) : null;
     try {
       if (sendTried === false) sendTried = null;
       const r = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json', ...linkHeaders }, body: JSON.stringify({ answers: a, _hp: f.elements._hp.value, k: KEY }) });
@@ -1056,13 +1059,16 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       document.getElementById('bar').style.width = '100%';
       dropDraft();
       if (EMBED) parent.postMessage({ type: 'hz-form-sent' }, location.origin);
+      const thanks = () => {
       root.innerHTML = EXCL()
         ? `<div class="x-end"><a class="xa-brand x-end-brand" href="/"><img src="/assets/logo.png" alt=""><span>HORIZON RCRDS</span></a><div class="done"><span class="x-badge"><i></i>Received</span><h2 style="margin-top:22px">Thank you${form.note ? ', ' + esc(form.note) : ''}!</h2><p>Your details are with HORIZON RCRDS.<br>We’ll prepare everything for your release and be in touch soon.</p><a href="/">Back to the website</a></div></div>`
         : `<div class="done"><h2>Thank you!</h2><p>Your answer has been sent to HORIZON RCRDS.<br>We’ll get back to you soon.</p><a href="/">Back to the website</a></div>`;
       document.documentElement.classList.add('sent');   // el «Thank you» va centrado en la pantalla
       const mz = document.querySelector('main'); if (mz) mz.style.zoom = '';
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (x) { if (sendTried === null || /fetch|network|load failed/i.test(x.message)) sendTried = true; err.textContent = /fetch|network|load failed/i.test(x.message) ? 'No connection. Check your internet and press Send again.' : x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Send'; }
+      if (!wave) window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+      if (wave) wave.run(thanks); else thanks();
+    } catch (x) { wave?.cancel(); if (sendTried === null || /fetch|network|load failed/i.test(x.message)) sendTried = true; err.textContent = /fetch|network|load failed/i.test(x.message) ? 'No connection. Check your internet and press Send again.' : x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Send'; }
   });
   document.addEventListener('input', saveDraft);
   document.addEventListener('change', saveDraft);

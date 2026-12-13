@@ -2554,9 +2554,9 @@ html.vt-nav::view-transition-new(root) { animation: hzNavIn .34s cubic-bezier(.2
 .hzb canvas { display: block; }
 .hzb i { position: absolute; left: 50%; bottom: 0; width: 34px; height: 34px; margin-left: -17px; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
-.hzb span { position: absolute; left: 50%; bottom: 66%; transform: translate(-50%, 5px); padding: 1px 5px; border-radius: 999px; background: #17171a; border: 1px solid rgba(255, 255, 255, .12); color: var(--c); font-size: 8px; font-weight: 600; line-height: 1.3; white-space: nowrap; opacity: 0; transition: opacity .22s, transform .22s; }
-.hzb span.on { opacity: 1; transform: translate(-50%, 0); }
-@media (max-width: 900px) { .hzb span { font-size: 7px; padding: 1px 4px; } }
+.hzn { position: absolute; left: 0; bottom: env(safe-area-inset-bottom, 0); z-index: 3; pointer-events: none; padding: 1px 5px; border-radius: 999px; background: #17171a; border: 1px solid rgba(255, 255, 255, .12); color: var(--c); font-size: 9px; font-weight: 600; line-height: 12px; white-space: nowrap; opacity: 0; transition: opacity .22s; }
+.hzn.on { opacity: 1; }
+@media (max-width: 900px) { .hzn { font-size: 8px; line-height: 10px; padding: 1px 4px; } }
 @media (pointer: coarse) { body:has(:is(input:not([type=checkbox], [type=radio], [type=color], [type=file]), textarea, [contenteditable=true]):focus) #hz-bots { display: none; } }   /* con el teclado abierto no estorban */
 .bot-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; }
 .me-form .bot-h .mini { margin: 0; }

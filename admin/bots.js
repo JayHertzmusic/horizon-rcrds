@@ -105,7 +105,7 @@
   }
   /* dibuja el bicho: r = radio en px, (x, y) = donde pisa. o: yaw mirada lateral, pit vertical, sq aplastado, eye abierto 0-1 */
   function draw(g, b, x, y, r, o) {
-    var yaw = o.yaw || 0, sq = o.sq || 0, k = r / RAD, e = b.k.e, big = r < 13 ? 1.35 : 1, gap = (e[1] || .21) * r * (big > 1 ? 1.12 : 1), ew = (e[2] || .085) * r * big, eh = (e[3] || .145) * r * big, open = o.eye == null ? 1 : o.eye;
+    var yaw = o.yaw || 0, sq = o.sq || 0, k = r / RAD, e = b.k.e, big = r < 15 ? 1.35 : 1, gap = (e[1] || .21) * r * (big > 1 ? 1.12 : 1), ew = (e[2] || .085) * r * big, eh = (e[3] || .145) * r * big, open = o.eye == null ? 1 : o.eye;
     g.save(); g.translate(x, y); g.rotate(o.tilt || 0); g.scale((1 + sq * .7) * (1 - Math.abs(yaw) * .06), 1 - sq); g.translate(0, -b.low * r);
     g.imageSmoothingQuality = 'high'; g.drawImage(mip(b, P * k * (o.dp || 2)), -MID * k, -MID * k, P * k, P * k);
     g.fillStyle = g.strokeStyle = '#15131f'; g.lineCap = 'round';
@@ -139,7 +139,7 @@
   // (si ya iba andando, solo cambia de destino; si está en pleno salto, primero cae)
   function go(b, x) { if (b.y > b.s * .2 && b.tx == null) { b.next = x; return; } if (b.tx == null) { b.ph = Math.asin(clamp(b.y / (b.s * .2), 0, 1)); b.vy = 0; } b.next = null; b.tx = x; }
   var layer = null, bots = [], timer = 0, last = 0, mx = -1, my = -1, mAt = 0, offT = 0, calm = matchMedia('(prefers-reduced-motion: reduce)');
-  function size() { return innerWidth < 901 ? 19 : 25; }
+  function size() { return innerWidth < 901 ? 21 : 27.5; }
   function lo() { return (innerWidth < 901 ? 4 : 244) + size() * .6; }
   function hi() { return innerWidth - (innerWidth < 901 ? 4 : 22) - size() * .6; }
   function free(b, x) { return bots.every(function (o) { return o === b || o.gone || Math.abs((o.tx == null ? o.x : o.tx) - x) > 34; }); }   // (34: lo que ocupa su zona de agarre)
@@ -154,8 +154,9 @@
     b.x = clamp(b.x, lo(), Math.max(lo(), hi())); if (b.tx != null) b.tx = clamp(b.tx, lo(), Math.max(lo(), hi()));
   }
   function add(p) {
-    var el = document.createElement('div'); el.className = 'hzb'; el.innerHTML = '<canvas></canvas><span></span><i></i>'; layer.appendChild(el);
-    var b = { id: p.id, el: el, c: el.firstChild, t: el.children[1], x: 0, up: 0, vx: 0, vu: 0, tilt: 0, tv: 0, jel: 0, hit: null, tx: null, y: 0, vy: 0, sq: 0, vs: 0, ph: 0, yaw: 0, ty: 0, pit: 0, tp: 0, eye: 1, blink: rnd(1, 4), wait: rnd(1.5, 4), grow: calm.matches ? 1 : 0, tag: 4.5, z: rnd(0, 3) };
+    var el = document.createElement('div'); el.className = 'hzb'; el.innerHTML = '<canvas></canvas><i></i>'; layer.appendChild(el);
+    var t = document.createElement('span'); t.className = 'hzn'; layer.appendChild(t);   // el nombre va aparte del bicho: siempre en píxeles enteros, para que no tiemble ni se emborrone
+    var b = { id: p.id, el: el, c: el.firstChild, t: t, tw: 0, th: 0, lift: 0, ex: 0, tries: 0, x: 0, up: 0, vx: 0, vu: 0, tilt: 0, tv: 0, jel: 0, hit: null, tx: null, y: 0, vy: 0, sq: 0, vs: 0, ph: 0, yaw: 0, ty: 0, pit: 0, tp: 0, eye: 1, blink: rnd(1, 4), wait: rnd(1.5, 4), grow: calm.matches ? 1 : 0, tag: 4.5, z: rnd(0, 3) };
     b.g = b.c.getContext('2d'); grab(b, el.lastChild); bots.push(b); b.x = places[p.id] != null ? px(clamp(places[p.id], 0, 1)) : spot(b) || rnd(lo(), hi()); fit(b); return b;
   }
   /* agarrarlo: sigue al ratón o al dedo colgando; al soltarlo cae con el impulso que llevaba. Un clic sin moverlo pasa a lo que haya debajo */
@@ -250,7 +251,7 @@
       if (b.gone) { b.gone = false; b.tag = 3; }
       if (b.kind !== kind || b.col !== p.color) { if (b.kind) { b.vs = 5; b.tag = 2; } b.kind = kind; b.col = p.color; b.b = body(kind, p.color); }
       if (b.st === 'z' && p.st !== 'z') { b.wait = .3; b.vs = 3; }
-      b.me = !!p.me; b.st = p.st; if (b.t.textContent !== (p.name || '')) b.t.textContent = p.name || '';
+      b.me = !!p.me; b.st = p.st; if (b.t.textContent !== (p.name || '')) { b.t.textContent = b.el.dataset.n = p.name || ''; b.tw = 0; }
       b.t.style.setProperty('--c', 'rgb(' + hue(kind, p.color).map(Math.round) + ')');
     });
     bots.forEach(function (b) { if (!list.some(function (p) { return p.id === b.id; })) b.gone = true; });
@@ -267,6 +268,8 @@
     // ratón encima: dice quién es y se para, para poder agarrarlo
     var over = b.drag || mx >= 0 && performance.now() - mAt < 1800 && Math.abs(mx - b.x) < 15 && Math.abs(innerHeight - b.up - s * .55 - my) < 18;   // (un ratón olvidado encima no lo para)
     if (over) { b.tag = Math.max(b.tag, .25); if (b.tx != null && auto(b) && b.x > lo() - 2) { b.tx = null; b.vs += .9; if (b.y > 0) b.vy = -.01; places[b.id] = nx(b.x); if (b.me) out({ t: 'w', x: places[b.id] }); } b.wait = Math.max(b.wait, .8); } b.tag -= dt;
+    var near = !b.gone && mx >= 0 && Math.abs(mx - b.x) < 17 && Math.abs(innerHeight - b.up - s * .55 - my) < 20;   // (el nombre no se va mientras el ratón siga encima)
+    if (near) b.tag = Math.max(b.tag, .4);
     b.t.classList.toggle('on', b.tag > 0 && !b.gone);
     if (still) { if (b.net && performance.now() - b.net.at > 1500) b.net = null; if (!b.drag && !b.net) b.up = 0; return; }
     if (b.drag) {   // colgando: se inclina hacia donde va y se estira un poco
@@ -339,7 +342,16 @@
       g.beginPath(); g.moveTo(zx - w, zy - w); g.lineTo(zx + w, zy - w); g.lineTo(zx - w, zy + w); g.lineTo(zx + w, zy + w); g.stroke(); g.globalAlpha = 1;
     }
     b.el.style.transform = 'translate3d(' + (b.x - b.w / 2).toFixed(1) + 'px,' + (-b.up).toFixed(1) + 'px,0)';
-    if (b.tag > -.3) { var tw = b.t.offsetWidth / 2, dx = clamp(b.x, (innerWidth < 901 ? 6 : 240) + tw, innerWidth - 8 - tw) - b.x; b.t.style.marginLeft = dx.toFixed(1) + 'px'; }
+    if (b.tag > -.3) label(b);
+  }
+  // el nombre, justo encima de la cabeza; si choca con el de otro, sube un renglón
+  function label(b) {
+    if (!b.tw) { b.tw = b.t.offsetWidth; b.th = b.t.offsetHeight; }
+    b.ex = Math.max(b.y, b.ex + ((b.tx != null ? b.s * .2 : 0) - b.ex) * .15);   // (deja sitio para los saltitos al andar: no le tapa la cabeza)
+    var d = window.devicePixelRatio || 1, x = clamp(b.x - b.tw / 2, innerWidth < 901 ? 6 : 240, innerWidth - 8 - b.tw), y = b.up + b.ex + b.s * .12 + (b.b.low - b.b.top) * b.s / 2 + 3, row = 0, i, o;
+    for (i = 0; i < bots.length && (o = bots[i]) !== b; i++) if (o.tag > -.3 && !o.gone && o.lx != null && Math.abs(o.lx + o.tw / 2 - x - b.tw / 2) < (o.tw + b.tw) / 2 + 3 && Math.abs(o.ly - y - row) < b.th + 1) { row = o.ly + b.th + 2 - y; i = -1; if (++b.tries > 24) break; }
+    b.tries = 0; b.lx = x; b.ly = y + row; b.lift += (row - b.lift) * .25; if (Math.abs(row - b.lift) < .5) b.lift = row;
+    b.t.style.transform = 'translate3d(' + Math.round(x * d) / d + 'px,' + -Math.round((y + b.lift) * d) / d + 'px,0)';
   }
   function frame() {
     timer = 0; if (document.hidden) return;
@@ -348,7 +360,7 @@
       if (b.s !== size()) fit(b);
       for (k = 0; k < parts; k++) step(b, el / parts);
       paint(b);
-      if (b.gone && b.grow <= 0) { if (b.drag) b.drop(); b.el.remove(); return false; }
+      if (b.gone && b.grow <= 0) { if (b.drag) b.drop(); b.el.remove(); b.t.remove(); return false; }
       if (b.drag || b.net || b.up > 0 || b.hit || b.tx != null || b.y > 0 || b.grow < 1 || Math.abs(b.sq) > .02) { fast = true; quiet = false; }
       if (b.st !== 'z' || b.tx != null || b.grow < 1 || b.tag > 0 || b.eye > 0 || b.y > 0) quiet = false;
       return true;
@@ -357,7 +369,7 @@
     else if (bots.length) timer = setTimeout(function () { requestAnimationFrame(frame); }, calm.matches ? 250 : quiet ? 40 : 18);   // parados: ~30 imágenes por segundo; dormidos, ~20
   }
   // (el móvil avisa de «resize» a cada rato al esconder la barra: el lienzo solo se rehace si cambia de tamaño de verdad)
-  addEventListener('resize', function () { bots.forEach(function (b) { if (b.s !== size() || b.real !== window.devicePixelRatio) { fit(b); if (b.b) paint(b); } else if (!b.drag) { b.x = clamp(b.x, lo(), Math.max(lo(), hi())); if (b.tx != null) b.tx = clamp(b.tx, lo(), Math.max(lo(), hi())); } }); wake(); });
+  addEventListener('resize', function () { bots.forEach(function (b) { b.tw = 0; if (b.s !== size() || b.real !== window.devicePixelRatio) { fit(b); if (b.b) paint(b); } else if (!b.drag) { b.x = clamp(b.x, lo(), Math.max(lo(), hi())); if (b.tx != null) b.tx = clamp(b.tx, lo(), Math.max(lo(), hi())); } }); wake(); });
   function letGo() { bots.forEach(function (b) { b.loose(); }); }
   addEventListener('blur', letGo); addEventListener('pagehide', letGo);
   document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); wake(); });

@@ -91,7 +91,7 @@ let body = '';
 for (const [g, decls] of groups) { const [media, sel] = g.split('\u0000'); body += media ? `${media} { ${sel} { ${decls.join('; ')}; } }\n` : `${sel} { ${decls.join('; ')}; }\n`; }
 // retoques a mano (lo que la conversión automática no puede saber)
 const FIX = `
-html.light .hzb span { background: #17171a; border-color: rgba(255, 255, 255, .12); }
+html.light .hzn { background: #17171a; border-color: rgba(255, 255, 255, .12); }
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }
 html.light .cm-dots i.ok { box-shadow: inset 0 0 0 1.5px #22c55e; }

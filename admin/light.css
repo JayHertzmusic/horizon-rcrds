@@ -463,12 +463,12 @@ html.light .resps .resp.is-open { border-color: rgba(0, 0, 0, 0.14); }
 html.light .pn-t b { color: #000000; }
 html.light .pn-dev { background: rgba(0, 0, 0, 0.03); }
 html.light .pn .switch input:checked + span::after { background: #f4f4f4; }
-html.light .hzb span { background: #e7e7e7; border: 1px solid rgba(0, 0, 0, 0.12); }
+html.light .hzn { background: #e7e7e7; border: 1px solid rgba(0, 0, 0, 0.12); }
 html.light .bp { background: rgba(0, 0, 0, 0.03); }
 html.light .bp:hover { background: rgba(0, 0, 0, 0.08); }
 html.light .bp.on { border-color: #000000; background: rgba(0, 0, 0, 0.08); }
 
-html.light .hzb span { background: #17171a; border-color: rgba(255, 255, 255, .12); }
+html.light .hzn { background: #17171a; border-color: rgba(255, 255, 255, .12); }
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }
 html.light .cm-dots i.ok { box-shadow: inset 0 0 0 1.5px #22c55e; }

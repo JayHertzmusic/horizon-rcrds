@@ -97,6 +97,7 @@ const BASE_SCHEMA = [
     `CREATE INDEX IF NOT EXISTS panel_sessions_email ON panel_sessions (email)`,
     `CREATE TABLE IF NOT EXISTS chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, email TEXT NOT NULL, name TEXT, picture TEXT, text TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS panel_profiles (email TEXT PRIMARY KEY, avatar TEXT, updated_at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS panel_presence (email TEXT PRIMARY KEY, at INTEGER NOT NULL, st TEXT)`,   // quién tiene el panel abierto ahora (los bichos)
     `CREATE TABLE IF NOT EXISTS panel_settings (key TEXT PRIMARY KEY, value TEXT)`,
     `CREATE TABLE IF NOT EXISTS panel_email_codes (email TEXT PRIMARY KEY, hash TEXT NOT NULL, area TEXT, expires_at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS panel_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, email TEXT, name TEXT, action TEXT NOT NULL, detail TEXT)`,
@@ -123,6 +124,7 @@ const ALTERS = [
   ['ALTER TABLE panel_profiles ADD COLUMN color TEXT'],
   ['ALTER TABLE panel_profiles ADD COLUMN soundcloud TEXT'],   // perfil de SoundCloud (la foto se toma de ahí) y la última foto copiada
   ['ALTER TABLE panel_profiles ADD COLUMN sc_pic TEXT'],
+  ['ALTER TABLE panel_profiles ADD COLUMN bot TEXT'],   // su bicho (admin/bots.js)
   ['ALTER TABLE panel_roles ADD COLUMN forms TEXT'],
   // sin roles: cada persona lleva sus propios permisos (se copian del rol que tenía)
   ['ALTER TABLE panel_members ADD COLUMN forms TEXT'],
@@ -300,8 +302,8 @@ async function session(req, env) {
     throw new HttpError(401, 'You no longer have access to this panel.');
   }
   if (!who.owner) { const t = now(); await env.DB.prepare('UPDATE panel_members SET last_seen = ? WHERE email = ? AND COALESCE(last_seen, 0) < ?').bind(t, s.email, t - 60e3).run().catch(() => {}); }   // como mucho una escritura por minuto
-  const pf = await env.DB.prepare('SELECT p.avatar, p.soundcloud, COALESCE(p.color, m.color) AS color FROM (SELECT ? AS email) e LEFT JOIN panel_profiles p ON p.email = e.email LEFT JOIN panel_members m ON m.email = e.email').bind(s.email).first();
-  return { hash, area: s.area, email: s.email, picture: pf?.avatar ? avatarUrl(pf.avatar) : s.picture || '', color: pf?.color || '', soundcloud: pf?.soundcloud || '', ...who, name: who.label || s.name || '' };
+  const pf = await env.DB.prepare('SELECT p.avatar, p.soundcloud, p.bot, COALESCE(p.color, m.color) AS color FROM (SELECT ? AS email) e LEFT JOIN panel_profiles p ON p.email = e.email LEFT JOIN panel_members m ON m.email = e.email').bind(s.email).first();
+  return { hash, area: s.area, email: s.email, picture: pf?.avatar ? avatarUrl(pf.avatar) : s.picture || '', color: pf?.color || '', soundcloud: pf?.soundcloud || '', bot: pf?.bot || '', ...who, name: who.label || s.name || '' };
 }
 const avatarUrl = id => `/api/public/avatar/${id}`;
 const AVATAR_SQL = `CASE WHEN p.avatar IS NOT NULL THEN '/api/public/avatar/' || p.avatar END`;
@@ -362,6 +364,30 @@ async function avatarApi(req, env, s) {
   await DB.prepare('INSERT INTO panel_profiles (email, avatar, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET avatar = excluded.avatar, soundcloud = NULL, sc_pic = NULL, updated_at = excluded.updated_at').bind(s.email, id, now()).run();
   return { ok: true, picture: avatarUrl(id) };
 }
+/* Bichos del equipo: quién está conectado ahora. El panel avisa en cada /api/live (st: w trabajando · i tranquilo · z dormido);
+   si deja de avisar 130 s, ya no está. A los demás solo les llega nombre, color y bicho (nunca el email). */
+const BOTS = ['clover', 'flower', 'star', 'ghost', 'mech', 'circle', 'hexagon', 'square', 'triangle', 'blob', 'drop', 'droid', 'alien', 'cat', 'cloud', 'pill', 'pebble', 'puddle'];
+const ONLINE_MS = 130e3;
+async function online(env, s, st) {
+  const DB = env.DB, t = now();
+  if (!s.bot) {   // la primera vez se le da uno que no tenga nadie (luego lo cambia en su perfil)
+    const used = (await DB.prepare('SELECT bot FROM panel_profiles WHERE bot IS NOT NULL').all()).results.map(r => r.bot), left = BOTS.filter(b => !used.includes(b)), from = left.length ? left : BOTS;
+    await DB.prepare('INSERT INTO panel_profiles (email, bot, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET bot = COALESCE(panel_profiles.bot, excluded.bot)').bind(s.email, from[crypto.getRandomValues(new Uint8Array(1))[0] % from.length], t).run();
+  }
+  // (se escribe como mucho cada 40 s, o al cambiar de estado)
+  await DB.prepare('INSERT INTO panel_presence (email, at, st) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET at = excluded.at, st = excluded.st WHERE panel_presence.at < ? OR panel_presence.st <> excluded.st').bind(s.email, t, st, t - 40e3).run();
+  const rows = (await DB.prepare(`SELECT o.rowid AS id, o.email, o.st, p.bot, COALESCE(p.color, m.color) AS color, m.email AS member, COALESCE(m.label, (SELECT ps.name FROM panel_sessions ps WHERE ps.email = o.email AND length(ps.name) > 0 ORDER BY ps.created_at DESC LIMIT 1), m.name) AS name
+    FROM panel_presence o LEFT JOIN panel_profiles p ON p.email = o.email LEFT JOIN panel_members m ON m.email = o.email WHERE o.at > ? ORDER BY o.rowid LIMIT 24`).bind(t - ONLINE_MS).all()).results;
+  const own = owners(env);
+  return rows.filter(r => r.member || own.includes(r.email)).map(r => ({ id: r.id, name: String(r.name || 'Team').split('@')[0], color: r.color || '', bot: r.bot || BOTS[0], st: r.st, me: r.email === s.email }));
+}
+async function botApi(req, env, s) {
+  if (s.sync || req.method !== 'POST') throw new HttpError(405, 'Not allowed.');
+  const b = String((parse(await req.text()) || {}).bot || '');
+  if (!BOTS.includes(b)) throw new HttpError(400, 'Pick one of the creatures.');
+  await env.DB.prepare('INSERT INTO panel_profiles (email, bot, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET bot = excluded.bot').bind(s.email, b, now()).run();
+  return { ok: true, bot: b };
+}
 async function colorApi(req, env, s) {
   if (s.sync || req.method !== 'POST') throw new HttpError(405, 'Not allowed.');
   const c = String((parse(await req.text()) || {}).color || '').toLowerCase();
@@ -369,7 +395,7 @@ async function colorApi(req, env, s) {
   await env.DB.prepare('INSERT INTO panel_profiles (email, color, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET color = excluded.color, updated_at = excluded.updated_at').bind(s.email, c, now()).run();
   return { ok: true, color: c };
 }
-const userOut = s => ({ email: s.email, name: s.name, picture: s.picture, color: s.color, soundcloud: s.soundcloud || '', owner: s.owner, mail: !!(s.owner || s.mail), push: !!(s.owner || s.push), role: s.role, perms: s.perms });
+const userOut = s => ({ email: s.email, name: s.name, picture: s.picture, color: s.color, bot: s.bot || '', soundcloud: s.soundcloud || '', owner: s.owner, mail: !!(s.owner || s.mail), push: !!(s.owner || s.push), role: s.role, perms: s.perms });
 
 /* ---------------- Datos y archivos de la web ---------------- */
 async function readData(env) {
@@ -862,14 +888,14 @@ async function api(req, env, p, ctx) {
   }
   if (p === '/api/auth/me' && req.method === 'GET') return json({ user: { ...userOut(s), formsCount: await formsCount(env, s) }, sections: await sections(env) });
   if (p === '/api/auth/logout' && req.method === 'POST') {
-    if (!s.sync) await env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(s.hash).run();
+    if (!s.sync) await env.DB.batch([env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(s.hash), env.DB.prepare('DELETE FROM panel_presence WHERE email = ?').bind(s.email)]);
     return json({ ok: true });
   }
   // ¿ha cambiado algo? (el panel lo pregunta cada pocos segundos: versión de la web, historial y equipo)
   if (p === '/api/live' && req.method === 'GET') {
     const DB = env.DB;
     // una sola pregunta para todo: el panel solo pide lo demás (contratos…) cuando cambia su huella
-    const [v, a, m, c, un, rp] = await Promise.all([
+    const [v, a, m, c, un, rp, on] = await Promise.all([
       DB.prepare("SELECT v FROM site_meta WHERE k = 'version'").first(),
       DB.prepare('SELECT MAX(id) id FROM panel_audit').first(),
       DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(added_at, 0)) a, GROUP_CONCAT(COALESCE(perms, '') || COALESCE(forms, '') || COALESCE(color, '') || COALESCE(label, ''), ',') r FROM panel_members").first(),
@@ -879,9 +905,12 @@ async function api(req, env, p, ctx) {
       // huella de las contestaciones (accept/reject/feedback) y Release Forms enviados: cambia cuando alguien del equipo
       // contesta una demo, para que los demás lo vean sin recargar (las respuestas nuevas ya van por «unseen»)
       DB.prepare("SELECT (SELECT COUNT(*) || '|' || COALESCE(MAX(id), 0) || '|' || COALESCE(MAX(at), 0) FROM form_replies) || '|' || (SELECT COUNT(*) || '|' || COALESCE(MAX(at), 0) FROM demo_rf_sent) AS f").first().catch(() => null),
+      s.sync ? null : online(env, s, ['w', 'i', 'z'].includes(url.searchParams.get('st')) ? url.searchParams.get('st') : 'i').catch(() => null),   // quién está conectado
     ]);
-    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un, rep: rp?.f || '' });
+    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un, rep: rp?.f || '', online: on });
   }
+  // cierra el panel: su bicho se va ya (si lo tiene abierto en otro sitio, vuelve solo en unos segundos)
+  if (p === '/api/live/bye' && req.method === 'POST') { if (!s.sync) await env.DB.prepare('DELETE FROM panel_presence WHERE email = ?').bind(s.email).run(); return json({ ok: true }); }
   if (p === '/api/data' && req.method === 'GET') {
     if (!s.sync && !anyCan(s, 'view')) throw new HttpError(403, 'You have no sections yet.');
     // la sincronización con SoundCloud recibe también los números de release del Calendar (los de verdad)
@@ -891,6 +920,7 @@ async function api(req, env, p, ctx) {
   if (p === '/api/publish' && req.method === 'POST') return publish(req, env, s);
   if (p === '/api/me/avatar') return json(await avatarApi(req, env, s));
   if (p === '/api/me/color') return json(await colorApi(req, env, s));
+  if (p === '/api/me/bot') return json(await botApi(req, env, s));
   if (p === '/api/stats' && req.method === 'GET') return json(await statsApi(env, ctx));   // plays y seguidores públicos (Home)
   if (p === '/api/visits' && req.method === 'GET') return json(await visitStats(env, url.searchParams.get('tz')));   // visitas de la web (Home)   // plays y seguidores públicos (Home)
   if (p === '/api/me/soundcloud' && req.method === 'POST') {

@@ -394,7 +394,7 @@
   const emptyRepo = () => ({ head: '', treeSha: '', files: new Map(), truncated: false, releases: [], mixtapes: [], playlists: [], ignore: [] });
   function useSession(res) {
     auth = { token: res.token || auth?.token, user: res.user, sections: res.sections };
-    checkUnseen();
+    checkUnseen(); setTimeout(checkLive, 1200);   // (los bichos del equipo, sin esperar a la primera vuelta)
     if (auth.user?.mail) setTimeout(() => { if (!mail.list && !mail.loading) loadMail(); }, 0);   // Mail ya cargado al pulsarlo   // el aviso de respuestas nuevas se pide ya, a la vez que se carga el resto
   }
   async function login(cred) {
@@ -422,7 +422,7 @@
     try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* nada */ }
     preview = null;
     $('#m-composer')?.remove();   // (la ventana de redactar de Mail no se queda abierta)
-    clearAuth(); auth = null; repo = null; editing = null; setDirtyBase(null); teamData = null; teamErr = '';
+    clearAuth(); auth = null; repo = null; online = []; showBots(); editing = null; setDirtyBase(null); teamData = null; teamErr = '';
     watchId++; deploy();
     loginView(message);
   }
@@ -786,7 +786,7 @@
   const SWATCHES = ['#ffffff', '#ff5a5f', '#ff9f1c', '#ffd23f', '#3ddc84', '#2ec4b6', '#4fc3f7', '#5b7cfa', '#b388ff', '#ff6ec7'];
   function meSheet() {
     const u = auth.user, col = u.color || '#ffffff', nm = u.name || u.email.split('@')[0];
-    return sheet(`
+    const d = sheet(`
       <div class="me-form">
         <div class="sheet-head"><h2>Your profile</h2><button type="button" class="ic" data-act="sheet-close" aria-label="Close">✕</button></div>
         <div class="me-top">${avatar(u.picture, nm, col).replace('class="av"', 'class="av xl"')}
@@ -798,13 +798,25 @@
         <p class="mini">Your colour</p>
         <div class="swatches">${SWATCHES.map(c => `<button type="button" class="sw${c === col ? ' on' : ''}" data-act="me-color" data-c="${c}" style="--c:${c}" aria-label="${c}"></button>`).join('')}
           <label class="sw custom${SWATCHES.includes(col) ? '' : ' on'}" style="--c:${esc(col)}" title="Custom colour"><input type="color" id="me-color" value="${esc(col)}"><span>+</span></label></div>
-        <p class="info sm-txt">Your name shows in this colour in the team and the history.</p>
+        <p class="info sm-txt">Your name and your creature show in this colour.</p>
+        <p class="mini">Your creature</p>
+        <div class="bot-pick">${(window.HZBots?.kinds || []).map(([k, n]) => `<button type="button" class="bp${k === myBot() ? ' on' : ''}" data-act="me-bot" data-b="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === myBot()}"><canvas></canvas></button>`).join('')}</div>
+        <p class="info sm-txt">The team sees it walking below while you’re online.</p>
       </div>`);
+    d.querySelectorAll('.bp').forEach(b => HZBots.icon(b.firstChild, b.dataset.b, u.color));
+    return d;
+  }
+  const myBot = () => auth.user.bot || online.find(o => o.me)?.bot || '';
+  async function setMyBot(b) {
+    $$('#sheet .bp').forEach(x => { const on = x.dataset.b === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    const was = auth.user.bot; auth.user.bot = b; showBots();
+    try { await api('POST', '/api/me/bot', { bot: b }); saveMe({ bot: b }); toast('Creature saved'); }
+    catch (e) { auth.user.bot = was; showBots(); toast(e.message); }
   }
   async function setMyColor(c) {
     try {
       const r = await api('POST', '/api/me/color', { color: c });
-      auth.user.color = r.color; saveMe({ color: r.color });
+      auth.user.color = r.color; saveMe({ color: r.color }); showBots();
       teamData = null; render(); meSheet(); toast('Colour saved');
     } catch (e) { toast(e.message); }
   }
@@ -2191,6 +2203,7 @@
       }
       case 'me': meSheet(); break;
       case 'me-color': setMyColor(t.dataset.c); break;
+      case 'me-bot': setMyBot(t.dataset.b); break;
       case 'me-nophoto': try { await authFetch('/api/me/avatar', { method: 'DELETE' }); auth.user.picture = ''; saveMe({ picture: '' }); teamData = null; render(); meSheet(); } catch (err) { toast(err.message); } break;
       case 'add-member': memberSheet(null); break;
       case 'edit-member': { const m = teamData.members.find(x => x.email === t.closest('[data-email]').dataset.email); if (m) memberSheet(m); break; }
@@ -2458,11 +2471,24 @@
   // «done»: la última huella que SÍ se ha puesto al día. Si en ese momento no se podía (estabas editando, ocupado…),
   // se queda pendiente y se hace en la siguiente vuelta (antes se perdía hasta el siguiente cambio)
   let live = null, done = null, liveBusy = false;
+  // bichos del equipo conectado (admin/bots.js): cada uno dice si está trabajando (w), tranquilo (i) o dormido (z: con la
+  // pestaña de fondo o 5 min sin tocar nada). El tuyo cambia al momento
+  let online = [], actAt = Date.now(), mySt = 'w';
+  const myState = () => document.hidden || Date.now() - actAt > 5 * 60e3 ? 'z' : Date.now() - actAt > 60e3 ? 'i' : 'w';
+  function showBots() {
+    if (!window.HZBots) return;
+    mySt = myState();
+    HZBots.set(auth ? online.map(o => o.me ? { ...o, st: mySt, color: auth.user.color || '', bot: auth.user.bot || o.bot } : o) : []);
+  }
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, () => { actAt = Date.now(); if (mySt !== 'w' && auth && !document.hidden) showBots(); }, { passive: true, capture: true });
+  setInterval(() => { if (auth && online.length && !document.hidden && myState() !== mySt) showBots(); }, 5e3);
+  addEventListener('pagehide', () => { if (auth) api('POST', '/api/live/bye', null, true).catch(() => {}); });
   async function checkLive() {
     if (!auth || liveBusy) return;
     liveBusy = true;
     try {
-      const t0 = Date.now(), r = await api('GET', '/api/live'); live = r;
+      const t0 = Date.now(), r = await api('GET', '/api/live?st=' + myState()); live = r;
+      if (r.online) { online = r.online; showBots(); }
       // si mientras tanto marcaste o borraste algo aquí, ese dato ya es viejo (sacaría un rojo de un momento): se ignora
       if (r.unseen && t0 > unseenAt) checkUnseen(r.unseen);
       if (!done) { done = { ...r }; return; }

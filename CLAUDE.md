@@ -12,6 +12,8 @@ Responder siempre en español. Web + panel en un Cloudflare Worker (`horizon-web
 - Web pública: `index.html` (portada), `catalogue.html`, `release.html`, `download.html` (gates), `stream.html`, `form.html`, `sign.html`+`sign.js` (firma de contratos), `404.html`, `privacy.html`.
 - Panel: `/admin` (owners, secreto `OWNER_EMAILS`) y `/team` (equipo, por roles) comparten `admin/admin.js`, `admin/admin.css`, `admin/stream.js|css`.
 - Servidor `worker/`: `index.js` (rutas `/api/*`, sesiones, roles, `SECTIONS`, datos de la web), y un módulo por sección: `forms.js`, `contracts.js`+`contract-mail.js`+`gdocs.js`, `calendar.js`, `chain.js` (Gates/download gates), `stream.js`, `tracks.js`, `mail.js`+`inbound.js`+`release-mails.js`, `visits.js`+`stats.js`. Cada módulo crea sus tablas con `CREATE TABLE IF NOT EXISTS` (constante `*_SCHEMA`).
+- Velocidad de la web: el Worker mete los datos en el HTML (`servePage` → `window.HZ_BOOT`); portadas ligeras `assets/s-*` y `m-*` (`scripts/web-covers.mjs`), iconos `assets/icons.*` (`scripts/web-icons.mjs`), fondo de la portada `hero-fx.js`. Los .js públicos se guardan 30 días: al cambiarlos, subir su `?v=`.
+- `send-wave.js`: ola al enviar una demo. `admin/bots.js`: bichos del equipo conectado (tabla `panel_presence`, van en `/api/live`; se eligen en el perfil).
 - Datos de la web (`releases.json`, `mixtapes.json`, `playlists.json`, `sync-ignore.json`) viven en D1; los archivos del repo son solo backup.
 - Sync SoundCloud/YouTube: `.github/workflows/soundcloud-sync.yml` → `scripts/sync-soundcloud.mjs` + `scripts/cloud-sync.mjs`.
 - No se publican (`.assetsignore`): `worker/`, `scripts/`, `private/`, `propuestas/`, `*.md`, los JSON de datos.

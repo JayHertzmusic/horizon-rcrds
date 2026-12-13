@@ -2548,11 +2548,13 @@ html.vt-nav::view-transition-new(root) { animation: hzNavIn .34s cubic-bezier(.2
 .pn-foot { margin: 12px 0 0; }
 .pn .switch input:checked + span::after { background: #0b0b0c; }
 
-/* Bichos del equipo conectado (admin/bots.js): pasean por abajo, por encima de todo menos las ventanas; los clics los atraviesan */
+/* Bichos del equipo conectado (admin/bots.js): pasean por abajo, por encima de todo menos las ventanas; se agarran y se lanzan, y un clic pasa a lo de debajo */
 #hz-bots { position: fixed; inset: auto 0 0; height: 0; z-index: 25; pointer-events: none; }
 .hzb { position: absolute; left: 0; bottom: env(safe-area-inset-bottom, 0); will-change: transform; }
 .hzb canvas { display: block; }
-.hzb span { position: absolute; left: 50%; bottom: 74%; transform: translate(-50%, 5px); padding: 3px 8px; border-radius: 999px; background: #17171a; border: 1px solid rgba(255, 255, 255, .12); color: var(--c); font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; opacity: 0; transition: opacity .22s, transform .22s; }
+.hzb i { position: absolute; left: 50%; bottom: 0; width: 40px; height: 42px; margin-left: -20px; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+.hzb span { position: absolute; left: 50%; bottom: 66%; transform: translate(-50%, 5px); padding: 3px 8px; border-radius: 999px; background: #17171a; border: 1px solid rgba(255, 255, 255, .12); color: var(--c); font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; opacity: 0; transition: opacity .22s, transform .22s; }
 .hzb span.on { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 900px) { .hzb span { font-size: 10px; padding: 2px 7px; } }
 @media (pointer: coarse) { body:has(:is(input:not([type=checkbox], [type=radio], [type=color], [type=file]), textarea, [contenteditable=true]):focus) #hz-bots { display: none; } }   /* con el teclado abierto no estorban */

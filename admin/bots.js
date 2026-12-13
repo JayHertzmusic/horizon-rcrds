@@ -1,5 +1,5 @@
 /* Bichos del equipo: quien está conectado al panel sale abajo en la pantalla como un peluche pequeño de su color que
-   pasea, mira, salta y se duerme. Dibujados aquí (canvas, sin librerías): el cuerpo con su pelo se pinta una vez por
+   pasea, mira, salta y se duerme. Se pueden agarrar y soltar (o lanzar): caen y rebotan. Dibujados aquí (canvas, sin librerías): el cuerpo con su pelo se pinta una vez por
    bicho y color; luego solo se mueve y se le dibujan los ojos.
    HZBots.set([{ id, name, color, bot, st: 'w' trabajando | 'i' tranquilo | 'z' dormido }])  ·  HZBots.icon(canvas, bicho, color) */
 (function () {
@@ -106,7 +106,7 @@
 
   /* ---------- la pantalla ---------- */
   var layer = null, bots = [], timer = 0, last = 0, mx = -1, my = -1, calm = matchMedia('(prefers-reduced-motion: reduce)');
-  function size() { return innerWidth < 901 ? 32 : 44; }
+  function size() { return innerWidth < 901 ? 26 : 35; }
   function lo() { return (innerWidth < 901 ? 4 : 244) + size() * .6; }
   function hi() { return innerWidth - (innerWidth < 901 ? 4 : 22) - size() * .6; }
   function free(b, x) { return bots.every(function (o) { return o === b || o.gone || Math.abs((o.tx == null ? o.x : o.tx) - x) > size() * 1.25; }); }
@@ -121,9 +121,46 @@
     b.x = clamp(b.x, lo(), Math.max(lo(), hi())); if (b.tx != null) b.tx = clamp(b.tx, lo(), Math.max(lo(), hi()));
   }
   function add(p) {
-    var el = document.createElement('div'); el.className = 'hzb'; el.innerHTML = '<canvas></canvas><span></span>'; layer.appendChild(el);
-    var b = { id: p.id, el: el, c: el.firstChild, t: el.lastChild, x: 0, tx: null, y: 0, vy: 0, sq: 0, vs: 0, ph: 0, yaw: 0, ty: 0, pit: 0, tp: 0, eye: 1, blink: rnd(1, 4), wait: rnd(1.5, 4), grow: calm.matches ? 1 : 0, tag: 4.5, z: rnd(0, 3) };
-    b.g = b.c.getContext('2d'); bots.push(b); b.x = spot(b) || rnd(lo(), hi()); fit(b); return b;
+    var el = document.createElement('div'); el.className = 'hzb'; el.innerHTML = '<canvas></canvas><span></span><i></i>'; layer.appendChild(el);
+    var b = { id: p.id, el: el, c: el.firstChild, t: el.children[1], x: 0, up: 0, vx: 0, vu: 0, tilt: 0, tx: null, y: 0, vy: 0, sq: 0, vs: 0, ph: 0, yaw: 0, ty: 0, pit: 0, tp: 0, eye: 1, blink: rnd(1, 4), wait: rnd(1.5, 4), grow: calm.matches ? 1 : 0, tag: 4.5, z: rnd(0, 3) };
+    b.g = b.c.getContext('2d'); grab(b, el.lastChild); bots.push(b); b.x = spot(b) || rnd(lo(), hi()); fit(b); return b;
+  }
+  /* agarrarlo: sigue al ratón o al dedo colgando; al soltarlo cae con el impulso que llevaba. Un clic sin moverlo pasa a lo que haya debajo */
+  function grab(b, hit) {
+    var d = null;
+    hit.addEventListener('pointerdown', function (e) {
+      if (e.button || b.gone) return;
+      e.preventDefault(); try { hit.setPointerCapture(e.pointerId); } catch (x) { /* nada */ }
+      d = { id: e.pointerId, x: e.clientX, y: e.clientY, bx: b.x, bu: b.up + b.y, px: e.clientX, py: e.clientY, t: e.timeStamp, vx: 0, vy: 0, on: false };
+    });
+    hit.addEventListener('pointermove', function (e) {
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.on) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+        d.on = b.drag = true; b.tx = null; b.up = d.bu; b.y = b.vy = 0; b.vs = -3; b.el.style.zIndex = 2; document.documentElement.classList.add('hzb-drag');
+      }
+      var dt = Math.max(1, e.timeStamp - d.t) / 1000, k = Math.min(1, dt * 18);   // velocidad suavizada, para lanzarlo
+      d.vx += ((e.clientX - d.px) / dt - d.vx) * k; d.vy += ((e.clientY - d.py) / dt - d.vy) * k; d.px = e.clientX; d.py = e.clientY; d.t = e.timeStamp;
+      b.x = clamp(d.bx + e.clientX - d.x, b.s / 2, innerWidth - b.s / 2); b.up = clamp(d.bu + d.y - e.clientY, 0, innerHeight - b.s); b.vx = d.vx;
+      wake();
+    });
+    function end(e) {
+      if (!d || e.pointerId !== d.id) return;
+      var was = d; d = null;
+      if (was.on) {
+        var held = e.timeStamp - was.t > 90;   // se quedó quieto antes de soltar: cae recto
+        b.drag = false; b.el.style.zIndex = ''; document.documentElement.classList.remove('hzb-drag');
+        b.vx = held ? 0 : clamp(was.vx, -2200, 2200); b.vu = held ? 0 : clamp(-was.vy, -1800, 1800); b.wait = 15;   // (se queda un rato donde lo dejas)
+        if (calm.matches) b.up = b.vx = b.vu = 0;
+        wake();
+      } else if (e.type === 'pointerup') {
+        if (e.pointerType !== 'mouse') { b.tag = 2.2; if (b.st !== 'z') jump(b, b.s * 5); }
+        hit.style.pointerEvents = 'none'; var u = document.elementFromPoint(e.clientX, e.clientY); hit.style.pointerEvents = '';
+        if (u && !u.closest('#hz-bots')) { var f = u.closest('input, textarea, select, button, a, [tabindex]'); if (f) f.focus({ preventScroll: true }); if (u.click) u.click(); else u.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+      }
+    }
+    hit.addEventListener('pointerup', end); hit.addEventListener('pointercancel', end);
+    hit.addEventListener('click', function (e) { if (e.isTrusted) e.stopPropagation(); });
   }
   function set(list) {
     list = (list || []).slice(0, 24);
@@ -143,17 +180,25 @@
   function wake() { if (!timer && bots.length && !document.hidden) { last = performance.now(); timer = setTimeout(frame, 0); } }
   function jump(b, v) { if (b.y <= 0 && !calm.matches) { b.vy = v; b.vs = -2.5; } }
   function step(b, dt) {
-    var s = b.s, asleep = b.st === 'z' && b.tx == null, work = b.st === 'w', still = calm.matches;
+    var s = b.s, air = b.drag || b.up > 0 || b.vu > 0, asleep = b.st === 'z' && b.tx == null && !air, work = b.st === 'w', still = calm.matches;
     b.grow = clamp(b.grow + (b.gone ? -4 : 2.6) * dt, 0, 1);
     if (still && b.gone) b.grow = 0;
-    // ratón encima (no tapa nada: los clics pasan): dice quién es y da un saltito
-    var over = mx >= 0 && Math.abs(mx - b.x) < s * .62 && my > innerHeight - s * 1.35;
-    if (over && !b.over && !asleep) jump(b, s * 5.2);
-    b.over = over; if (over) b.tag = Math.max(b.tag, .25); b.tag -= dt;
+    // ratón encima: dice quién es y se para, para poder agarrarlo
+    var over = b.drag || mx >= 0 && Math.abs(mx - b.x) < s * .7 && Math.abs(innerHeight - b.up - s * .55 - my) < s * .75;
+    if (over) { b.tag = Math.max(b.tag, .25); if (b.tx != null) { b.tx = null; b.vs += .9; if (b.y > 0) b.vy = -.01; } b.wait = Math.max(b.wait, .8); } b.tag -= dt;
     b.t.classList.toggle('on', b.tag > 0 && !b.gone);
     if (still) return;
+    if (b.drag) {   // colgando: se inclina hacia donde va y se estira un poco
+      b.vx *= Math.pow(.02, dt); b.ty = clamp(b.vx / 500, -1, 1); b.tp = -.4; b.vs -= 12 * dt;
+    } else if (b.up > 0 || b.vu > 0) {   // cae (o vuela) y rebota
+      b.vu -= 2600 * dt; b.up += b.vu * dt; b.x += b.vx * dt; b.ty = clamp(b.vx / 500, -1, 1); b.tp = b.vu < 0 ? .7 : -.6;
+      if (b.x < s / 2 || b.x > innerWidth - s / 2) { b.x = clamp(b.x, s / 2, innerWidth - s / 2); b.vx *= -.6; }
+      if (b.up > innerHeight - s) { b.up = innerHeight - s; b.vu = -Math.abs(b.vu) * .3; }
+      if (b.up <= 0) { b.up = 0; b.vs += clamp(-b.vu / 260, 1, 6); b.vu = -b.vu > 260 ? -b.vu * .42 : 0; b.vx *= b.vu ? .6 : 0; }
+    }
+    b.tilt += ((air ? clamp(b.vx / 1600, -.5, .5) : 0) - b.tilt) * Math.min(1, dt * 10);
     // pasea a saltitos hasta su sitio
-    if (b.tx != null) {
+    if (air) { /* nada más */ } else if (b.tx != null) {
       var dir = b.tx > b.x ? 1 : -1; b.ty = dir * .85; b.tp = .1;
       b.ph += dt * (work ? 9.5 : 7); var up = Math.sin(b.ph), was = b.y; b.x += dir * dt * s * (work ? 1.5 : 1) * (.45 + Math.abs(up));
       b.y = Math.abs(up) * s * (work ? .2 : .13); if (was > b.y && b.y < s * .03) b.vs += .9;
@@ -161,11 +206,11 @@
     } else if (b.vy || b.y > 0) {
       b.vy -= s * 26 * dt; b.y += b.vy * dt; if (b.y <= 0) { b.y = 0; b.vy = 0; b.vs += 3.4; }
     }
-    if (b.tx == null && !asleep) {
+    if (b.tx == null && !asleep && !air) {
       b.wait -= dt;
       if (b.wait <= 0) {
         var r = Math.random(); b.wait = rnd(1.2, work ? 3.2 : 6);
-        if (r < (work ? .5 : .3)) { var to = spot(b, s * (work ? 7 : 4)); if (to != null) { b.tx = to; b.ph = 0; b.y = 0; b.vy = 0; } }
+        if (r < (work ? .5 : .3)) { var to = b.x < lo() || b.x > hi() ? spot(b) : spot(b, s * (work ? 7 : 4)); if (to != null) { b.tx = to; b.ph = 0; b.y = 0; b.vy = 0; } }
         else if (r < (work ? .68 : .38)) jump(b, s * rnd(3.6, 5));
         else { b.ty = rnd(-1, 1); b.tp = rnd(-.8, .8); }
       }
@@ -179,38 +224,37 @@
     b.z += dt;
   }
   function paint(b) {
-    var g = b.g, s = b.s, r = s / 2, gx = b.w / 2, gy = b.h - s * .12, gr = b.grow, asleep = b.st === 'z' && b.tx == null, e = b.grow < 1 ? gr * (1 + Math.sin(gr * PI) * .25) : 1;
+    var g = b.g, s = b.s, r = s / 2, gx = b.w / 2, gy = b.h - s * .12, gr = b.grow, asleep = b.st === 'z' && b.tx == null && !b.drag && !(b.up > 0), e = b.grow < 1 ? gr * (1 + Math.sin(gr * PI) * .25) : 1;
     g.setTransform(b.dp, 0, 0, b.dp, 0, 0); g.clearRect(0, 0, b.w, b.h);
-    g.fillStyle = 'rgba(0,0,0,' + (.34 * gr * (1 - clamp(b.y / s, 0, .7))).toFixed(3) + ')'; g.beginPath(); g.ellipse(gx, gy, r * .72 * e, r * .13 * e, 0, 0, 2 * PI); g.fill();
+    g.fillStyle = 'rgba(0,0,0,' + (.34 * gr * (1 - clamp(b.y / s, 0, .7)) * (1 - clamp(b.up / s, 0, 1))).toFixed(3) + ')'; g.beginPath(); g.ellipse(gx, gy, r * .72 * e, r * .13 * e, 0, 0, 2 * PI); g.fill();
     var br = asleep && !calm.matches ? .05 + Math.sin(b.z * 1.7) * .03 : 0;
-    if (e > .02) draw(g, b.b, gx, gy - b.y, r * e, { yaw: calm.matches ? 0 : b.yaw, pit: b.pit, sq: b.sq + br, eye: calm.matches ? (asleep ? 0 : 1) : b.eye, tilt: b.tx != null ? b.yaw * .07 : 0 });
+    if (e > .02) draw(g, b.b, gx, gy - b.y, r * e, { yaw: calm.matches ? 0 : b.yaw, pit: b.pit, sq: b.sq + br, eye: calm.matches ? (asleep ? 0 : 1) : b.eye, tilt: b.tilt + (b.tx != null ? b.yaw * .07 : 0) });
     if (asleep && gr === 1) for (var i = 0; i < 2; i++) {   // las «z» que suben
       var q = calm.matches ? .4 : (b.z * .32 + i * .5) % 1, a = Math.sin(q * PI) * .85, w = s * (.05 + q * .05), zx = gx + r * (.62 + q * .42) + Math.sin(q * 7) * 1.2, zy = gy - s * (.82 + q * .5);
       g.strokeStyle = b.t.style.getPropertyValue('--c'); g.globalAlpha = a; g.lineWidth = Math.max(1, s * .035); g.lineCap = g.lineJoin = 'round';
       g.beginPath(); g.moveTo(zx - w, zy - w); g.lineTo(zx + w, zy - w); g.lineTo(zx - w, zy + w); g.lineTo(zx + w, zy + w); g.stroke(); g.globalAlpha = 1;
     }
-    b.el.style.transform = 'translate3d(' + (b.x - b.w / 2).toFixed(1) + 'px,0,0)';
+    b.el.style.transform = 'translate3d(' + (b.x - b.w / 2).toFixed(1) + 'px,' + (-b.up).toFixed(1) + 'px,0)';
     if (b.tag > -.3) { var tw = b.t.offsetWidth / 2, dx = clamp(b.x, (innerWidth < 901 ? 6 : 240) + tw, innerWidth - 8 - tw) - b.x; b.t.style.marginLeft = dx.toFixed(1) + 'px'; }
   }
   function frame() {
     timer = 0; if (document.hidden) return;
-    var now = performance.now(), dt = Math.min(.05, (now - last) / 1000), quiet = true; last = now;
+    var now = performance.now(), dt = Math.min(.05, (now - last) / 1000), quiet = true, fast = false; last = now;
     bots = bots.filter(function (b) {
       if (b.s !== size()) fit(b);
       step(b, dt); paint(b);
       if (b.gone && b.grow <= 0) { b.el.remove(); return false; }
+      if (b.drag || b.up > 0) { fast = true; quiet = false; }
       if (b.st !== 'z' || b.tx != null || b.grow < 1 || b.tag > 0 || b.eye > 0 || b.y > 0) quiet = false;
       return true;
     });
-    if (bots.length) timer = setTimeout(function () { requestAnimationFrame(frame); }, calm.matches ? 250 : quiet ? 70 : 18);   // ~30 imágenes por segundo; todos dormidos, ~12
+    if (bots.length && fast) { timer = 1; requestAnimationFrame(frame); }   // (en la mano o cayendo, a toda velocidad)
+    else if (bots.length) timer = setTimeout(function () { requestAnimationFrame(frame); }, calm.matches ? 250 : quiet ? 70 : 18);   // ~30 imágenes por segundo; todos dormidos, ~12
   }
   addEventListener('resize', function () { bots.forEach(fit); wake(); });
   document.addEventListener('visibilitychange', wake);
   document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; }, { passive: true });
   document.documentElement.addEventListener('mouseleave', function () { mx = my = -1; });
-  document.addEventListener('touchstart', function (e) {   // móvil: al tocar uno, dice quién es
-    var t = e.touches[0]; bots.forEach(function (b) { if (t && Math.abs(t.clientX - b.x) < b.s * .75 && t.clientY > innerHeight - b.s * 1.5) { b.tag = 2.2; if (b.st !== 'z') jump(b, b.s * 5); } });
-  }, { passive: true });
 
   window.HZBots = { set: set, icon: icon, kinds: IDS.map(function (k) { return [k, KINDS[k].n]; }), color: function (k) { return (KINDS[k] || KINDS.clover).c; } };
 })();

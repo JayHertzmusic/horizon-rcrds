@@ -1,0 +1,6 @@
+/* generado por scripts/web-icons.mjs (Font Awesome Free 6.5, CC BY 4.0): no editar a mano */
+.fa-solid,.fa-brands{display:inline-block;font-style:normal;line-height:1}
+.fa-solid::before,.fa-brands::before{content:"";display:block;height:1em;width:var(--iw);background:currentColor;-webkit-mask:url(icons.webp?v=11230) var(--ix) 0/19.0938em 1em no-repeat;mask:url(icons.webp?v=11230) var(--ix) 0/19.0938em 1em no-repeat}
+.fa-solid,.fa-brands{vertical-align:-.125em}
+.fa-spin{animation:fa-spin 2s linear infinite}@keyframes fa-spin{to{transform:rotate(360deg)}}
+.fa-arrow-left{--iw:0.875em;--ix:-0em}.fa-arrow-right{--iw:0.875em;--ix:-0.9583em}.fa-arrow-up-right-from-square{--iw:1em;--ix:-1.9167em}.fa-cart-shopping{--iw:1.125em;--ix:-3em}.fa-circle-notch{--iw:1em;--ix:-4.2083em}.fa-link{--iw:1.25em;--ix:-5.2917em}.fa-magnifying-glass{--iw:1em;--ix:-6.625em}.fa-paper-plane{--iw:1em;--ix:-7.7083em}.fa-pause{--iw:0.625em;--ix:-8.7917em}.fa-play{--iw:0.75em;--ix:-9.5em}.fa-share-nodes{--iw:0.875em;--ix:-10.3333em}.fa-shield-halved{--iw:1em;--ix:-11.2917em}.fa-wave-square{--iw:1.25em;--ix:-12.375em}.fa-apple{--iw:0.75em;--ix:-13.7083em}.fa-instagram{--iw:0.875em;--ix:-14.5417em}.fa-soundcloud{--iw:1.25em;--ix:-15.5em}.fa-spotify{--iw:0.9688em;--ix:-16.8333em}.fa-youtube{--iw:1.125em;--ix:-17.8854em}

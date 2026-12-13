@@ -33,7 +33,7 @@
   <meta name="description" content="Listen on Spotify, SoundCloud and every platform. Released by HORIZON RCRDS." />
   <link rel="icon" type="image/png" href="./assets/favicon_icon.png" />
 
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'"/><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/></noscript>
+  <link rel="stylesheet" href="/assets/icons.css?v=1"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bebasneue/v16/JTUSjIg69CK48gW7PXoo9Wlhyw.woff2"/>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/barlow/v13/7cHqv4kjgoGqM7E30-8s51os.woff2"/>
@@ -326,8 +326,8 @@
   <style>html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth iframe{pointer-events:none}</style>
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
   <script src="./assets/smooth-scroll.js?v=2" defer></script>
-  <script src="./hero-fx.js?v=1" defer></script>
-  <script src="/notice.js?v=3" defer></script>
+  <script src="./hero-fx.js?v=2" defer></script>
+  <script src="/notice.js?v=4" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 </head>
 <body>
@@ -679,7 +679,7 @@ new IntersectionObserver(([e]) => e.target.classList.toggle('is-off', !e.isInter
   cover.onload = () => { cover.style.opacity = '1'; };
   cover.alt = `${r.title} cover`;
   cover.fetchPriority = 'high';   /* the cover is the first thing that must arrive */
-  setBigCover(cover, r.image, '(max-width: 640px) 210px, min(600px, calc(100vh - 240px))');
+  setBigCover(cover, r.image, '(max-width: 640px) 180px, min(600px, calc(100vh - 240px))');
   const fx = () => window.HZFx && HZFx.start({ rgb: rgbStr(color), cover: smallCover(r.image) });   /* hero-fx.js */
   if (window.HZFx) fx(); else addEventListener('DOMContentLoaded', fx, { once: true });
 

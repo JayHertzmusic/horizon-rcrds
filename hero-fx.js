@@ -80,7 +80,7 @@
     var m = x.createRadialGradient(256, 256, 0, 256, 256, 256); m.addColorStop(.2, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = m; x.fillRect(0, 0, 512, 512);
     c.className = 'hfx-rays'; c.setAttribute('aria-hidden', 'true');
-    stage.prepend(blur(c, 2.2));
+    stage.prepend(c);
   }
 
   /* todo lo que flota, en un solo lienzo */

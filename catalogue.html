@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://w.soundcloud.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://soundcloud.com; frame-src https://open.spotify.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com">
   <link rel="icon" type="image/png" href="./assets/favicon_icon.png" />
   <title>Full Catalogue — HORIZON RCRDS</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'"/><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/></noscript>
+  <link rel="stylesheet" href="/assets/icons.css?v=1"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bebasneue/v16/JTUSjIg69CK48gW7PXoo9Wlhyw.woff2"/>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/barlow/v13/7cHqv4kjgoGqM7E30-8s51os.woff2"/>
@@ -297,7 +297,7 @@
   <style>html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth iframe{pointer-events:none}</style>
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
   <script src="./assets/smooth-scroll.js?v=2" defer></script>
-  <script src="/notice.js?v=3" defer></script>
+  <script src="/notice.js?v=4" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 </head>
 <body>
@@ -449,7 +449,7 @@ function buildCatCard(r, idx) {
   card.innerHTML = `
     <div class="cat-cover">
       <div class="cat-cover-fallback">${artist || title}</div>
-      ${imgSrc ? `<img ${coverAttrs(r.image, '(max-width: 639px) 45vw, 220px')} alt="${title} cover" loading="lazy" decoding="async" />` : ''}
+      ${imgSrc ? `<img ${coverAttrs(r.image, '(max-width: 639px) 42vw, 220px')} alt="${title} cover" loading="lazy" decoding="async" />` : ''}
       <div class="cat-overlay">
         <div class="cat-overlay-icon"><i class="fa-solid fa-play" style="margin-left:2px;"></i></div>
       </div>

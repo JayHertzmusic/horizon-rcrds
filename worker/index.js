@@ -444,7 +444,8 @@ const BOOT_PAGES = { '/': 'home', '/catalogue': 'catalogue', '/release': 'releas
 const ownFile = f => typeof f === 'string' && /^[\w-][\w.-]{0,70}$/.test(f);
 const coverSet = f => `/assets/s-${f}.webp 320w, /assets/m-${f}.webp 640w, /assets/${f} 1000w`;
 // (los mismos «sizes» que la portada grande en index.html y release.html: si no coinciden, se bajaría dos veces)
-const HERO_SIZES = { home: '(max-width: 640px) 210px, min(620px, max(350px, calc((100vh - 170px) * .8)))', release: '(max-width: 640px) 210px, min(600px, calc(100vh - 240px))' };
+const HERO_SIZES = { home: '(max-width: 640px) 180px, min(620px, max(350px, calc((100vh - 170px) * .8)))', release: '(max-width: 640px) 180px, min(600px, calc(100vh - 240px))' };
+const PHONE = /iPhone|Android.+Mobile|Mobile.+Firefox/i;
 async function servePage(kind, req, env, url) {
   const plain = new Request(url, { method: 'GET' });   // (sin If-None-Match: la huella de aquí no es la del archivo)
   const [page, rows] = await Promise.all([
@@ -480,8 +481,10 @@ async function servePage(kind, req, env, url) {
   }
   const js = JSON.stringify(boot).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const head = `<script>window.HZ_BOOT=${js}</script>` +
-    (ownFile(cover) ? `<link rel="preload" as="image" fetchpriority="high" imagesrcset="${coverSet(cover)}" imagesizes="${HERO_SIZES[kind]}">` : '');
-  return new HTMLRewriter().on('meta[charset]', { element(e) { e.after(head, { html: true }); } }).transform(new Response(page.body, { headers }));
+    (!ownFile(cover) ? '' : `<link rel="preload" as="image" fetchpriority="high" ${PHONE.test(req.headers.get('User-Agent') || '')
+      ? `href="/assets/m-${cover}.webp"`   // (el móvil aún no sabe su ancho al leer esta línea y elegiría la portada grande: se le da ya elegida)
+      : `imagesrcset="${coverSet(cover)}" imagesizes="${HERO_SIZES[kind]}"`}>`);
+  return new HTMLRewriter().on('meta[name="viewport"]', { element(e) { e.after(head, { html: true }); } }).transform(new Response(page.body, { headers }));
 }
 async function serveFile(name, req, env) {
   const obj = await env.FILES.getWithMetadata('f/' + name, { type: 'arrayBuffer' });

@@ -21,6 +21,7 @@
       '.hz-nt button:hover { color: #fff; background: rgba(255, 255, 255, .1); }' +
       '#navbar, body > header { top: var(--hz-nt, 0px) !important; transition: top .45s cubic-bezier(.2, .8, .2, 1); }' +
       'body { padding-top: var(--hz-nt, 0px); transition: padding-top .45s cubic-bezier(.2, .8, .2, 1); }' +
+      'html.hz-nt-now .hz-nt, html.hz-nt-now #navbar, html.hz-nt-now body > header, html.hz-nt-now body { transition: none !important; }' +
       '@media (max-width: 640px) { .hz-nt { padding: 9px 46px 9px 16px; gap: 4px 10px; font-size: 10.5px; letter-spacing: .14em; } .hz-nt em { display: none; } }' +
       '@media (prefers-reduced-motion: reduce) { .hz-nt, #navbar, body > header, body { transition: none; } }';
     document.head.appendChild(css);
@@ -34,7 +35,10 @@
     if (!n.text) bar.querySelector('span').remove();
     document.body.appendChild(bar);
     var root = document.documentElement, fit = function () { root.style.setProperty('--hz-nt', bar.offsetHeight + 'px'); };
-    bar.getBoundingClientRect(); bar.classList.add('on'); fit();
+    if (window.HZ_BOOT) {   // viene con la página: sale ya puesto (animar el hueco recolocaba la página entera en cada fotograma)
+      root.classList.add('hz-nt-now'); bar.classList.add('on'); fit();
+      setTimeout(function () { root.classList.remove('hz-nt-now'); }, 300);
+    } else { bar.getBoundingClientRect(); bar.classList.add('on'); fit(); }
     addEventListener('resize', fit);
     bar.querySelector('button').addEventListener('click', function () {
       try { sessionStorage.setItem(KEY, String(n.v)); } catch (e) { /* nada */ }

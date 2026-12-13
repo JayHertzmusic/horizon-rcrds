@@ -867,7 +867,8 @@ export async function publicFormsApi(req, env, url, ctx) {
   try { ins = await DB.prepare('INSERT INTO form_responses (form_id, at, data, ip) VALUES (?, ?, ?, ?)').bind(f.id, now(), JSON.stringify(data), ipHash).run(); }
   catch (e) { if (link) await DB.prepare('UPDATE form_links SET used_at = NULL WHERE hash = ?').bind(link.hash).run(); throw e; }   // no se guardó: el enlace sigue valiendo
   if (link) await DB.prepare('UPDATE form_links SET response_id = ? WHERE hash = ?').bind(ins.meta.last_row_id || null, link.hash).run();
-  try { await toGoogle(env, f, data); } catch (e) { console.error('google form copy', e); }   // copia en Google Forms (si está conectado)
+  // copia en Google Forms (si está conectado): por detrás, quien lo envía no espera a Google (tardaba segundos)
+  const copy = toGoogle(env, f, data).catch(e => console.error('google form copy', e)); if (ctx) ctx.waitUntil(copy); else await copy;
   await notifyLater(env, ctx, formMessage(f, data, ins.meta.last_row_id));   // aviso al móvil de los owners
   return { ok: true };
 }

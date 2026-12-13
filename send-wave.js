@@ -1,6 +1,7 @@
-/* Ola al enviar una demo: al pulsar Send el formulario se encoge hacia el botón; cuando la demo ha llegado,
-   sube desde abajo un arco de luz ancho y suave (el centro queda fuera de la pantalla: nunca se ve un círculo), echado hacia
-   el botón, que empuja cada caja a su paso y deja detrás el «Thank you», con el color un momento en los bordes. Sin WebGL sale la ola sin color; con «reducir movimiento», nada.
+/* Ola al enviar una demo: al pulsar Send asoma ya una luz por abajo (el formulario no se mueve); cuando la demo ha llegado,
+   sube desde ahí un arco de luz ancho y suave (su centro queda fuera de la pantalla: nunca se ve un círculo), echado hacia
+   el botón, que empuja cada caja a su paso y deja detrás el «Thank you», con el color un momento en los bordes.
+   Sin WebGL sale la ola sin color; con «reducir movimiento», nada.
    const w = HZWave.pull(boton);   w.cancel()  (no se pudo enviar)   ·   w.run(() => { …poner el «Thank you»… }) */
 (function () {
   'use strict';
@@ -59,54 +60,59 @@
     pull: function (btn) {
       var main = document.querySelector('main'), root = document.getElementById('root');
       if (!main || !root || !btn || !main.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return { cancel: function () {}, run: function (swap) { swap(); } };
-      var b = btn.getBoundingClientRect(), m = main.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, t0 = performance.now();
-      main.style.transformOrigin = (x - m.left) / m.width * 100 + '% ' + (y - m.top) / m.height * 100 + '%';
-      var pulled = [{ transform: 'none' }, { transform: 'scale(.982, .965)' }];
-      var an = main.animate(pulled, { duration: 520, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' });
-      function clean() { an.cancel(); main.style.transformOrigin = ''; }
+      var b = btn.getBoundingClientRect(), x = b.left + b.width / 2, gfx = light(), t0 = performance.now(), start = 0, stop = 0, GO = 1250, END = 3000;
+      // de dónde sale el arco: muy por debajo de la pantalla, echado hacia el lado del botón
+      var ox = x * .4 + innerWidth * .3, side = Math.max(ox, innerWidth - ox), K = clamp(side * 1.05, 190, 1100), oy = innerHeight + K;
+      var W = clamp(innerHeight * .27, 170, 260), far = Math.hypot(side, oy) + W * 1.7, D = K - W, from = D, gone = [], come = [], old = null, box;
+      function swapIn(swap) {
+        var m = main.getBoundingClientRect(), cs = getComputedStyle(main), down = scrollY > 20, z = parseFloat(main.style.zoom) || 1, pad = cs.padding;
+        // lo de antes pasa a una capa fija, en el mismo sitio; debajo se pone lo nuevo
+        old = document.createElement('div'); box = document.createElement('div'); var om = main.cloneNode(false), or = root.cloneNode(false);
+        old.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden';
+        box.style.cssText = 'position:absolute;left:' + m.left + 'px;top:' + m.top + 'px;width:' + m.width + 'px;height:' + m.height + 'px';
+        om.style.cssText = 'display:block!important;margin:0!important;padding:' + pad + '!important;width:' + m.width / z + 'px!important;max-width:none!important;zoom:' + z;
+        old.inert = true; old.setAttribute('aria-hidden', 'true');
+        var ref = root.querySelector('h1') || root.firstElementChild, was = ref.getBoundingClientRect();
+        while (root.firstChild) or.appendChild(root.firstChild);
+        om.appendChild(or); box.appendChild(om); old.appendChild(box); document.body.appendChild(old);
+        swap();
+        // ni un píxel de salto al cambiar de capa
+        var at = ref.getBoundingClientRect(); box.style.left = m.left + was.left - at.left + 'px'; box.style.top = m.top + was.top - at.top + 'px';
+        // (con la página bajada, el logo de arriba aparece al pasar la ola, no encima del formulario)
+        var head = document.querySelector('header.top'), card = root.querySelector('.done');
+        if (head && down) head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 820, fill: 'backwards' });
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        gone = parts([].slice.call(or.querySelectorAll('h1, .dz-kick, .x-mode, .q, .foot')), ox, oy);
+        come = parts(card ? [card].concat([].slice.call(card.children)) : [], ox, oy);
+      }
+      function frame(now) {
+        var T = (now - t0) / 1000, B, F = 0, i, k;
+        if (!start) {   // enviando: la luz asoma por abajo y respira; si falla, se apaga
+          var up = smooth(T / .9), off = stop ? smooth((now - stop) / 350) : 0;
+          D = K - W * (1 - .66 * up) + W * .07 * up * Math.sin(T * 2.4); B = smooth(T / .35) * (1 - off); from = D;
+          if (off >= 1) { if (gfx) gfx.end(); return; }
+        } else {
+          var t = Math.max(0, now - start), q = clamp(t / GO, 0, 1);
+          D = from + (far - from) * (.4 * q + .6 * q * q * (3 - 2 * q));
+          B = 1 - smooth((q - .88) / .12); F = smooth(t / 500) * (1 - smooth((t - GO * .8) / (END - GO * .8)));
+          if (old) {
+            var r = main.getBoundingClientRect();
+            mask(old, 'radial-gradient(circle at ' + ox + 'px ' + oy + 'px,transparent ' + Math.max(0, D - W * .42) + 'px,#000 ' + (D + W * .12) + 'px)');
+            mask(main, 'radial-gradient(circle at ' + (ox - r.left) + 'px ' + (oy - r.top) + 'px,#000 ' + Math.max(0, D - W * .62) + 'px,transparent ' + Math.max(1, D - W * .12) + 'px)');
+            for (i = 0; i < gone.length; i++) push(gone[i], smooth(1 - (gone[i].d - D) / (W * 1.1)), 5);
+          }
+          for (i = 0; i < come.length; i++) { k = (D - come[i].d) / (W * 2.6); push(come[i], k < 0 ? 1 : Math.pow(1 - clamp(k, 0, 1), 2), i ? 7 : 0); }
+          if (q >= 1 && old) { old.remove(); old = null; mask(main, ''); come.forEach(function (p) { push(p, 0, 0); }); }
+          if (t >= END) { if (gfx) gfx.end(); return; }
+        }
+        if (gfx) gfx.draw({ x: ox, y: oy, D: D, W: W, T: T, B: B, F: F });
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
       return {
-        cancel: function () { an.playbackRate = -1.6; an.play(); an.finished.then(clean, clean); },
-        run: function (swap) {
-          setTimeout(function () {
-            an.cancel();
-            // el botón puede haberse movido mientras se enviaba (el móvil esconde el teclado)
-            b = btn.getBoundingClientRect(); m = main.getBoundingClientRect(); x = b.left + b.width / 2; y = clamp(b.top + b.height / 2, 0, innerHeight);
-            var down = scrollY > 20, cs = getComputedStyle(main), z = parseFloat(main.style.zoom) || 1, pad = cs.padding;
-            // lo de antes pasa a una capa fija, en el mismo sitio; debajo se pone lo nuevo
-            var old = document.createElement('div'), box = document.createElement('div'), om = main.cloneNode(false), or = root.cloneNode(false);
-            old.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden';
-            box.style.cssText = 'position:absolute;left:' + m.left + 'px;top:' + m.top + 'px;width:' + m.width + 'px;height:' + m.height + 'px;transform-origin:' + main.style.transformOrigin;
-            om.style.cssText = 'display:block!important;margin:0!important;padding:' + pad + '!important;width:' + m.width / z + 'px!important;max-width:none!important;zoom:' + z;
-            old.inert = true; old.setAttribute('aria-hidden', 'true');
-            while (root.firstChild) or.appendChild(root.firstChild);
-            om.appendChild(or); box.appendChild(om); old.appendChild(box); document.body.appendChild(old);
-            main.style.transformOrigin = '';
-            swap();
-            // (con la página bajada, el logo de arriba aparece al pasar la ola, no encima del formulario)
-            var head = document.querySelector('header.top');
-            if (head && down) head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 820, fill: 'backwards' });
-            window.scrollTo({ top: 0, behavior: 'instant' });
-            // de dónde sale el arco: muy por debajo de la pantalla, echado hacia el lado del botón
-            var ox = x * .4 + innerWidth * .3, side = Math.max(ox, innerWidth - ox), K = clamp(side * 1.05, 190, 1100), oy = innerHeight + K;
-            var gone = parts([].slice.call(or.querySelectorAll('h1, .dz-kick, .x-mode, .q, .foot')), ox, oy), card = root.querySelector('.done');
-            var come = parts(card ? [card].concat([].slice.call(card.children)) : [], ox, oy);
-            var W = clamp(innerHeight * .27, 170, 260), from = K - W * .5, far = Math.hypot(side, oy) + W * 1.7;
-            var gfx = light(), start = performance.now(), GO = 1250, END = 3000;
-            (function frame(now) {
-              var t = Math.max(0, now - start), q = clamp(t / GO, 0, 1), D = from + (far - from) * (.5 * q + .5 * q * q * (3 - 2 * q)), i, k;
-              if (old) {
-                var at = 'radial-gradient(circle at ' + ox + 'px ' + oy + 'px,', r = main.getBoundingClientRect();
-                mask(old, at + 'transparent ' + Math.max(0, D - W * .42) + 'px,#000 ' + (D + W * .12) + 'px)');
-                box.style.transform = 'scale(' + (.982 + .018 * smooth(t / 500)) + ',' + (.965 + .035 * smooth(t / 500)) + ')';
-                mask(main, 'radial-gradient(circle at ' + (ox - r.left) + 'px ' + (oy - r.top) + 'px,#000 ' + Math.max(0, D - W * .62) + 'px,transparent ' + Math.max(1, D - W * .12) + 'px)');
-                for (i = 0; i < gone.length; i++) push(gone[i], smooth(1 - (gone[i].d - D) / (W * 1.1)), 5);
-              }
-              for (i = 0; i < come.length; i++) { k = (D - come[i].d) / (W * 2.6); push(come[i], k < 0 ? 1 : Math.pow(1 - clamp(k, 0, 1), 2), i ? 7 : 0); }
-              if (gfx) gfx.draw({ x: ox, y: oy, D: D, W: W, T: t / 1000, B: smooth(t / 160) * (1 - smooth((q - .88) / .12)), F: smooth(t / 500) * (1 - smooth((t - GO * .8) / (END - GO * .8))) });
-              if (q >= 1 && old) { old.remove(); old = null; mask(main, ''); come.forEach(function (p) { push(p, 0, 0); }); }
-              if (t < END) requestAnimationFrame(frame); else if (gfx) gfx.end();
-            })(start);
-          }, Math.max(0, 360 - (performance.now() - t0)));
+        cancel: function () { stop = performance.now(); },
+        run: function (swap) {   // (un mínimo, para que se vea nacer la luz)
+          setTimeout(function () { swapIn(swap); start = performance.now(); }, Math.max(0, 420 - (performance.now() - t0)));
         }
       };
     }

@@ -15,7 +15,7 @@
   html, body { margin: 0; }
   body { min-height: 100vh; background: var(--bg); color: var(--text); font: 400 16px/1.6 'Barlow', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
   body::before { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(900px 480px at 50% -12%, rgba(255, 255, 255, .07), transparent 70%); }
-  .bar { position: fixed; top: 0; left: 0; z-index: 5; height: 2px; width: 0; background: var(--white); transition: width .3s ease; }
+  .bar { position: fixed; top: 0; left: 0; z-index: 5; height: 2px; width: 0; background: var(--white); transition: width .3s ease, opacity .25s; }
   header.top { position: relative; display: flex; justify-content: center; padding: 28px 16px 0; }
   .home { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
   .home img { height: 30px; }
@@ -307,7 +307,7 @@
   .x-close { position: fixed; top: 20px; right: 24px; z-index: 10; display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); text-decoration: none; transition: color .2s, transform .25s ease; }
   .x-close svg { width: 22px; height: 22px; }
   .x-close:hover { color: #fff; transform: rotate(90deg); }
-  html.sent .x-close { display: none; }
+  html.sent .x-close { opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
   @media (max-width: 560px) { .x-close { top: 14px; right: 14px; width: 38px; height: 38px; } }
   /* Demos en ordenador: rejilla de 6 columnas. Solo: artista | track, email | link, mensaje.
      Colaboración: cada artista en su columna (nombre arriba, email abajo) y track | link | mensaje en una fila.
@@ -467,7 +467,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
 <main>
   <div id="root"><p class="msg">Loading…</p></div>
 </main>
-<script src="/send-wave.js?v=2" defer></script>
+<script src="/send-wave.js?v=3" defer></script>
 <footer class="sig">© HORIZON RCRDS</footer>
 <script>
 (() => {
@@ -1047,7 +1047,8 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       return;
     }
     btn.disabled = true; btn.textContent = 'Sending…'; err.hidden = true;
-    // demos: la pantalla tira hacia el botón y, cuando ha llegado, la ola la cambia por el «Thank you» (send-wave.js)
+    document.getElementById('bar').style.opacity = 0;   // (la barra de progreso ya no pinta nada)
+    // demos: asoma una luz por abajo y, cuando ha llegado, la ola lo cambia por el «Thank you» (send-wave.js)
     const wave = !EMBED && !EXCL() && window.HZWave && document.documentElement.classList.contains('fit') ? HZWave.pull(btn) : null;
     try {
       if (sendTried === false) sendTried = null;
@@ -1056,7 +1057,6 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       // (si la conexión se cortó justo después de guardarse, al reintentar el enlace ya está «usado»: fue este envío)
       const mine = r.status === 410 && /already been used/i.test(j.message || '') && sendTried;
       if (!r.ok && !mine) throw new Error(j.message || 'Something went wrong. Please try again.');
-      document.getElementById('bar').style.width = '100%';
       dropDraft();
       if (EMBED) parent.postMessage({ type: 'hz-form-sent' }, location.origin);
       const thanks = () => {
@@ -1068,7 +1068,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       if (!wave) window.scrollTo({ top: 0, behavior: 'smooth' });
       };
       if (wave) wave.run(thanks); else thanks();
-    } catch (x) { wave?.cancel(); if (sendTried === null || /fetch|network|load failed/i.test(x.message)) sendTried = true; err.textContent = /fetch|network|load failed/i.test(x.message) ? 'No connection. Check your internet and press Send again.' : x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Send'; }
+    } catch (x) { wave?.cancel(); document.getElementById('bar').style.opacity = ''; if (sendTried === null || /fetch|network|load failed/i.test(x.message)) sendTried = true; err.textContent = /fetch|network|load failed/i.test(x.message) ? 'No connection. Check your internet and press Send again.' : x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Send'; }
   });
   document.addEventListener('input', saveDraft);
   document.addEventListener('change', saveDraft);

@@ -2490,7 +2490,8 @@
   const soon = {};
   const roomSt = new Map();
   function setBots(on, list) {
-    botsAll = on; online = on ? list || online : [];
+    // (quien está en la sala sigue, aunque la lista venga un momento sin él)
+    botsAll = on; online = on ? (list ? [...list, ...online.filter(o => roomSt.has(o.id) && !list.some(x => x.id === o.id))] : online) : [];
     if (!on && room) roomClose();
     showBots(); if (on) roomOpen();
   }

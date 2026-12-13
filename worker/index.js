@@ -369,20 +369,20 @@ async function avatarApi(req, env, s) {
 }
 /* Bichos del equipo: quién está conectado ahora. El panel avisa en cada /api/live (st: w trabajando · i tranquilo · z dormido);
    si deja de avisar 200 s, ya no está. En directo (entradas, salidas, movimientos): room.js. A los demás solo les llega nombre, color y bicho (nunca el email). */
-const BOTS = ['clover', 'flower', 'star', 'ghost', 'mech', 'circle', 'hexagon', 'square', 'triangle', 'blob', 'drop', 'droid', 'alien', 'cat', 'cloud', 'pill', 'pebble', 'puddle'];
+const BOTS = ['ghost', 'cat', 'bunny', 'bear', 'frog', 'octopus', 'mushroom', 'devil', 'mech', 'alien', 'dino', 'penguin', 'bat', 'cactus', 'flame', 'shark', 'dj', 'axolotl'];
 const ONLINE_MS = 200e3;   // (una pestaña de fondo solo avisa una vez por minuto, y a veces el navegador la retrasa)
 async function online(env, s, st) {
   const DB = env.DB, t = now();
-  if (!s.bot) {   // la primera vez se le da uno que no tenga nadie (luego lo cambia en su perfil)
+  if (!BOTS.includes(s.bot)) {   // la primera vez (o si el suyo ya no existe) se le da uno que no tenga nadie (luego lo cambia en su perfil)
     const used = (await DB.prepare('SELECT bot FROM panel_profiles WHERE bot IS NOT NULL').all()).results.map(r => r.bot), left = BOTS.filter(b => !used.includes(b)), from = left.length ? left : BOTS;
-    await DB.prepare('INSERT INTO panel_profiles (email, bot, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET bot = COALESCE(panel_profiles.bot, excluded.bot)').bind(s.email, from[crypto.getRandomValues(new Uint8Array(1))[0] % from.length], t).run();
+    await DB.prepare('INSERT INTO panel_profiles (email, bot, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET bot = excluded.bot').bind(s.email, from[crypto.getRandomValues(new Uint8Array(1))[0] % from.length], t).run();
   }
   // (se escribe como mucho cada 40 s, o al despertarse: con el panel en dos sitios, el dormido no pisa al despierto)
   await DB.prepare("INSERT INTO panel_presence (email, at, st) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET at = excluded.at, st = excluded.st WHERE panel_presence.at < ? OR instr('ziw', excluded.st) > instr('ziw', panel_presence.st)").bind(s.email, t, st, t - 40e3).run();
   const rows = (await DB.prepare(`SELECT o.rowid AS id, o.email, o.st, p.bot, COALESCE(p.color, m.color) AS color, m.email AS member, COALESCE(m.label, (SELECT ps.name FROM panel_sessions ps WHERE ps.email = o.email AND length(ps.name) > 0 ORDER BY ps.created_at DESC LIMIT 1), m.name) AS name
     FROM panel_presence o LEFT JOIN panel_profiles p ON p.email = o.email LEFT JOIN panel_members m ON m.email = o.email WHERE o.at > ? ORDER BY o.rowid LIMIT 24`).bind(t - ONLINE_MS).all()).results;
   const own = owners(env);
-  return rows.filter(r => r.member || own.includes(r.email)).map(r => ({ id: r.id, name: String(r.name || 'Team').split('@')[0], color: r.color || '', bot: r.bot || BOTS[0], st: r.st, me: r.email === s.email }));
+  return rows.filter(r => r.member || own.includes(r.email)).map(r => ({ id: r.id, name: String(r.name || 'Team').split('@')[0], color: r.color || '', bot: BOTS.includes(r.bot) ? r.bot : BOTS[r.id % BOTS.length], st: r.st, me: r.email === s.email }));
 }
 // los owners los encienden y apagan para todo el equipo
 const botsOn = async env => (await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'bots_off'").first())?.value !== '1';

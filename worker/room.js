@@ -20,6 +20,8 @@ export class TeamRoom extends DurableObject {
     const id = Number(req.headers.get('x-bot-id')), email = req.headers.get('x-bot-email') || '';
     const { 0: client, 1: ws } = new WebSocketPair();
     const first = !this.of(id).length, x = this.of(id).map(w => w.deserializeAttachment().x).find(v => v != null) ?? null;
+    // (al recargar, la salida de la página vieja puede llegar después de la entrada: se vuelve a marcar como conectado)
+    if (first) await this.env.DB.prepare('UPDATE panel_presence SET at = ? WHERE email = ?').bind(Date.now(), email).run().catch(() => {});
     this.ctx.acceptWebSocket(ws, [String(id)]);
     ws.serializeAttachment({ id, email, st: 'w', x });
     const on = new Map();

@@ -281,7 +281,7 @@
     ::-webkit-scrollbar { display: none; width: 0; height: 0; }
   /* autocompletado del navegador (Chrome/Edge/Safari pintan el campo de azul claro; Firefox de amarillo): se queda con el fondo del form */
   input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, textarea:-webkit-autofill, select:-webkit-autofill {
-    -webkit-text-fill-color: #fff; caret-color: #fff; -webkit-box-shadow: 0 0 0 1000px transparent inset; transition: background-color 600000s 0s, color 600000s 0s; }
+    -webkit-text-fill-color: #fff; caret-color: #fff; -webkit-background-clip: text; -webkit-box-shadow: 0 0 0 1000px transparent inset; transition: background-color 600000s 0s, color 600000s 0s; }
   input:autofill { filter: none; }
   /* Demos: Solo release / Collaboration (centrado, arriba) y en colaboración una fila por artista */
   .x-mode { display: flex; justify-content: center; flex-wrap: wrap; margin: 0 0 18px; }
@@ -307,6 +307,8 @@
   .x-close { position: fixed; top: 20px; right: 24px; z-index: 10; display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: none; color: var(--muted); text-decoration: none; transition: color .2s, transform .25s ease; }
   .x-close svg { width: 22px; height: 22px; }
   .x-close:hover { color: #fff; transform: rotate(90deg); }
+  .hz-old * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transition: none !important; animation: none !important; }   /* (la capa que se lleva la ola: ligera) */
+  .done.wait p, .done.wait a { visibility: hidden; }
   html.sent .x-close { opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
   @media (max-width: 560px) { .x-close { top: 14px; right: 14px; width: 38px; height: 38px; } }
   /* Demos en ordenador: rejilla de 6 columnas. Solo: artista | track, email | link, mensaje.
@@ -467,7 +469,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
 <main>
   <div id="root"><p class="msg">Loading…</p></div>
 </main>
-<script src="/send-wave.js?v=3" defer></script>
+<script src="/send-wave.js?v=4" defer></script>
 <footer class="sig">© HORIZON RCRDS</footer>
 <script>
 (() => {
@@ -1048,28 +1050,44 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     }
     btn.disabled = true; btn.textContent = 'Sending…'; err.hidden = true;
     document.getElementById('bar').style.opacity = 0;   // (la barra de progreso ya no pinta nada)
-    // demos: asoma una luz por abajo y, cuando ha llegado, la ola lo cambia por el «Thank you» (send-wave.js)
-    const wave = !EMBED && !EXCL() && window.HZWave && document.documentElement.classList.contains('fit') ? HZWave.pull(btn) : null;
+    const thanks = () => {
+      root.innerHTML = EXCL()
+        ? `<div class="x-end"><a class="xa-brand x-end-brand" href="/"><img src="/assets/logo.png" alt=""><span>HORIZON RCRDS</span></a><div class="done"><span class="x-badge"><i></i>Received</span><h2 style="margin-top:22px">Thank you${form.note ? ', ' + esc(form.note) : ''}!</h2><p>Your details are with HORIZON RCRDS.<br>We’ll prepare everything for your release and be in touch soon.</p><a href="/">Back to the website</a></div></div>`
+        : `<div class="done"><h2>Thank you!</h2><p>Your answer has been sent to HORIZON RCRDS.<br>We’ll get back to you soon.</p><a href="/">Back to the website</a></div>`;
+      document.documentElement.classList.add('sent');   // el «Thank you» va centrado en la pantalla
+      const mz = document.querySelector('main'); if (mz) mz.style.zoom = '';
+    };
+    // demos: la ola sale al pulsar, sin esperar al servidor (send-wave.js). La tarjeta dice «Sending…» hasta que la demo ha
+    // llegado de verdad (casi siempre antes de que se vea); si falla, vuelve el formulario tal como estaba
+    let wave = null, back = null;
+    const body = JSON.stringify({ answers: a, _hp: f.elements._hp.value, k: KEY });
+    const post = () => fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json', ...linkHeaders }, body, keepalive: body.length < 60000 });
+    let going = null;
     try {
       if (sendTried === false) sendTried = null;
-      const r = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json', ...linkHeaders }, body: JSON.stringify({ answers: a, _hp: f.elements._hp.value, k: KEY }) });
+      going = post(); going.catch(() => {});
+      if (!EMBED && !EXCL() && window.HZWave && document.documentElement.classList.contains('fit')) {
+        const main = document.querySelector('main'), z = main.style.zoom, y = scrollY;
+        let kept = null;
+        back = () => { if (!kept) return; root.replaceChildren(...kept); document.documentElement.classList.remove('sent'); main.style.zoom = z; window.scrollTo({ top: y, behavior: 'instant' }); };
+        try { wave = HZWave.run(btn, () => {
+          kept = [...root.childNodes]; root.replaceChildren(); thanks();
+          const d = root.querySelector('.done'); d.classList.add('wait'); d.querySelector('h2').textContent = 'Sending…';
+        }); } catch (x) { console.error('wave', x); document.querySelector('.hz-old')?.remove(); }   // (si falla el dibujo, el envío sigue)
+      }
+      const r = await going;
       const j = await r.json().catch(() => ({}));
       // (si la conexión se cortó justo después de guardarse, al reintentar el enlace ya está «usado»: fue este envío)
       const mine = r.status === 410 && /already been used/i.test(j.message || '') && sendTried;
       if (!r.ok && !mine) throw new Error(j.message || 'Something went wrong. Please try again.');
       dropDraft();
       if (EMBED) parent.postMessage({ type: 'hz-form-sent' }, location.origin);
-      const thanks = () => {
-      root.innerHTML = EXCL()
-        ? `<div class="x-end"><a class="xa-brand x-end-brand" href="/"><img src="/assets/logo.png" alt=""><span>HORIZON RCRDS</span></a><div class="done"><span class="x-badge"><i></i>Received</span><h2 style="margin-top:22px">Thank you${form.note ? ', ' + esc(form.note) : ''}!</h2><p>Your details are with HORIZON RCRDS.<br>We’ll prepare everything for your release and be in touch soon.</p><a href="/">Back to the website</a></div></div>`
-        : `<div class="done"><h2>Thank you!</h2><p>Your answer has been sent to HORIZON RCRDS.<br>We’ll get back to you soon.</p><a href="/">Back to the website</a></div>`;
-      document.documentElement.classList.add('sent');   // el «Thank you» va centrado en la pantalla
-      const mz = document.querySelector('main'); if (mz) mz.style.zoom = '';
-      if (!wave) window.scrollTo({ top: 0, behavior: 'smooth' });
-      };
-      if (wave) wave.run(thanks); else thanks();
-    } catch (x) { wave?.cancel(); document.getElementById('bar').style.opacity = ''; if (sendTried === null || /fetch|network|load failed/i.test(x.message)) sendTried = true; err.textContent = /fetch|network|load failed/i.test(x.message) ? 'No connection. Check your internet and press Send again.' : x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Send'; }
+      const d = root.querySelector('.done.wait');
+      if (d) { d.classList.remove('wait'); d.querySelector('h2').textContent = 'Thank you!'; }
+      else { thanks(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    } catch (x) { if (wave) wave.cancel(back); else back?.(); document.getElementById('bar').style.opacity = ''; if (sendTried === null || /fetch|network|load failed/i.test(x.message)) sendTried = true; err.textContent = /fetch|network|load failed/i.test(x.message) ? 'No connection. Check your internet and press Send again.' : x.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Send'; }
   });
+  document.addEventListener('focusin', e => { if (!EMBED && e.target.closest?.('#f') && document.documentElement.classList.contains('fit')) setTimeout(() => window.HZWave?.warm(), 300); });   // (la ola, preparada antes de pulsar Send)
   document.addEventListener('input', saveDraft);
   document.addEventListener('change', saveDraft);
   document.addEventListener('input', e => {

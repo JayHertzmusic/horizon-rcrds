@@ -155,8 +155,7 @@
   }
   function add(p) {
     var el = document.createElement('div'); el.className = 'hzb'; el.innerHTML = '<canvas></canvas><i></i>'; layer.appendChild(el);
-    var t = document.createElement('span'); t.className = 'hzn'; layer.appendChild(t);   // el nombre va aparte del bicho: siempre en píxeles enteros, para que no tiemble ni se emborrone
-    var b = { id: p.id, el: el, c: el.firstChild, t: t, tw: 0, th: 0, lift: 0, ex: 0, tries: 0, x: 0, up: 0, vx: 0, vu: 0, tilt: 0, tv: 0, jel: 0, hit: null, tx: null, y: 0, vy: 0, sq: 0, vs: 0, ph: 0, yaw: 0, ty: 0, pit: 0, tp: 0, eye: 1, blink: rnd(1, 4), wait: rnd(1.5, 4), grow: calm.matches ? 1 : 0, tag: 4.5, z: rnd(0, 3) };
+    var b = { id: p.id, el: el, c: el.firstChild, x: 0, up: 0, vx: 0, vu: 0, tilt: 0, tv: 0, jel: 0, hit: null, tx: null, y: 0, vy: 0, sq: 0, vs: 0, ph: 0, yaw: 0, ty: 0, pit: 0, tp: 0, eye: 1, blink: rnd(1, 4), wait: rnd(1.5, 4), grow: calm.matches ? 1 : 0, z: rnd(0, 3) };
     b.g = b.c.getContext('2d'); grab(b, el.lastChild); bots.push(b); b.x = places[p.id] != null ? px(clamp(places[p.id], 0, 1)) : spot(b) || rnd(lo(), hi()); fit(b); return b;
   }
   /* agarrarlo: sigue al ratón o al dedo colgando; al soltarlo cae con el impulso que llevaba. Un clic sin moverlo pasa a lo que haya debajo */
@@ -198,7 +197,7 @@
         if (calm.matches) { b.up = b.vx = b.vu = 0; land(b); }
         wake();
       } else if (e.type === 'pointerup') {
-        if (e.pointerType !== 'mouse') { b.tag = 2.2; if (b.st !== 'z') jump(b, b.s * 5); mx = my = -1; }
+        if (e.pointerType !== 'mouse') { if (b.st !== 'z') jump(b, b.s * 5); mx = my = -1; }
         hit.style.pointerEvents = 'none'; var u = document.elementFromPoint(e.clientX, e.clientY); hit.style.pointerEvents = '';
         if (u && !u.closest('#hz-bots')) { var f = u.closest('input, textarea, select, button, a, [tabindex]'); if (f) f.focus({ preventScroll: true }); if (u.click) u.click(); else u.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
       }
@@ -230,7 +229,7 @@
     else if (o.t === 'd') {
       if (b.drag) return;
       b.fly = false; b.vu = b.vx = 0; b.tx = null; if (b.y) { b.up += b.y; b.y = b.vy = 0; }
-      if (!b.net) { b.vs = -3; if (b.me) b.tag = 1.5; }
+      if (!b.net) b.vs = -3;
       var t = performance.now(), n = b.net || (b.hit = null, b.net = { q: [{ t: t - 34, x: b.x, u: b.up }] }); b.wait = 15;
       n.x = px(o.x); n.u = pu(o.u); n.h = o.h; n.at = t; n.end = false; n.q.push({ t: t, x: n.x, u: n.u });
       if (calm.matches || document.hidden) { b.x = b.net.x; b.up = b.net.u; }
@@ -248,11 +247,11 @@
     if (!layer) { layer = document.createElement('div'); layer.id = 'hz-bots'; layer.setAttribute('aria-hidden', 'true'); document.body.appendChild(layer); }
     list.forEach(function (p) {
       var b = bots.filter(function (o) { return o.id === p.id; })[0] || add(p), kind = KINDS[p.bot] ? p.bot : IDS[0];
-      if (b.gone) { b.gone = false; b.tag = 3; }
-      if (b.kind !== kind || b.col !== p.color) { if (b.kind) { b.vs = 5; b.tag = 2; } b.kind = kind; b.col = p.color; b.b = body(kind, p.color); }
+      b.gone = false;
+      if (b.kind !== kind || b.col !== p.color) { if (b.kind) b.vs = 5; b.kind = kind; b.col = p.color; b.b = body(kind, p.color); }
       if (b.st === 'z' && p.st !== 'z') { b.wait = .3; b.vs = 3; }
-      b.me = !!p.me; b.st = p.st; if (b.t.textContent !== (p.name || '')) { b.t.textContent = b.el.dataset.n = p.name || ''; b.tw = 0; }
-      b.t.style.setProperty('--c', 'rgb(' + hue(kind, p.color).map(Math.round) + ')');
+      b.me = !!p.me; b.st = p.st;
+      b.ink = 'rgb(' + hue(kind, p.color).map(Math.round) + ')';
     });
     bots.forEach(function (b) { if (!list.some(function (p) { return p.id === b.id; })) b.gone = true; });
     wake();
@@ -265,12 +264,9 @@
     var s = b.s, air = b.drag || b.net || b.up > 0 || b.vu > 0 || b.hit && b.hit.up, asleep = b.st === 'z' && b.tx == null && !air, work = b.st === 'w', still = calm.matches;
     b.grow = clamp(b.grow + (b.gone ? -4 : 2.6) * dt, 0, 1);
     if (still && b.gone) b.grow = 0;
-    // ratón encima: dice quién es y se para, para poder agarrarlo
+    // ratón encima: se para, para poder agarrarlo
     var over = b.drag || mx >= 0 && performance.now() - mAt < 1800 && Math.abs(mx - b.x) < 15 && Math.abs(innerHeight - b.up - s * .55 - my) < 18;   // (un ratón olvidado encima no lo para)
-    if (over) { b.tag = Math.max(b.tag, .25); if (b.tx != null && auto(b) && b.x > lo() - 2) { b.tx = null; b.vs += .9; if (b.y > 0) b.vy = -.01; places[b.id] = nx(b.x); if (b.me) out({ t: 'w', x: places[b.id] }); } b.wait = Math.max(b.wait, .8); } b.tag -= dt;
-    var near = !b.gone && mx >= 0 && Math.abs(mx - b.x) < 17 && Math.abs(innerHeight - b.up - s * .55 - my) < 20;   // (el nombre no se va mientras el ratón siga encima)
-    if (near) b.tag = Math.max(b.tag, .4);
-    b.t.classList.toggle('on', b.tag > 0 && !b.gone);
+    if (over) { if (b.tx != null && auto(b) && b.x > lo() - 2) { b.tx = null; b.vs += .9; if (b.y > 0) b.vy = -.01; places[b.id] = nx(b.x); if (b.me) out({ t: 'w', x: places[b.id] }); } b.wait = Math.max(b.wait, .8); }
     if (still) { if (b.net && performance.now() - b.net.at > 1500) b.net = null; if (!b.drag && !b.net) b.up = 0; return; }
     if (b.drag) {   // colgando: se inclina hacia donde va y se estira un poco
       b.vx *= Math.pow(.02, dt); b.ty = clamp(b.vx / 500, -1, 1); b.tp = -.4; b.vs -= 12 * dt; told(b, 1, performance.now());
@@ -338,20 +334,10 @@
     if (e > .02) draw(g, b.b, gx, gy - b.y, r * e, { yaw: calm.matches ? 0 : b.yaw, pit: b.pit, sq: b.sq + br, eye: calm.matches ? (asleep ? 0 : 1) : b.eye, dp: b.dp, tilt: b.tilt + (b.tx != null ? b.yaw * .07 : 0) });
     if (asleep && gr === 1) for (var i = 0; i < 2; i++) {   // las «z» que suben
       var q = calm.matches ? .4 : (b.z * .32 + i * .5) % 1, a = Math.sin(q * PI) * .85, w = s * (.05 + q * .05), zx = gx + r * (.62 + q * .42) + Math.sin(q * 7) * 1.2, zy = gy - s * (.82 + q * .5);
-      g.strokeStyle = b.t.style.getPropertyValue('--c'); g.globalAlpha = a; g.lineWidth = Math.max(1, s * .035); g.lineCap = g.lineJoin = 'round';
+      g.strokeStyle = b.ink; g.globalAlpha = a; g.lineWidth = Math.max(1, s * .035); g.lineCap = g.lineJoin = 'round';
       g.beginPath(); g.moveTo(zx - w, zy - w); g.lineTo(zx + w, zy - w); g.lineTo(zx - w, zy + w); g.lineTo(zx + w, zy + w); g.stroke(); g.globalAlpha = 1;
     }
     b.el.style.transform = 'translate3d(' + (b.x - b.w / 2).toFixed(1) + 'px,' + (-b.up).toFixed(1) + 'px,0)';
-    if (b.tag > -.3) label(b);
-  }
-  // el nombre, justo encima de la cabeza; si choca con el de otro, sube un renglón
-  function label(b) {
-    if (!b.tw) { b.tw = b.t.offsetWidth; b.th = b.t.offsetHeight; }
-    b.ex = Math.max(b.y, b.ex + ((b.tx != null ? b.s * .2 : 0) - b.ex) * .15);   // (deja sitio para los saltitos al andar: no le tapa la cabeza)
-    var d = window.devicePixelRatio || 1, x = clamp(b.x - b.tw / 2, innerWidth < 901 ? 6 : 240, innerWidth - 8 - b.tw), y = b.up + b.ex + b.s * .12 + (b.b.low - b.b.top) * b.s / 2 + 3, row = 0, i, o;
-    for (i = 0; i < bots.length && (o = bots[i]) !== b; i++) if (o.tag > -.3 && !o.gone && o.lx != null && Math.abs(o.lx + o.tw / 2 - x - b.tw / 2) < (o.tw + b.tw) / 2 + 3 && Math.abs(o.ly - y - row) < b.th + 1) { row = o.ly + b.th + 2 - y; i = -1; if (++b.tries > 24) break; }
-    b.tries = 0; b.lx = x; b.ly = y + row; b.lift += (row - b.lift) * .25; if (Math.abs(row - b.lift) < .5) b.lift = row;
-    b.t.style.transform = 'translate3d(' + Math.round(x * d) / d + 'px,' + -Math.round((y + b.lift) * d) / d + 'px,0)';
   }
   function frame() {
     timer = 0; if (document.hidden) return;
@@ -360,16 +346,16 @@
       if (b.s !== size()) fit(b);
       for (k = 0; k < parts; k++) step(b, el / parts);
       paint(b);
-      if (b.gone && b.grow <= 0) { if (b.drag) b.drop(); b.el.remove(); b.t.remove(); return false; }
+      if (b.gone && b.grow <= 0) { if (b.drag) b.drop(); b.el.remove(); return false; }
       if (b.drag || b.net || b.up > 0 || b.hit || b.tx != null || b.y > 0 || b.grow < 1 || Math.abs(b.sq) > .02) { fast = true; quiet = false; }
-      if (b.st !== 'z' || b.tx != null || b.grow < 1 || b.tag > 0 || b.eye > 0 || b.y > 0) quiet = false;
+      if (b.st !== 'z' || b.tx != null || b.grow < 1 || b.eye > 0 || b.y > 0) quiet = false;
       return true;
     });
     if (bots.length && fast) { timer = 1; requestAnimationFrame(frame); }   // (si alguno se mueve, al ritmo de la pantalla)
     else if (bots.length) timer = setTimeout(function () { requestAnimationFrame(frame); }, calm.matches ? 250 : quiet ? 40 : 18);   // parados: ~30 imágenes por segundo; dormidos, ~20
   }
   // (el móvil avisa de «resize» a cada rato al esconder la barra: el lienzo solo se rehace si cambia de tamaño de verdad)
-  addEventListener('resize', function () { bots.forEach(function (b) { b.tw = 0; if (b.s !== size() || b.real !== window.devicePixelRatio) { fit(b); if (b.b) paint(b); } else if (!b.drag) { b.x = clamp(b.x, lo(), Math.max(lo(), hi())); if (b.tx != null) b.tx = clamp(b.tx, lo(), Math.max(lo(), hi())); } }); wake(); });
+  addEventListener('resize', function () { bots.forEach(function (b) { if (b.s !== size() || b.real !== window.devicePixelRatio) { fit(b); if (b.b) paint(b); } else if (!b.drag) { b.x = clamp(b.x, lo(), Math.max(lo(), hi())); if (b.tx != null) b.tx = clamp(b.tx, lo(), Math.max(lo(), hi())); } }); wake(); });
   function letGo() { bots.forEach(function (b) { b.loose(); }); }
   addEventListener('blur', letGo); addEventListener('pagehide', letGo);
   document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); wake(); });

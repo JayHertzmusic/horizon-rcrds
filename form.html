@@ -737,7 +737,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   function saveDraft() {
     if (!DRAFT || !form || !document.getElementById('f')) return;
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(() => { try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), step: EXCL() ? cur : 0, a: draftState(), co: form.multi ? { mode: coMode, n: coN, list: coValues(document.getElementById('f')) } : undefined })); } catch { /* sin espacio o bloqueado */ } }, 300);
+    draftTimer = setTimeout(() => { try { localStorage.setItem(DRAFT, JSON.stringify({ at: Date.now(), step: EXCL() ? cur : 0, a: draftState(), co: form.multi ? { mode: coMode, n: coN, list: coValues(document.getElementById('f')), sep: coSep } : undefined })); } catch { /* sin espacio o bloqueado */ } }, 300);
   }
   const dropDraft = () => { clearTimeout(draftTimer); try { if (DRAFT) localStorage.removeItem(DRAFT); } catch { /* nada */ } };
   function restoreDraft() {
@@ -753,7 +753,8 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
         const o = f.querySelector(`[data-other="${CSS.escape(x.id)}"]`); if (o && v.o) o.value = v.o;
       } else if (f.elements[x.id] && typeof v.v === 'string') f.elements[x.id].value = v.v;
     }
-    if (form.multi && d.co?.mode === 'collab') coSet('collab', d.co.n === 3 ? 3 : 2, Array.isArray(d.co.list) ? d.co.list : []);
+    if (form.multi && d.co?.mode === 'collab') { if (Array.isArray(d.co.sep)) coSep = d.co.sep.map(String); coSet('collab', d.co.n === 3 ? 3 : 2, Array.isArray(d.co.list) ? d.co.list : []); }
+    else if (form.multi) coWhole = splitArtists(f.elements[form.multi.artist]?.value).length > 1;
     progress();
     // vuelve al paso donde se quedó (o al primero que tenga algo obligatorio sin contestar)
     if (EXCL() && d.step > 0) { let k = 0; while (k < Math.min(d.step, steps.length - 1) && !stepMissing(k)) k++; goStep(k, false); }
@@ -858,12 +859,31 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     return out;
   }
   /* Demos: «Solo release» o «Collaboration». En colaboración, una fila por artista (nombre | email) y luego el track.
-     Si en «Solo» escriben varios nombres («A & B», «A, B», «A x B», «A feat. B»), pasa solo a «Collaboration». */
+     Si en «Solo» escriben varios nombres («A & B», «A, B», «A x B», «A feat. B»), pasa solo a «Collaboration».
+     Lo escrito no se pierde nunca: al cambiar de modo o de número de artistas se recuerda (coKeep) y vuelve a salir. */
   const splitArtists = v => {
     const seen = new Set();
     return String(v || '').split(/\s*[,&+\/]\s*|\s+(?:feat\.?|ft\.?|featuring|vs\.?|and)\s+/i).flatMap(x => x.split(/\s+x\s+/)).map(x => x.trim()).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
   };
-  let coMode = 'solo', coN = 2;
+  // los nombres y lo que había escrito entre ellos («A & B» → A, B y « & »); del tercero en adelante, todo junto
+  function artistParts(v) {
+    const text = String(v || '').trim(), names = splitArtists(text), seps = [];
+    let at = 0;
+    for (let i = 0; i < names.length; i++) {
+      const s = text.indexOf(names[i], at);
+      if (i) seps.push(text.slice(at, s));
+      if (i === 2) { names[2] = text.slice(s).trim(); names.length = 3; break; }
+      at = s + names[i].length;
+    }
+    return { names, seps };
+  }
+  let coMode = 'solo', coN = 2, coRun = 0;
+  const coKeep = [{ name: '', email: '' }, { name: '', email: '' }];   // 2.º y 3.er artista, aunque ahora no se vean
+  let coSep = null;       // separadores de lo que se repartió solo (null = cada casilla escrita a mano)
+  let coLast = null;      // al volver a «Solo»: lo que quedó escrito y de dónde salió, para rehacerlo igual
+  let coWhole = false;    // en «Solo» quiere ese nombre entero («Chase & Status»): no se reparte mientras siga siendo ese
+  let coStay2 = false;    // ha elegido «2 artists»: el segundo puede ser un dúo («B & C»), no se pasa solo a tres
+  const coRemember = () => { const f = document.getElementById('f'); if (f) coValues(f).forEach((v, i) => { if (v) coKeep[i] = v; }); };
   const coValues = f => [...f.querySelectorAll('.q.x-co[data-k]')].reduce((out, q) => {
     const k = Number(q.dataset.k), it = out[k - 2] || (out[k - 2] = { name: '', email: '' });
     const i = q.querySelector('input'); if (i) it[i.dataset.coField] = i.value.trim();
@@ -874,7 +894,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     if (!m || !f) return;
     const qa = f.querySelector(`[data-q="${CSS.escape(m.artist)}"]`), qe = f.querySelector(`[data-q="${CSS.escape(m.email)}"]`);
     if (!qa || !qe) return;
-    const keep = vals.length ? vals : coValues(f);
+    const keep = coKeep.map((v, i) => ({ ...v, ...(vals[i] || {}) }));
     const collab = coMode === 'collab';
     // solo se quitan las filas que sobran: las que siguen no se redibujan (no vuelven a animarse)
     f.querySelectorAll('.q.x-co').forEach(q => { if (!collab || Number(q.dataset.k) > coN) q.remove(); });
@@ -893,7 +913,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     for (let k = 2; k <= coN; k++) {
       const v = keep[k - 2] || {}, have = f.querySelectorAll(`.q.x-co[data-k="${k}"]`);
       if (have.length) {
-        if (vals.length) have.forEach(q => { const i = q.querySelector('input'); if (i && v[i.dataset.coField] != null) i.value = v[i.dataset.coField]; });
+        if (vals[k - 2]) have.forEach(q => { const i = q.querySelector('input'); if (i && v[i.dataset.coField] != null) i.value = v[i.dataset.coField]; });
         after = have[have.length - 1]; continue;
       }
       const who = k === 2 ? 'Second artist' : 'Third artist';
@@ -906,11 +926,14 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   // cambio de modo: las que sobran se desvanecen, las que se quedan se deslizan a su sitio nuevo y las nuevas aparecen
   function coSet(mode, n, vals) {
     if (mode === coMode && (!n || n === coN) && !vals) return;
-    const f = document.getElementById('f'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const f = document.getElementById('f'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, turn = ++coRun;
+    coRemember();
+    coMode = mode; if (n) coN = n;
     const boxes = () => f ? [...f.querySelectorAll(':scope > .q, :scope > .foot')] : [];
     const run = () => {
+      if (turn !== coRun) return;   // (otro clic después: manda el último)
       const before = new Map(boxes().map(e => [e, e.getBoundingClientRect()]));
-      coMode = mode; if (n) coN = n; coDraw(vals); progress(); saveDraft();
+      coDraw(vals); coRemember(); progress(); saveDraft();
       if (calm || !f) return;
       const z = parseFloat(document.querySelector('main')?.style.zoom) || 1;
       for (const e of boxes()) {
@@ -920,8 +943,9 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
         e.animate([{ transform: `translate(${dx}px, ${dy}px)`, opacity: .55 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'cubic-bezier(.25, .8, .25, 1)' });
       }
     };
-    const going = f ? [...f.querySelectorAll('.q.x-co')].filter(q => mode !== 'collab' || Number(q.dataset.k) > (n || coN)) : [];
-    if (going.length && !calm) { going.forEach(q => q.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, fill: 'forwards' })); setTimeout(run, 150); }
+    const rows = f ? [...f.querySelectorAll('.q.x-co')] : [], going = rows.filter(q => mode !== 'collab' || Number(q.dataset.k) > coN);
+    rows.forEach(q => q.getAnimations().forEach(a => { if (a.id === 'co-out') a.cancel(); }));   // (una que se iba y ahora se queda)
+    if (going.length && !calm) { going.forEach(q => q.animate([{ opacity: 1 }, { opacity: 0 }], { id: 'co-out', duration: 150, fill: 'forwards' })); setTimeout(run, 150); }
     else run();
   }
   /* en «Collaboration» las casillas se colocan en otro orden que el del HTML (Track name va detrás del artista 1):
@@ -999,32 +1023,60 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     document.fonts?.ready.then(() => { coThumbs(); fitScreen(); });   // con la letra ya cargada, la pastilla y la escala quedan exactas
     const err = document.getElementById('err'); if (err) new MutationObserver(fitScreen).observe(err, { attributes: true, childList: true });
   }
-  // coAuto = lo que escribió antes de pasar solo a «Collaboration»; si vuelve a «Solo», era un solo artista
-  // con «&» en el nombre («Chase & Status»): se le devuelve su nombre entero y ya no se cambia más
-  let coAuto = null, coNoAuto = false;
+  const coInput = () => document.getElementById('f')?.elements[form.multi.artist];
+  // reparte «A & B» / «A, B, C» entre las casillas; el email de cada uno se queda con su nombre
+  function coSpread(names, seps, n) {
+    coRemember();
+    const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+    coInput().value = names[0]; coSep = seps; coStay2 = false;
+    coSet('collab', n, names.slice(1).map(x => ({ name: x, email: coKeep.find(v => v.name && same(v.name, x))?.email || '' })));
+  }
+  function toSolo() {
+    const ia = coInput(); coRemember();
+    const main = ia.value.trim(), rest = coKeep.slice(0, coN - 1).map(v => v.name);
+    const whole = coSep ? rest.reduce((out, x, i) => x ? out + (out ? coSep[i] || ' & ' : '') + x : out, main) : ia.value;
+    coLast = { whole, main: ia.value, n: coN, sep: coSep };
+    ia.value = whole; coWhole = splitArtists(whole).length > 1;
+    coSet('solo');
+  }
+  function toCollab() {
+    const ia = coInput(), p = artistParts(ia.value);
+    if (coLast && ia.value === coLast.whole) { ia.value = coLast.main; coSep = coLast.sep; coSet('collab', coLast.n); }   // tal como estaba
+    else if (p.names.length > 1) coSpread(p.names, p.seps, p.names.length);
+    else { coSep = null; coSet('collab'); }
+  }
   document.addEventListener('click', e => {
-    const b = e.target.closest('.x-mode button'); if (!b) return;
-    if (b.dataset.mode === 'solo' && coAuto != null && coMode === 'collab') {
-      const ia = document.getElementById('f')?.elements[form.multi.artist];
-      const typed = coAuto;
-      coAuto = null; coNoAuto = true;
-      coSet('solo');
-      if (ia) { ia.value = typed; ia.dispatchEvent(new Event('input', { bubbles: true })); }
-      return;
-    }
-    if (b.dataset.mode) coSet(b.dataset.mode);
-    else if (b.dataset.n) coSet('collab', Number(b.dataset.n));
+    const b = e.target.closest('.x-mode button'); if (!b || !form?.multi) return;
+    if (b.dataset.mode) { if (b.dataset.mode !== coMode) b.dataset.mode === 'solo' ? toSolo() : toCollab(); return; }
+    const n = Number(b.dataset.n); if (!n) return;
+    coStay2 = n === 2;
+    coSet('collab', n);
   });
   document.addEventListener('input', e => {
-    const m = form?.multi;
-    if (!m || coNoAuto || coMode !== 'solo' || e.target.name !== m.artist) return;
-    const names = splitArtists(e.target.value);
-    if (names.length < 2) return;
-    // varios nombres en «Solo»: se pasa a «Collaboration» con cada nombre en su sitio
-    coAuto = e.target.value;
-    e.target.value = names[0];
-    coSet('collab', Math.min(3, names.length), names.slice(1, 3).map(n => ({ name: n, email: '' })));
-    const next = document.querySelector('#co2n'); if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
+    const m = form?.multi, el = e.target; if (!m) return;
+    const main = el.name === m.artist, second = el.id === 'co2n';
+    if (!main && !second) return;
+    const p = artistParts(el.value);
+    if (coMode === 'solo') {
+      if (p.names.length < 2) { coWhole = false; return; }
+      if (coWhole) return;
+      coSpread(p.names, p.seps, p.names.length);
+    } else if (p.names.length < 2) return;
+    else if (main) {
+      // en «Collaboration», varios nombres en la primera casilla: se reparten si las demás están vacías
+      if (coValues(document.getElementById('f')).some(v => v.name)) return;
+      coSpread(p.names, p.seps, Math.max(coN, p.names.length));
+    } else {
+      // «B, C» en el segundo: el otro es el tercero (si no hay ya uno, ni ha elegido dos)
+      if (coStay2 || (coN === 3 && document.getElementById('co3n')?.value.trim())) return;
+      coRemember();
+      const email = coKeep[0].email, rest = el.value.trim().slice(p.names[0].length + p.seps[0].length);
+      coSep = [coSep?.[0] || ' & ', p.seps[0]];
+      coSet('collab', 3, [{ name: p.names[0], email }, { name: rest, email: '' }]);
+    }
+    // se sigue escribiendo en el último nombre
+    const next = document.getElementById(`co${coN}n`)?.value ? document.getElementById(`co${coN}n`) : document.getElementById('co2n');
+    if (next) { next.focus(); next.setSelectionRange(next.value.length, next.value.length); }
   });
   function progress() {
     const f = document.getElementById('f'), bar = document.getElementById('bar');

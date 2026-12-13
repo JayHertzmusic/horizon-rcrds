@@ -2381,6 +2381,23 @@ function buildDemoWall(releases) {
     io.observe(section);
   }
 }
+/* Fondo de Demos: portadas al azar en cada visita, pero salen más las últimas (0 = la más nueva; cada 18 releases hacia atrás, la mitad
+   de probabilidad) y menos las que ya han salido. No se repiten en la misma columna ni en la de al lado. Igual en form.html */
+function pickCovers(n, cols, per) {
+  const used = Array(n).fill(0), out = [];
+  for (let c = 0; c < cols; c++) {
+    const col = [], prev = out[c - 1] || [];
+    for (let k = 0; k < per; k++) {
+      const all = [...used.keys()], fresh = all.filter(i => !col.includes(i)), far = fresh.filter(i => !prev.includes(i));
+      const from = far.length ? far : fresh.length ? fresh : all, w = from.map(i => Math.pow(.5, i / 18) * Math.pow(.3, used[i]));
+      let x = Math.random() * w.reduce((a, b) => a + b, 0), j = 0;
+      while (j < w.length - 1 && (x -= w[j]) > 0) j++;
+      col.push(from[j]); used[from[j]]++;
+    }
+    out.push(col);
+  }
+  return out;
+}
 function fillDemoWall(plane, covers) {
   /* The wall is tilted, so it needs more columns than fit straight across (otherwise a corner stays empty),
      and each column must be taller than the wall so it never runs out of covers while it moves. */
@@ -2388,10 +2405,10 @@ function fillDemoWall(plane, covers) {
   const phone = innerWidth <= 640;   /* phones: the wall is mostly shaded, so fewer covers (lighter to render) */
   const COLS = Math.max(phone ? 5 : 7, Math.min(phone ? 6 : 16, Math.ceil(plane.clientWidth * 1.45 / (colW + GAP)) + 1));
   const PER = Math.max(5, Math.min(phone ? 12 : 16, Math.ceil(plane.clientHeight * 1.35 / (colW + GAP)) + 1));
+  const picks = pickCovers(covers.length, COLS, PER);
   let html = '';
   for (let c = 0; c < COLS; c++) {
-    const list = [];
-    for (let k = 0; k < PER; k++) list.push(covers[(c * 5 + k * 3) % covers.length]);
+    const list = picks[c].map(i => covers[i]);
     const imgs = list.concat(list).map(f => `<img src="${escHtml(smallCover(f))}" alt="" decoding="async" />`).join('');
     html += `<div class="dx-col" style="animation-delay:${-c * 7}s">${imgs}</div>`;
   }

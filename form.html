@@ -621,6 +621,23 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       goStep(to);
     }
   });
+  // portadas del fondo: al azar en cada visita, pero salen más las últimas (0 = la más nueva; cada 18 releases hacia atrás, la mitad de
+  // probabilidad) y menos las que ya han salido. No se repiten en la misma columna ni en la de al lado. Igual en index.html
+  function pickCovers(n, cols, per) {
+    const used = Array(n).fill(0), out = [];
+    for (let c = 0; c < cols; c++) {
+      const col = [], prev = out[c - 1] || [];
+      for (let k = 0; k < per; k++) {
+        const all = [...used.keys()], fresh = all.filter(i => !col.includes(i)), far = fresh.filter(i => !prev.includes(i));
+        const from = far.length ? far : fresh.length ? fresh : all, w = from.map(i => Math.pow(.5, i / 18) * Math.pow(.3, used[i]));
+        let x = Math.random() * w.reduce((a, b) => a + b, 0), j = 0;
+        while (j < w.length - 1 && (x -= w[j]) > 0) j++;
+        col.push(from[j]); used[from[j]]++;
+      }
+      out.push(col);
+    }
+    return out;
+  }
   // Demo Submission: color del último release, portadas de fondo, «● Open submissions» y la segunda palabra del título en color
   function demoLook() {
     const h = document.querySelector('main h1');
@@ -638,10 +655,8 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       }
       if (!list.length || document.querySelector('.dz-mosaic')) return;
       // 9 columnas de 6 portadas (repetidas para que el movimiento no tenga corte), cada una a su velocidad
-      // todas las portadas (las nuevas entran solas), mezcladas al azar en cada visita y repartidas sin repetir en una columna (9 × 6 huecos);
-      // se piden cuando el formulario ya está, sin quitarle velocidad
-      const mixed = list.slice();
-      for (let i = mixed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mixed[i], mixed[j]] = [mixed[j], mixed[i]]; }
+      // (pickCovers: las nuevas entran solas y salen más); se piden cuando el formulario ya está, sin quitarle velocidad
+      const mixed = pickCovers(list.length, 9, 6).flat().map(i => list[i]);
       // miniatura de 200 px (t-<portada>.jpg, ~8 KB en vez de ~170 KB: con tanto difuminado se ve igual); si aún no existe, la portada normal
       const thumb = f => 't-' + String(f).replace(/\.[a-z0-9]+$/i, '') + '.jpg';
       const load = r => new Promise(done => {
@@ -675,7 +690,9 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
         if (document.querySelector('.dz-mosaic')) return;
         const m = document.createElement('div'); m.className = 'dz-mosaic'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = '<div class="dz-cols">' + '<div class="dz-col"></div>'.repeat(9) + '</div>';
         document.body.prepend(m);
-        const uniq = mixed.slice(0, 54), got = await Promise.all(uniq.map(r => Promise.race([load(r), new Promise(z => setTimeout(z, 6000, null))]))), box = m.firstChild, els = [...box.children];
+        const once = new Map(mixed.map(r => [r, null]));
+        for (const r of once.keys()) once.set(r, Promise.race([load(r), new Promise(z => setTimeout(z, 6000, null))]));   // (las que salen dos veces se piden una)
+        const got = await Promise.all(mixed.map(r => once.get(r))), box = m.firstChild, els = [...box.children];
         let was = 0;
         const paint = async () => {
           const full = box.offsetWidth, W = (full - 8 * GAP) / 9; if (full === was || W < 10) return; was = full;

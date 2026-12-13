@@ -23,7 +23,7 @@
     const body = document.body.style;
     return !!modal || body.overflow === 'hidden' || body.position === 'fixed';
   }
-  const wanted = () => desktop.matches && !reduced.matches;
+  const wanted = () => desktop.matches && !reduced.matches && !root.classList.contains('hz-lite'); // slow computer (perf.js): native scroll
   const shown = el => el.isConnected && el.getClientRects().length > 0 && (!el.closest('dialog') || el.closest('dialog').open);
   function sync() {
     if (lenis) {
@@ -130,6 +130,7 @@
   document.addEventListener('close', sync, true);
   reduced.addEventListener('change', setup);
   desktop.addEventListener('change', setup);
+  addEventListener('hz-lite', setup);
   setup();
   window.HZScroll = { get active() { return !!lenis && !lenis.isStopped; }, get lenis() { return lenis; }, get panels() { return panels; } };
 })();

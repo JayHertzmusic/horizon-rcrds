@@ -55,6 +55,7 @@
     });
   </script>
   <link rel="icon" type="image/png" href="./assets/favicon_icon.png" />
+  <script src="/perf.js?v=1" async></script>
   <title>HORIZON RCRDS — Official</title>
   <link rel="stylesheet" href="/assets/icons.css?v=1"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -647,8 +648,8 @@
 
     /* Pulse dot */
     @keyframes pulse-dot {
-      0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(var(--accent-color-rgb), 0.7); }
-      50%       { opacity: 0.4; box-shadow: 0 0 4px rgba(var(--accent-color-rgb), 0.3); }
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
     }
     .pulse-dot {
       width: 8px; height: 8px; border-radius: 50%;
@@ -1086,7 +1087,7 @@
     html, body, * { scrollbar-width: none; }
     ::-webkit-scrollbar { display: none; width: 0; height: 0; }
     /* ---------- portada: rayos y halo detrás de la portada (las bolitas de luz y las chispas las pinta hero-fx.js) ---------- */
-    .hfx-rays { position: absolute; left: 50%; top: 50%; width: 210%; aspect-ratio: 1; z-index: -1; pointer-events: none; transform: translate(-50%, -50%) translateZ(-220px); will-change: transform; animation: hfx-rot 40s linear infinite; }
+    .hfx-rays { position: absolute; left: 50%; top: 50%; width: 210%; aspect-ratio: 1; z-index: -1; pointer-events: none; transform: translate(-50%, -50%) translateZ(-220px); will-change: transform; animation: hfx-rot 40s steps(1200) infinite; }   /* (30 pasos por segundo: se ve igual de suave y cuesta la mitad) */
     @keyframes hfx-rot { from { transform: translate(-50%, -50%) translateZ(-220px) rotate(0deg); } to { transform: translate(-50%, -50%) translateZ(-220px) rotate(360deg); } }   /* (siempre detrás de la portada, nunca encima) */
     #hero-cover.hfx-rim { box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 0 60px -10px rgba(var(--accent-color-rgb), .85), 0 40px 100px -30px rgba(var(--accent-color-rgb), .7); }
     @media (prefers-reduced-motion: reduce) { .hfx-rays { animation: none; } }
@@ -1094,10 +1095,10 @@
   <!-- Smooth scroll (Lenis, MIT: assets/vendor/LENIS-LICENSE.txt). Desktop mouse/trackpad only. -->
   <style>html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth iframe{pointer-events:none}</style>
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
-  <script src="./assets/smooth-scroll.js?v=2" defer></script>
-  <script src="./hero-fx.js?v=2" defer></script>
-  <script src="./bg-fx.js?v=4" defer></script>
-  <script src="./pblur.js?v=14" defer></script>
+  <script src="./assets/smooth-scroll.js?v=3" defer></script>
+  <script src="./hero-fx.js?v=3" defer></script>
+  <script src="./bg-fx.js?v=5" defer></script>
+  <script src="./pblur.js?v=15" defer></script>
   <script src="/notice.js?v=4" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 <!-- el formulario de demos se prepara en cuanto el ratón se acerca al botón (o el dedo lo toca): al pulsar, aparece al instante -->

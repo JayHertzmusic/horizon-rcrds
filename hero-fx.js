@@ -4,7 +4,8 @@
    HZFx.start({ rgb: '90, 149, 226', cover: url, rich: true })   rich = bolitas, chispas y rayos (solo la portada) */
 (function () {
   'use strict';
-  var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('hz-lite');
+  addEventListener('hz-lite', function () { still = true; });   // (equipo justo: perf.js)
   var rnd = function (a, b) { return a + Math.random() * (b - a); };
   function canvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 
@@ -135,7 +136,7 @@
     }
     var raf = 0, timer = 0, seen = false;
     // (un temporizador entre fotogramas: en pantallas de 120–240 Hz el navegador descansa en vez de despertarse en cada uno)
-    function frame(t) { raf = 0; if (!seen || document.hidden) return; draw(t); timer = setTimeout(function () { timer = 0; raf = requestAnimationFrame(frame); }, 24); }
+    function frame(t) { raf = 0; if (!seen || document.hidden) return; draw(t); if (still) return; timer = setTimeout(function () { timer = 0; raf = requestAnimationFrame(frame); }, 24); }
     function go() { if (seen && !document.hidden && !raf && !timer && !still) raf = requestAnimationFrame(frame); }
     size(); if (still) { if (!rich) return; draw(0); }
     var rt = 0; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { size(); if (still) draw(0); }, 120); });

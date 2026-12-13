@@ -341,7 +341,9 @@
   }
   function frame() {
     timer = 0; if (document.hidden) return;
-    var now = performance.now(), el = Math.min(.25, (now - last) / 1000), parts = Math.max(1, Math.ceil(el / .025)), k, quiet = true, fast = false; last = now;   // (si la página va lenta, varios pasos por imagen: caen a su velocidad, no a cámara lenta)
+    var now = performance.now();
+    if (now - last < (document.documentElement.classList.contains('hz-lite') ? 28 : 12)) { timer = 1; requestAnimationFrame(frame); return; }   // (como mucho ~60 por segundo, también en pantallas de 144 o 240 Hz)
+    var el = Math.min(.25, (now - last) / 1000), parts = Math.max(1, Math.ceil(el / .025)), k, quiet = true, fast = false; last = now;   // (si la página va lenta, varios pasos por imagen: caen a su velocidad, no a cámara lenta)
     bots = bots.filter(function (b) {
       if (b.s !== size()) fit(b);
       for (k = 0; k < parts; k++) step(b, el / parts);

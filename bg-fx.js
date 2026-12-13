@@ -4,6 +4,7 @@
    pestaña oculta y queda quieto con «reducir movimiento». Sin WebGL no hace nada (queda el negro). */
 (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(function () {   // adorno: cuando la página ya se ve
   'use strict';
+  if (document.documentElement.classList.contains('hz-lite')) return;   // equipo justo (perf.js)
   var MAXL = 8;
   var canvas = document.createElement('canvas');
   canvas.id = 'hz-fx';
@@ -104,8 +105,8 @@
   var blank = false;
   function draw(ms) {
     size(); gather();
-    if (!lights.length) { if (!blank) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); blank = true; } return; }   // sin portadas cerca: nada que pintar
-    blank = false;
+    if (!lights.length) { if (!blank) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); blank = true; canvas.style.visibility = 'hidden'; } return; }   // sin portadas cerca: nada que pintar
+    if (blank) { blank = false; canvas.style.visibility = ''; }
     var s = canvas.width / innerWidth, H = canvas.height;
     for (var i = 0; i < lights.length; i++) {
       var L = lights[i];
@@ -123,6 +124,7 @@
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0, timer = 0;
   // (un temporizador entre fotogramas: así las pantallas de 120–240 Hz no despiertan al navegador en cada uno)
   function loop(ms) { last = ms; draw(ms); raf = 0; timer = setTimeout(function () { timer = 0; raf = requestAnimationFrame(loop); }, 24); }
+  addEventListener('hz-lite', function () { still = true; stop(); canvas.remove(); });
   function start() { if (!raf && !timer && !still && !document.hidden) raf = requestAnimationFrame(loop); }
   function stop() { cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = 0; }
   document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://w.soundcloud.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://soundcloud.com; frame-src https://open.spotify.com https://w.soundcloud.com https://www.youtube.com https://www.youtube-nocookie.com">
+<script src="/perf.js?v=1" async></script>
 <title>HORIZON RCRDS</title>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="/assets/favicon_icon.png">
@@ -362,10 +363,10 @@
   /* portadas de fondo: columnas inclinadas que suben y bajan muy despacio (cada una a su ritmo), desenfocadas y oscuras: de verdad al fondo */
   .dz-mosaic { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .9s ease; }
   .dz-mosaic.on { opacity: 1; }
-  .dz-cols { position: absolute; inset: -35% -15%; display: grid; grid-template-columns: repeat(9, 1fr); gap: 22px; transform: rotate(-12deg); opacity: var(--dz-op, .22); filter: blur(var(--dz-blur, 9px)) saturate(.9); }
-  .dz-col { display: flex; flex-direction: column; gap: 22px; animation: dz-up var(--d, 140s) linear infinite; will-change: transform; }
+  .dz-cols { position: absolute; inset: -35% -15%; transform: rotate(-12deg); }
+  /* (cada columna es una tira de portadas ya desenfocada que se repite justo cada media altura: sin filtros que recalcular y sin salto al volver a empezar) */
+  .dz-col { position: absolute; top: 0; background-repeat: repeat-y; opacity: var(--dz-op, .22); animation: dz-up var(--d, 140s) linear infinite; will-change: transform; }
   .dz-col:nth-child(even) { animation-name: dz-down; }
-  .dz-col img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
   @keyframes dz-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
   @keyframes dz-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
   html.fit header.top, html.fit main, html.fit footer.sig { position: relative; z-index: 2; }
@@ -374,20 +375,20 @@
   .dz-kick { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0 0 12px; font: 700 11px/1 'Barlow', sans-serif; letter-spacing: .32em; text-transform: uppercase; color: rgba(var(--dac-rgb), .95); }
   .dz-kick i { width: 7px; height: 7px; border-radius: 50%; background: var(--dac); box-shadow: 0 0 12px var(--dac); animation: cl-pulse 2s ease-in-out infinite; }
   html.fit main h1 .dz-ac { background: linear-gradient(180deg, #fff 0%, var(--dac) 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  html.fit .q { border-color: rgba(255, 255, 255, .08); background: linear-gradient(180deg, rgba(14, 20, 32, .78), rgba(8, 11, 18, .82)); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); transition: border-color .2s, box-shadow .2s; }
+  html.fit .q { border-color: rgba(255, 255, 255, .08); background: linear-gradient(180deg, rgba(14, 20, 32, .78), rgba(8, 11, 18, .82)); transition: border-color .2s, box-shadow .2s; }
   html.fit .q:focus-within { border-color: rgba(var(--dac-rgb), .55); box-shadow: 0 0 0 1px rgba(var(--dac-rgb), .25), 0 18px 40px -20px rgba(var(--dac-rgb), .55); }
   html.fit .q.bad { border-color: rgba(255, 107, 107, .7); }
   html.fit .q > label { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #dfe7f2; }
   html.fit .req { color: var(--dac); }
   html.fit input:focus, html.fit textarea:focus { border-color: var(--dac); }
-  html.fit .x-seg { border-color: rgba(var(--dac-rgb), .25); background: rgba(8, 12, 20, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  html.fit .x-seg { border-color: rgba(var(--dac-rgb), .25); background: rgba(8, 12, 20, .6); }
   html.fit .x-thumb { background: var(--dac); box-shadow: 0 0 18px -2px rgba(var(--dac-rgb), .7); }
   html.fit .x-seg button.on { color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
   html.fit .send { border: 0; border-radius: 999px; background: linear-gradient(135deg, var(--dac), rgba(var(--dac-rgb), .65)); color: #fff; box-shadow: 0 10px 30px -8px rgba(var(--dac-rgb), .8), inset 0 1px 0 rgba(255, 255, 255, .3); transition: filter .2s, transform .2s; }
   html.fit .send:hover { background: linear-gradient(135deg, var(--dac), rgba(var(--dac-rgb), .65)); color: #fff; filter: brightness(1.12); transform: translateY(-1px); }
   html.fit .send::after { content: '→'; margin-left: 10px; letter-spacing: 0; }
   /* «Thank you»: caja de cristal como las del formulario (no un bloque negro ancho), con el color del release y el botón como Send */
-  html.fit .done { position: relative; max-width: 520px; margin: 0 auto; padding: 54px 36px 48px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 22px; background: linear-gradient(180deg, rgba(14, 20, 32, .72), rgba(8, 11, 18, .8)); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 30px 80px -30px rgba(var(--dac-rgb), .45), inset 0 1px 0 rgba(255, 255, 255, .06); overflow: hidden; }
+  html.fit .done { position: relative; max-width: 520px; margin: 0 auto; padding: 54px 36px 48px; border: 1px solid rgba(255, 255, 255, .08); border-radius: 22px; background: linear-gradient(180deg, rgba(14, 20, 32, .72), rgba(8, 11, 18, .8)); box-shadow: 0 30px 80px -30px rgba(var(--dac-rgb), .45), inset 0 1px 0 rgba(255, 255, 255, .06); overflow: hidden; }
   html.fit .done::before { content: ''; position: absolute; left: 50%; top: 0; width: 60%; height: 1px; transform: translateX(-50%); background: linear-gradient(90deg, transparent, rgba(var(--dac-rgb), .9), transparent); }
   html.fit .done h2 { font-size: clamp(52px, 7vw, 72px); background: linear-gradient(180deg, #fff 0%, var(--dac) 95%); -webkit-background-clip: text; background-clip: text; color: transparent; }
   html.fit .done p { color: #aab4c3; line-height: 1.6; }
@@ -643,20 +644,50 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       for (let i = mixed.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mixed[i], mixed[j]] = [mixed[j], mixed[i]]; }
       // miniatura de 200 px (t-<portada>.jpg, ~8 KB en vez de ~170 KB: con tanto difuminado se ve igual); si aún no existe, la portada normal
       const thumb = f => 't-' + String(f).replace(/\.[a-z0-9]+$/i, '') + '.jpg';
-      const pics = mixed.map(r => `<img src="/assets/${encodeURIComponent(thumb(r.image))}" data-full="/assets/${encodeURIComponent(r.image)}" alt="" decoding="async">`);
-      const cols = Array.from({ length: 9 }, (_, c) => { const set = Array.from({ length: 6 }, (_, k) => pics[(c * 6 + k) % pics.length]).join(''); return `<div class="dz-col" style="--d:${130 + (c * 37) % 70}s">${set}${set}</div>`; }).join('');
-      // el fondo se monta escondido y aparece de golpe cuando TODAS sus portadas ya están listas (antes salían una a una)
-      const add = () => {
+      const load = r => new Promise(done => {
+        const i = new Image(), full = '/assets/' + encodeURIComponent(r.image);
+        i.onload = () => done(i); i.onerror = () => { if (i.dataset.full) done(null); else { i.dataset.full = 1; i.src = full; } };   // (si su miniatura aún no existe, la portada normal)
+        i.decoding = 'async'; i.src = '/assets/' + encodeURIComponent(thumb(r.image));
+      });
+      // una tira: 6 portadas desenfocadas una sola vez, a un cuarto de tamaño (borrosas se ven igual). Lo que sale por abajo entra por arriba
+      const GAP = 22, Q = .25;
+      const strip = (imgs, W, sigma) => {
+        const P = 6 * (W + GAP), H = Math.round(P * Q), q = H / P, m = Math.ceil(sigma * 3 * q), pad = Math.ceil(sigma * 3), w = Math.round((W + pad * 2) * q), h = H + m * 2;
+        const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true }); cv.width = w; cv.height = h;
+        for (let k = -1; k <= 6; k++) {
+          const im = imgs[(k + 6) % 6]; if (!im) continue;
+          const s = Math.min(im.naturalWidth, im.naturalHeight), X = pad * q, Y = k * (W + GAP) * q + m, S = W * q, r = 12 * q;
+          x.save(); x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + S, Y, X + S, Y + S, r); x.arcTo(X + S, Y + S, X, Y + S, r); x.arcTo(X, Y + S, X, Y, r); x.arcTo(X, Y, X + S, Y, r); x.clip();
+          x.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, X, Y, S, S); x.restore();
+        }
+        // desenfoque (tres pasadas de media, con el color premultiplicado) y saturación .9
+        const id = x.getImageData(0, 0, w, h), d = id.data, N = w * h * 4, R = Math.max(1, Math.round(sigma * q * .95)); let A = new Float32Array(N), B = new Float32Array(N);
+        for (let i = 0; i < N; i += 4) { const a = d[i + 3] / 255; A[i] = d[i] * a; A[i + 1] = d[i + 1] * a; A[i + 2] = d[i + 2] * a; A[i + 3] = d[i + 3]; }
+        const pass = (src, dst, n, rows, step, jump) => { for (let y = 0; y < rows; y++) for (let ch = 0; ch < 4; ch++) { const o = y * jump + ch; let sum = 0; for (let i = -R; i <= R; i++) sum += src[o + Math.min(n - 1, Math.max(0, i)) * step]; for (let i = 0; i < n; i++) { dst[o + i * step] = sum / (2 * R + 1); sum += src[o + Math.min(n - 1, i + R + 1) * step] - src[o + Math.max(0, i - R) * step]; } } };
+        for (let i = 0; i < 3; i++) { pass(A, B, w, h, 4, w * 4); pass(B, A, h, w, w * 4, 4); }
+        for (let i = 0; i < N; i += 4) { const a = A[i + 3] / 255 || 1, r = A[i] / a, g = A[i + 1] / a, b = A[i + 2] / a, l = r * .213 + g * .715 + b * .072; d[i] = l + (r - l) * .9; d[i + 1] = l + (g - l) * .9; d[i + 2] = l + (b - l) * .9; d[i + 3] = A[i + 3]; }
+        x.putImageData(id, 0, 0);
+        const out = document.createElement('canvas'); out.width = w; out.height = H; out.getContext('2d').drawImage(cv, 0, m, w, H, 0, 0, w, H);
+        return { url: out.toDataURL('image/webp', .9), P, pad };
+      };
+      // el fondo se monta escondido y aparece cuando ya está dibujado
+      const add = async () => {
         if (document.querySelector('.dz-mosaic')) return;
-        document.body.insertAdjacentHTML('afterbegin', `<div class="dz-mosaic" aria-hidden="true"><div class="dz-cols">${cols}</div></div>`);
-        const m = document.querySelector('.dz-mosaic'), imgs = [...new Set([...m.querySelectorAll('img')])];
-        // cada foto cuenta como lista al cargar; si su miniatura aún no existe, se pide la portada normal y se espera a esa
-        const ready = Promise.all(imgs.map(i => new Promise(done => {
-          if (i.complete && i.naturalWidth) return done();
-          i.addEventListener('load', done);
-          i.addEventListener('error', () => { if (i.dataset.full && i.getAttribute('src') !== i.dataset.full) i.src = i.dataset.full; else done(); });
-        })));
-        Promise.race([ready, new Promise(r => setTimeout(r, 4000))]).then(() => { m.getBoundingClientRect(); m.classList.add('on'); });
+        const m = document.createElement('div'); m.className = 'dz-mosaic'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = '<div class="dz-cols">' + '<div class="dz-col"></div>'.repeat(9) + '</div>';
+        document.body.prepend(m);
+        const uniq = mixed.slice(0, 54), got = await Promise.all(uniq.map(r => Promise.race([load(r), new Promise(z => setTimeout(z, 6000, null))]))), box = m.firstChild, els = [...box.children];
+        let was = 0;
+        const paint = async () => {
+          const full = box.offsetWidth, W = (full - 8 * GAP) / 9; if (full === was || W < 10) return; was = full;
+          const sigma = parseFloat(getComputedStyle(box).getPropertyValue('--dz-blur')) || 9;
+          for (let c = 0; c < 9; c++) {
+            const s = strip(Array.from({ length: 6 }, (_, k) => got[(c * 6 + k) % got.length]), W, sigma), st = els[c].style;
+            st.cssText = `left:${c * (W + GAP) - s.pad}px;width:${W + s.pad * 2}px;height:${s.P * 2}px;background-image:url(${s.url});background-size:100% ${s.P}px;--d:${130 + (c * 37) % 70}s`;
+            await new Promise(r => setTimeout(r));   // (una columna cada vez: no frena al que escribe)
+          }
+        };
+        await paint(); requestAnimationFrame(() => m.classList.add('on'));
+        let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(paint, 250); });
       };
       if (document.readyState === 'complete') add(); else addEventListener('load', add, { once: true });
     }).catch(() => {});

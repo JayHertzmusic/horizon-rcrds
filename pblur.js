@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   if (!CSS.supports('backdrop-filter', 'blur(1px)') && !CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
-  var N = 6, FADE = 10, SHOW = 220;
+  var N = 4, PX = [0, 1.4, 4.5, 12.8], FADE = 10, SHOW = 220;   // tres capas (antes cinco: se ve igual y cuesta casi la mitad)
   // borde inferior: varios pasos para que el oscuro no corte en seco (nada de línea)
   function fade(c, a) {
     return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
@@ -31,7 +31,7 @@
       var end = Math.min(N, i + 3), len = end - i, dir = dyn ? 'to top' : 'to bottom';
       var m = 'linear-gradient(' + dir + ', transparent 0%, #000 ' + 100 / len + '%' + (i < N - 1 ? ', #000 ' + 200 / len + '%' + (i + 3 <= N ? ', transparent 100%' : '') : '') + ')';
       var from = i / N * 100 + '%', to = (N - end) / N * 100 + '%', band = dyn ? to + ' 0 ' + from + ' 0' : from + ' 0 ' + to + ' 0';
-      var px = Math.pow(2, i) * 0.4;
+      var px = PX[i];
       var on = dyn ? 'blur(calc(' + px + 'px * var(--o, 0)))' : 'blur(' + px + 'px)';
       var l = blurLayer(dyn ? 'none' : on, m, band);
       l._on = on;

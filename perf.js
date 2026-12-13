@@ -24,7 +24,7 @@
 
   // ¿cuántas imágenes por segundo salen de verdad? (1,5 s). Dos medidas malas: modo ligero
   function measure() {
-    if (busy || tries >= 6 || document.hidden || root.classList.contains('hz-lite')) return;
+    if (busy || tries >= 9 || document.hidden || root.classList.contains('hz-lite')) return;
     busy = true; tries++;
     var n = 0, t0 = 0, last = 0, gap = 0;
     requestAnimationFrame(function f(t) {
@@ -39,7 +39,7 @@
       else if (bad) bad--;
     });
   }
-  function begin() { setTimeout(measure, 2000); setTimeout(measure, 9000); }
+  function begin() { [1200, 3600, 6500, 12000].forEach(function (ms) { setTimeout(measure, ms); }); }
   if (document.readyState === 'complete') begin(); else addEventListener('load', begin, { once: true });
   var wait = 0;
   addEventListener('scroll', function () { if (performance.now() - wait > 4000 && performance.now() > 4000) { wait = performance.now(); measure(); } }, { passive: true, capture: true });

@@ -139,7 +139,7 @@
   // (si ya iba andando, solo cambia de destino; si está en pleno salto, primero cae)
   function go(b, x) { if (b.y > b.s * .2 && b.tx == null) { b.next = x; return; } if (b.tx == null) { b.ph = Math.asin(clamp(b.y / (b.s * .2), 0, 1)); b.vy = 0; } b.next = null; b.tx = x; }
   var layer = null, bots = [], timer = 0, last = 0, mx = -1, my = -1, mAt = 0, offT = 0, calm = matchMedia('(prefers-reduced-motion: reduce)');
-  function size() { return innerWidth < 901 ? 16 : 21; }
+  function size() { return innerWidth < 901 ? 19 : 25; }
   function lo() { return (innerWidth < 901 ? 4 : 244) + size() * .6; }
   function hi() { return innerWidth - (innerWidth < 901 ? 4 : 22) - size() * .6; }
   function free(b, x) { return bots.every(function (o) { return o === b || o.gone || Math.abs((o.tx == null ? o.x : o.tx) - x) > 34; }); }   // (34: lo que ocupa su zona de agarre)
@@ -259,7 +259,7 @@
   function wake() { if (!timer && bots.length && !document.hidden) { last = performance.now(); timer = setTimeout(frame, 0); } }
   function jump(b, v) { if (b.y <= 0 && !calm.matches) { b.vy = v; b.vs = -2.5; } }
   // golpe contra el suelo a v px/s: se aplasta (más cuanto más fuerte), y si up, sale otra vez hacia arriba con esa velocidad
-  function hit(b, v, up) { b.hit = { t: 0, d: .075 + clamp(v / 1500, 0, 1) * .05, a: clamp(v / 1500, .1, 1) * .42, from: b.sq, up: up || 0 }; b.jel = .9; b.tv += clamp(b.vx / 130, -5, 5); }
+  function hit(b, v, up) { b.hit = { t: 0, d: .075 + clamp(v / 1500, 0, 1) * .05, a: clamp(v / 1500, .1, 1) * .26, from: b.sq, up: up || 0 }; b.jel = .4; b.tv += clamp(b.vx / 300, -2, 2); }
   function step(b, dt) {
     var s = b.s, air = b.drag || b.net || b.up > 0 || b.vu > 0 || b.hit && b.hit.up, asleep = b.st === 'z' && b.tx == null && !air, work = b.st === 'w', still = calm.matches;
     b.grow = clamp(b.grow + (b.gone ? -4 : 2.6) * dt, 0, 1);
@@ -287,13 +287,13 @@
       if (b.hit.t + dt >= b.hit.d) { b.vu = b.hit.up; b.vs = -b.hit.a * 9; b.hit = null; }
     } else if (b.up > 0 || b.vu > 0) {   // cae (o vuela) y rebota
       b.vu -= 2500 * dt; b.up += b.vu * dt; b.x += b.vx * dt; b.ty = clamp(b.vx / 500, -1, 1); b.tp = b.vu < 0 ? .7 : -.6;
-      if (b.x < s / 2 || b.x > innerWidth - s / 2) { b.x = clamp(b.x, s / 2, innerWidth - s / 2); b.vx *= -.62; b.tv -= clamp(b.vx / 90, -7, 7); b.vs -= clamp(Math.abs(b.vx) / 260, 0, 3); }
+      if (b.x < s / 2 || b.x > innerWidth - s / 2) { b.x = clamp(b.x, s / 2, innerWidth - s / 2); b.vx *= -.4; b.tv -= clamp(b.vx / 200, -3, 3); b.vs -= clamp(Math.abs(b.vx) / 260, 0, 3); }
       if (b.up > innerHeight - s) { b.up = innerHeight - s; b.vu = -Math.abs(b.vu) * .3; }
-      if (b.up <= 0) { var v = -b.vu; b.up = b.vu = 0; hit(b, v, v > 150 ? v * .58 : 0); b.vx *= b.hit.up ? .74 : 0; }   // (cada bote, algo más de la mitad del anterior)
+      if (b.up <= 0) { var v = -b.vu; b.up = b.vu = 0; hit(b, v, v > 500 ? v * .25 : 0); b.vx *= b.hit.up ? .5 : 0; }   // (un solo bote, pequeño)
       if (b.fly) { if (b.up > 0 || b.vu > 0 || b.hit && b.hit.up) told(b, 0, performance.now()); else land(b); }
       else if (!b.up && !b.vu && !(b.hit && b.hit.up) && (b.x < lo() || b.x > hi())) go(b, clamp(b.x, lo(), hi()));
     } else if (b.fly) land(b);
-    b.tv += (((air ? clamp(b.vx / 1600, -.5, .5) : 0) - b.tilt) * 210 - b.tv * 11) * dt; b.tilt = clamp(b.tilt + b.tv * dt, -.7, .7);   // (se balancea y se endereza)
+    b.tv += (((air ? clamp(b.vx / 1600, -.5, .5) : 0) - b.tilt) * 210 - b.tv * 20) * dt; b.tilt = clamp(b.tilt + b.tv * dt, -.7, .7);   // (se balancea y se endereza)
     // pasea a saltitos hasta su sitio
     if (air) { /* nada más */ } else if (b.tx != null) {
       var dir = b.tx > b.x ? 1 : -1; b.ty = dir * .85; b.tp = .1;
@@ -301,7 +301,7 @@
       b.y = Math.abs(up) * s * (work ? .2 : .13); if (was > b.y && b.y < s * .03) b.vs += .9;
       if (Math.abs(b.tx - b.x) < s * .06) { b.x = b.tx; b.tx = null; b.wait = Math.max(b.wait, rnd(work ? 1 : 3, work ? 4.5 : 9)); }
     } else if (b.vy || b.y > 0) {
-      b.vy -= s * 26 * dt; b.y += b.vy * dt; if (b.y <= 0) { var w = -b.vy; b.y = 0; b.vy = 0; hit(b, w * 5); if (w > s * 2.4) { b.vy = w * .42; b.y = .01; } else if (b.next != null) go(b, b.next); }
+      b.vy -= s * 26 * dt; b.y += b.vy * dt; if (b.y <= 0) { var w = -b.vy; b.y = 0; b.vy = 0; hit(b, w * 5); if (b.next != null) go(b, b.next); }
     }
     if (b.tx == null && !asleep && !air && b.next == null) {
       b.wait -= dt;
@@ -318,10 +318,10 @@
     b.yaw += (b.ty - b.yaw) * Math.min(1, dt * 7); b.pit += (b.tp - b.pit) * Math.min(1, dt * 7);
     if (b.hit) {
       b.hit.t += dt; var hq = Math.min(1, b.hit.t / b.hit.d); b.sq = b.hit.from * (1 - hq) + b.hit.a * Math.sin(hq * PI); b.vs = 0;
-      if (hq === 1 && !b.hit.up) { b.vs = -b.hit.a * 12; b.hit = null; }   // (y se queda temblando)
+      if (hq === 1 && !b.hit.up) { b.vs = -b.hit.a * 5; b.hit = null; }
     } else {
       var long = air && !b.drag && b.up > 2 ? -clamp(Math.abs(b.net ? b.net.v || 0 : b.vu) / 1700, 0, 1) * .2 : 0; b.jel -= dt;   // estirado cuanto más rápido va
-      b.vs += ((long - b.sq) * (b.jel > 0 ? 300 : 190) - b.vs * (b.jel > 0 ? 8.5 : 13)) * dt; b.sq = clamp(b.sq + b.vs * dt, -.26, .42);
+      b.vs += ((long - b.sq) * (b.jel > 0 ? 300 : 190) - b.vs * (b.jel > 0 ? 20 : 13)) * dt; b.sq = clamp(b.sq + b.vs * dt, -.26, .42);
     }
     b.blink -= dt; if (b.blink < -.16) b.blink = rnd(1.6, 5.5);
     b.eye = asleep ? Math.max(0, b.eye - dt * 3) : b.blink < 0 ? Math.abs(b.blink + .08) / .08 : Math.min(1, b.eye + dt * 6);

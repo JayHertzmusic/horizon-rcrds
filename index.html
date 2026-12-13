@@ -2382,11 +2382,11 @@ function buildDemoWall(releases) {
   }
 }
 /* Fondo de portadas de Demos: ninguna se repite a la vista. Igual en index.html y form.html.
-   coverOrder: una por portada (releases con la misma portada tienen el mismo color: entra solo el último), al azar pero con las
-   últimas por delante (cada 10 hacia atrás, la mitad de probabilidad) */
+   coverOrder: una por portada (releases con la misma portada tienen el mismo color: entra solo el último), de la más nueva a la
+   más vieja. Se usan siempre las últimas, las que quepan en pantalla; al azar (mix) es solo dónde sale cada una */
 function coverOrder(releases) {
   const seen = new Set(), list = releases.filter(r => r && r.image).filter(r => { const k = String(r.color || r.image).toLowerCase(); return !seen.has(k) && seen.add(k); });
-  return list.map((r, i) => ({ image: r.image, turn: -Math.log(1 - Math.random()) * Math.pow(2, i / 10), mix: Math.random() })).sort((a, b) => a.turn - b.turn);
+  return list.map(r => ({ image: r.image, mix: Math.random() }));
 }
 /* coverColumns: las columnas que se ven (view: las 4 esquinas de la pantalla, en las medidas del muro) y lo que mide su parte visible.
    Cada una lleva las portadas justas para que no se vea la misma arriba y abajo. Si no hay bastantes, portadas más grandes */
@@ -2430,7 +2430,7 @@ function fillDemoWall(plane, covers) {
       const c = m.m12 * D + sy * m.m13, d = m.m22 * D + sy * m.m23, f = (sy - oy + cy) * D, det = a * d - b * c;
       return [ox + (e * d - b * f) / det, oy + (a * f - e * c) / det];
     });
-    const g = coverColumns(covers, view, W / 2, innerWidth <= 1023 ? 140 : 210, GAP);
+    const g = coverColumns(covers, view, W / 2, innerWidth <= 1023 ? 140 : 210, GAP, 50);   /* (50 como mucho: en pantallas grandes, portadas más grandes en vez de más viejas) */
     /* cada columna lleva sus portadas dos veces, para que el movimiento no tenga corte */
     plane.innerHTML = g.cols.map((c, i) => `<div class="dx-col" style="left:${c.x.toFixed(1)}px;top:${c.top.toFixed(1)}px;width:${g.size.toFixed(1)}px;animation-duration:${(c.n * g.tile / (i % 2 ? 24 : 29)).toFixed(1)}s;animation-delay:${-i * 7}s">${
       c.images.concat(c.images).map(f => `<img src="${escHtml(smallCover(f))}" alt="" decoding="async" />`).join('')}</div>`).join('');

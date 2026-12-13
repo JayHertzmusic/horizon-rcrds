@@ -622,11 +622,11 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     }
   });
   /* Fondo de portadas de Demos: ninguna se repite a la vista. Igual en index.html y form.html.
-     coverOrder: una por portada (releases con la misma portada tienen el mismo color: entra solo el último), al azar pero con las
-     últimas por delante (cada 10 hacia atrás, la mitad de probabilidad) */
+     coverOrder: una por portada (releases con la misma portada tienen el mismo color: entra solo el último), de la más nueva a la
+   más vieja. Se usan siempre las últimas, las que quepan en pantalla; al azar (mix) es solo dónde sale cada una */
   function coverOrder(releases) {
     const seen = new Set(), list = releases.filter(r => r && r.image).filter(r => { const k = String(r.color || r.image).toLowerCase(); return !seen.has(k) && seen.add(k); });
-    return list.map((r, i) => ({ image: r.image, turn: -Math.log(1 - Math.random()) * Math.pow(2, i / 10), mix: Math.random() })).sort((a, b) => a.turn - b.turn);
+    return list.map(r => ({ image: r.image, mix: Math.random() }));
   }
   /* coverColumns: las columnas que se ven (view: las 4 esquinas de la pantalla, en las medidas del muro) y lo que mide su parte visible.
      Cada una lleva las portadas justas para que no se vea la misma arriba y abajo. Si no hay bastantes, portadas más grandes */

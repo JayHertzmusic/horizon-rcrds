@@ -34,4 +34,18 @@ await ev(`document.querySelector('.x-mode [data-mode="collab"]').click()`);await
 await load();await foc(A);await type('Ana & Bob & Cleo');await sleep(500);await send('Page.reload');await sleep(2400);await is('recargar la página','collab 3 [Ana | Bob | Cleo]');
 await foc(`document.querySelector('[data-role="a1e"] input')`);await type('a@x.com');await foc(`document.querySelector('#co2e')`);await type('b@x.com');await foc(`document.querySelector('#co3e')`);await type('c@x.com');await foc(`document.querySelector('[data-role=trk] input')`);await type('Tema');await foc(`document.querySelector('[data-role=lnk] input')`);await type('https://soundcloud.com/x/y');
 await ev(`document.querySelector('#f .send').click()`);await sleep(1800);console.log('   enviado:',await ev(`window.__post||document.getElementById('err')?.textContent`));
+const t1=async(txt,want)=>{await load();await foc(A);await type(txt);await is('«'+txt+'»',want)};
+await t1('Ana, Bob','collab 2 [Ana | Bob]');
+await btn('mode="solo"');await is('  → Solo','solo [Ana, Bob]');await btn('mode="collab"');await is('  → Collaboration','collab 2 [Ana | Bob]');
+await btn('mode="solo"');await foc(A);await back(8);await type('Cleo, Dan');await is('  borrar y otros dos con coma','collab 2 [Cleo | Dan]');
+await t1('Ana,Bob,Cleo','collab 3 [Ana | Bob | Cleo]');
+await t1('Ana, Bob & Cleo','collab 3 [Ana | Bob | Cleo]');
+await t1('Ana, Bob, and Cleo','collab 3 [Ana | Bob | Cleo]');
+await t1('Ana x Bob','collab 2 [Ana | Bob]');
+await t1('ANA X BOB','collab 2 [ANA | BOB]');await t1('Lil Nas X','solo [Lil Nas X]');await t1('Lil Nas X, Bob','collab 2 [Lil Nas X | Bob]');await load();await foc(A);await send('Input.insertText',{text:'Ana, Bob, and Cleo'});await sleep(500);await is('pegar «Ana, Bob, and Cleo»','collab 3 [Ana | Bob | Cleo]');await btn('mode="solo"');await is('  → Solo','solo [Ana, Bob, and Cleo]');
+await t1('Ana feat. Bob','collab 2 [Ana | Bob]');
+await t1('Ana ft Bob','collab 2 [Ana | Bob]');
+await t1('Ana and Bob','collab 2 [Ana | Bob]');
+await t1('Ana + Bob','collab 2 [Ana | Bob]');
+await t1('Ana / Bob','collab 2 [Ana | Bob]');
 console.log(ok+' bien, '+bad+' mal');await send('Browser.close');await sleep(900);try{fs.rmSync(dir,{recursive:true,force:true})}catch{}process.exit(0);

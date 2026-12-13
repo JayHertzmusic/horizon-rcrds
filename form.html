@@ -861,9 +861,11 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   /* Demos: «Solo release» o «Collaboration». En colaboración, una fila por artista (nombre | email) y luego el track.
      Si en «Solo» escriben varios nombres («A & B», «A, B», «A x B», «A feat. B»), pasa solo a «Collaboration».
      Lo escrito no se pierde nunca: al cambiar de modo o de número de artistas se recuerda (coKeep) y vuelve a salir. */
+  // («A, B, and C»: el «and» no es parte del nombre. La X mayúscula solo separa si todo va en mayúsculas: «ANA X BOB» sí, «Lil Nas X» no)
+  const LINK_WORD = /^(?:and|feat\.?|ft\.?|&)\s+(?=\S)/;
   const splitArtists = v => {
     const seen = new Set();
-    return String(v || '').split(/\s*[,&+\/]\s*|\s+(?:feat\.?|ft\.?|featuring|vs\.?|and)\s+/i).flatMap(x => x.split(/\s+x\s+/)).map(x => x.trim()).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+    return String(v || '').split(/\s*[,&+\/]\s*|\s+(?:feat\.?|ft\.?|featuring|vs\.?|and)\s+/i).flatMap(x => x.split(x === x.toUpperCase() ? /\s+X\s+/ : /\s+x\s+/)).map(x => x.trim().replace(LINK_WORD, '')).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
   };
   // los nombres y lo que había escrito entre ellos («A & B» → A, B y « & »); del tercero en adelante, todo junto
   function artistParts(v) {
@@ -1055,6 +1057,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   document.addEventListener('input', e => {
     const m = form?.multi, el = e.target; if (!m) return;
     const main = el.name === m.artist, second = el.id === 'co2n';
+    if (coSep && (second || el.id === 'co3n') && LINK_WORD.test(el.value)) el.value = el.value.replace(LINK_WORD, '');
     if (!main && !second) return;
     const p = artistParts(el.value);
     if (coMode === 'solo') {

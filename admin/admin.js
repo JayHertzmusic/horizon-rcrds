@@ -825,7 +825,7 @@
         <p class="info sm-txt">Your name and your creature show in this colour.</p>
         ${botsAll || u.owner ? `<div class="bot-h"><p class="mini">Your creature</p>${u.owner ? `<label class="bot-all" title="Show the creatures in everyone’s panel"><span>On for everyone</span><span class="switch"><input type="checkbox" id="bots-all" ${botsAll ? 'checked' : ''}><span></span></span></label>` : ''}</div>
         <div class="bot-pick${botsAll ? '' : ' off'}">${(window.HZBots?.kinds || []).map(([k, n]) => `<button type="button" class="bp${k === myBot() ? ' on' : ''}" data-act="me-bot" data-b="${k}" title="${n}" aria-label="${n}" aria-pressed="${k === myBot()}"><canvas></canvas></button>`).join('')}</div>
-        <p class="info sm-txt">The team sees it walking below while you’re online.</p>` : ''}
+        <p class="info sm-txt">${PHONE ? 'The team sees it on their computers while you’re online.' : 'The team sees it walking below while you’re online.'}</p>` : ''}
       </div>`);
     d.querySelector('#bots-all')?.addEventListener('change', e => switchBots(e.target.checked));
     d.querySelectorAll('.bp').forEach(b => HZBots.icon(b.firstChild, b.dataset.b, u.color));
@@ -2539,6 +2539,9 @@
   let live = null, done = null, liveBusy = false;
   // bichos del equipo conectado (admin/bots.js): cada uno dice si está trabajando (w), tranquilo (i) o dormido (z: con la
   // pestaña de fondo o 5 min sin tocar nada). El tuyo cambia al momento
+  // en el teléfono no salen (ni se entra en la sala: si no, su bicho se quedaría parado en las pantallas de los demás;
+  // así cada ordenador lo pasea por su cuenta). Tabletas y ordenadores, aunque la ventana sea estrecha, sí
+  const PHONE = /iPhone|iPod|Android.*Mobile/.test(navigator.userAgent) || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600);
   let botsAll = true;   // (los owners los apagan y encienden para todos: perfil → Your creature)
   let online = [], actAt = Date.now(), mySt = 'w';
   const myState = () => document.hidden || Date.now() - actAt > 5 * 60e3 ? 'z' : Date.now() - actAt > 60e3 ? 'i' : 'w';
@@ -2546,7 +2549,7 @@
     if (!window.HZBots) return;
     mySt = myState();
     const up = (a, b) => 'ziw'.indexOf(a) > 'ziw'.indexOf(b || 'z') ? a : b || 'z';   // (con el panel en dos sitios, cuenta el más despierto)
-    HZBots.set(auth ? online.map(o => ({ ...o, st: o.me ? up(mySt, roomSt.get(o.id)) : roomSt.get(o.id) || o.st })) : []);
+    HZBots.set(auth && !PHONE ? online.map(o => ({ ...o, st: o.me ? up(mySt, roomSt.get(o.id)) : roomSt.get(o.id) || o.st })) : []);
     roomSay();
   }
   // la sala en directo (worker/room.js): un WebSocket para que los bichos se muevan igual en las pantallas de todos.
@@ -2573,7 +2576,7 @@
   function roomSay() { if (room?.readyState === 1 && roomSaid !== mySt) { roomSaid = mySt; roomSend({ t: 's', st: mySt }); } }
   function roomClose() { const w = room; room = null; clearTimeout(roomT); roomSt.clear(); if (w) { w.onclose = w.onmessage = w.onopen = null; try { w.close(1000); } catch { /* ya cerrado */ } } window.HZBots?.recv({ t: 'off' }); }
   function roomOpen() {
-    if (room || !botsAll || !auth?.token || !window.HZBots || !window.WebSocket) return;
+    if (PHONE || room || !botsAll || !auth?.token || !window.HZBots || !window.WebSocket) return;
     clearTimeout(roomT);
     let w; try { w = new WebSocket(new URL((CFG.api || '') + '/api/live/ws', location.href).href.replace(/^http/, 'ws'), ['hz', auth.token]); } catch { return; }
     room = w; HZBots.send = roomSend;

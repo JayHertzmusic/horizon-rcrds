@@ -36,5 +36,8 @@
   "triggers": { "crons": ["*/30 * * * *", "15,45 * * * *"] },
   "d1_databases": [{ "binding": "DB", "database_name": "horizon-web", "database_id": "a9514982-6bf4-47ad-8181-cd95caf3df46" }],
   "kv_namespaces": [{ "binding": "FILES", "id": "f2ce183033764564beb769fcb97505bc" }],
+  // la sala del equipo en directo (bichos del panel): WebSockets que duermen cuando nadie dice nada (plan gratis)
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "TeamRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["TeamRoom"] }],
   "observability": { "enabled": true }
 }

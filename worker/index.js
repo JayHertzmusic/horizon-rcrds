@@ -6,6 +6,7 @@
    - La sincronización con SoundCloud (GitHub Actions) se identifica con el token OIDC que GitHub da a ese
      workflow: no hay claves guardadas en ningún sitio. */
 import { inboundMail } from './inbound.js';
+export { TeamRoom } from './room.js';
 import STATIC_FILES from './static-files.json';
 import { FORM_SCHEMA, FORM_LINK_COLUMNS, FormError, formsApi, publicFormsApi, formsCount, formsUnseen, gformHook, shortLinkForm } from './forms.js';
 import { CONTRACT_SCHEMA, CONTRACT_COLUMNS, SIGNER_COLUMNS, ContractError, contractsApi, signApi, checkDriveFiles } from './contracts.js';
@@ -288,7 +289,9 @@ async function startSession(env, g, area) {
   return { token, user: { email: g.email, name: who.label || g.name, picture: g.picture, ...who, formsCount: await formsCount(env, { ...who, email: g.email }) }, sections: await sections(env) };
 }
 async function session(req, env) {
-  const m = (req.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)$/);
+  // (un WebSocket no puede llevar Authorization: la sesión va en Sec-WebSocket-Protocol, nunca en la dirección)
+  const wsTok = req.headers.get('Upgrade') === 'websocket' ? (req.headers.get('Sec-WebSocket-Protocol') || '').match(/^hz,\s*([\w-]{20,80})$/)?.[1] : '';
+  const m = (wsTok ? 'Bearer ' + wsTok : req.headers.get('Authorization') || '').match(/^Bearer\s+(\S+)$/);
   if (!m) throw new HttpError(401, 'You need to sign in.');
   if (m[1].includes('.')) return verifyGithubSync(m[1], env);
   const hash = await sha256(m[1]);
@@ -365,17 +368,17 @@ async function avatarApi(req, env, s) {
   return { ok: true, picture: avatarUrl(id) };
 }
 /* Bichos del equipo: quién está conectado ahora. El panel avisa en cada /api/live (st: w trabajando · i tranquilo · z dormido);
-   si deja de avisar 130 s, ya no está. A los demás solo les llega nombre, color y bicho (nunca el email). */
+   si deja de avisar 200 s, ya no está. En directo (entradas, salidas, movimientos): room.js. A los demás solo les llega nombre, color y bicho (nunca el email). */
 const BOTS = ['clover', 'flower', 'star', 'ghost', 'mech', 'circle', 'hexagon', 'square', 'triangle', 'blob', 'drop', 'droid', 'alien', 'cat', 'cloud', 'pill', 'pebble', 'puddle'];
-const ONLINE_MS = 130e3;
+const ONLINE_MS = 200e3;   // (una pestaña de fondo solo avisa una vez por minuto, y a veces el navegador la retrasa)
 async function online(env, s, st) {
   const DB = env.DB, t = now();
   if (!s.bot) {   // la primera vez se le da uno que no tenga nadie (luego lo cambia en su perfil)
     const used = (await DB.prepare('SELECT bot FROM panel_profiles WHERE bot IS NOT NULL').all()).results.map(r => r.bot), left = BOTS.filter(b => !used.includes(b)), from = left.length ? left : BOTS;
     await DB.prepare('INSERT INTO panel_profiles (email, bot, updated_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET bot = COALESCE(panel_profiles.bot, excluded.bot)').bind(s.email, from[crypto.getRandomValues(new Uint8Array(1))[0] % from.length], t).run();
   }
-  // (se escribe como mucho cada 40 s, o al cambiar de estado)
-  await DB.prepare('INSERT INTO panel_presence (email, at, st) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET at = excluded.at, st = excluded.st WHERE panel_presence.at < ? OR panel_presence.st <> excluded.st').bind(s.email, t, st, t - 40e3).run();
+  // (se escribe como mucho cada 40 s, o al despertarse: con el panel en dos sitios, el dormido no pisa al despierto)
+  await DB.prepare("INSERT INTO panel_presence (email, at, st) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET at = excluded.at, st = excluded.st WHERE panel_presence.at < ? OR instr('ziw', excluded.st) > instr('ziw', panel_presence.st)").bind(s.email, t, st, t - 40e3).run();
   const rows = (await DB.prepare(`SELECT o.rowid AS id, o.email, o.st, p.bot, COALESCE(p.color, m.color) AS color, m.email AS member, COALESCE(m.label, (SELECT ps.name FROM panel_sessions ps WHERE ps.email = o.email AND length(ps.name) > 0 ORDER BY ps.created_at DESC LIMIT 1), m.name) AS name
     FROM panel_presence o LEFT JOIN panel_profiles p ON p.email = o.email LEFT JOIN panel_members m ON m.email = o.email WHERE o.at > ? ORDER BY o.rowid LIMIT 24`).bind(t - ONLINE_MS).all()).results;
   const own = owners(env);
@@ -888,7 +891,7 @@ async function api(req, env, p, ctx) {
   }
   if (p === '/api/auth/me' && req.method === 'GET') return json({ user: { ...userOut(s), formsCount: await formsCount(env, s) }, sections: await sections(env) });
   if (p === '/api/auth/logout' && req.method === 'POST') {
-    if (!s.sync) await env.DB.batch([env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(s.hash), env.DB.prepare('DELETE FROM panel_presence WHERE email = ?').bind(s.email)]);
+    if (!s.sync) await env.DB.batch([env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(s.hash), env.DB.prepare('UPDATE panel_presence SET at = 0 WHERE email = ?').bind(s.email)]);
     return json({ ok: true });
   }
   // ¿ha cambiado algo? (el panel lo pregunta cada pocos segundos: versión de la web, historial y equipo)
@@ -910,7 +913,16 @@ async function api(req, env, p, ctx) {
     return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un, rep: rp?.f || '', online: on });
   }
   // cierra el panel: su bicho se va ya (si lo tiene abierto en otro sitio, vuelve solo en unos segundos)
-  if (p === '/api/live/bye' && req.method === 'POST') { if (!s.sync) await env.DB.prepare('DELETE FROM panel_presence WHERE email = ?').bind(s.email).run(); return json({ ok: true }); }
+  if (p === '/api/live/bye' && req.method === 'POST') { if (!s.sync) await env.DB.prepare('UPDATE panel_presence SET at = 0 WHERE email = ?').bind(s.email).run(); return json({ ok: true }); }   // (la fila se queda: su número es el del bicho)
+  // la sala en directo (WebSocket)
+  if (p === '/api/live/ws') {
+    if (s.sync || req.headers.get('Upgrade') !== 'websocket' || !origin) throw new HttpError(400, 'Not available.');
+    const t = now();
+    await env.DB.prepare("INSERT INTO panel_presence (email, at, st) VALUES (?, ?, 'w') ON CONFLICT(email) DO UPDATE SET at = excluded.at").bind(s.email, t).run();
+    const row = await env.DB.prepare('SELECT rowid AS id FROM panel_presence WHERE email = ?').bind(s.email).first();
+    const h = new Headers(req.headers); h.delete('Authorization'); h.delete('Sec-WebSocket-Protocol'); h.set('x-bot-id', String(row.id)); h.set('x-bot-email', s.email);
+    return env.ROOM.get(env.ROOM.idFromName('team')).fetch(new Request(req.url, { headers: h }));
+  }
   if (p === '/api/data' && req.method === 'GET') {
     if (!s.sync && !anyCan(s, 'view')) throw new HttpError(403, 'You have no sections yet.');
     // la sincronización con SoundCloud recibe también los números de release del Calendar (los de verdad)

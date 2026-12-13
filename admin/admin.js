@@ -422,7 +422,7 @@
     try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* nada */ }
     preview = null;
     $('#m-composer')?.remove();   // (la ventana de redactar de Mail no se queda abierta)
-    clearAuth(); auth = null; repo = null; online = []; showBots(); editing = null; setDirtyBase(null); teamData = null; teamErr = '';
+    clearAuth(); auth = null; repo = null; online = []; roomClose(); showBots(); editing = null; setDirtyBase(null); teamData = null; teamErr = '';
     watchId++; deploy();
     loginView(message);
   }
@@ -806,17 +806,17 @@
     d.querySelectorAll('.bp').forEach(b => HZBots.icon(b.firstChild, b.dataset.b, u.color));
     return d;
   }
-  const myBot = () => auth.user.bot || online.find(o => o.me)?.bot || '';
+  const myBot = () => online.find(o => o.me)?.bot || auth.user.bot || '';
   async function setMyBot(b) {
     $$('#sheet .bp').forEach(x => { const on = x.dataset.b === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    const was = auth.user.bot; auth.user.bot = b; showBots();
-    try { await api('POST', '/api/me/bot', { bot: b }); saveMe({ bot: b }); toast('Creature saved'); }
-    catch (e) { auth.user.bot = was; showBots(); toast(e.message); }
+    const me = online.find(o => o.me), was = myBot(); auth.user.bot = b; if (me) me.bot = b; showBots();
+    try { await api('POST', '/api/me/bot', { bot: b }); saveMe({ bot: b }); roomSend({ t: 'r' }); toast('Creature saved'); }
+    catch (e) { auth.user.bot = was; if (me) me.bot = was; showBots(); toast(e.message); }
   }
   async function setMyColor(c) {
     try {
       const r = await api('POST', '/api/me/color', { color: c });
-      auth.user.color = r.color; saveMe({ color: r.color }); showBots();
+      auth.user.color = r.color; saveMe({ color: r.color }); const mine = online.find(o => o.me); if (mine) mine.color = r.color; showBots(); roomSend({ t: 'r' });
       teamData = null; render(); meSheet(); toast('Colour saved');
     } catch (e) { toast(e.message); }
   }
@@ -2478,17 +2478,50 @@
   function showBots() {
     if (!window.HZBots) return;
     mySt = myState();
-    HZBots.set(auth ? online.map(o => o.me ? { ...o, st: mySt, color: auth.user.color || '', bot: auth.user.bot || o.bot } : o) : []);
+    const up = (a, b) => 'ziw'.indexOf(a) > 'ziw'.indexOf(b || 'z') ? a : b || 'z';   // (con el panel en dos sitios, cuenta el más despierto)
+    HZBots.set(auth ? online.map(o => ({ ...o, st: o.me ? up(mySt, roomSt.get(o.id)) : roomSt.get(o.id) || o.st })) : []);
+    roomSay();
   }
+  // la sala en directo (worker/room.js): un WebSocket para que los bichos se muevan igual en las pantallas de todos.
+  // Si no hay conexión, cada panel sigue por su cuenta (quién está se pregunta igual cada 15 s)
+  let room = null, roomTry = 0, roomT = 0, roomOk = 0, roomSaid = '', liveSoonT = 0;
+  const roomSt = new Map();
+  const liveSoon = ms => { clearTimeout(liveSoonT); liveSoonT = setTimeout(checkLive, ms); };
+  function roomSend(o) { if (room?.readyState === 1) room.send(JSON.stringify(o)); }
+  function roomSay() { if (room?.readyState === 1 && roomSaid !== mySt) { roomSaid = mySt; roomSend({ t: 's', st: mySt }); } }
+  function roomClose() { const w = room; room = null; clearTimeout(roomT); roomSt.clear(); if (w) { w.onclose = w.onmessage = w.onopen = null; try { w.close(1000); } catch { /* ya cerrado */ } } window.HZBots?.recv({ t: 'off' }); }
+  function roomOpen() {
+    if (room || !auth?.token || !window.HZBots || !window.WebSocket) return;
+    clearTimeout(roomT);
+    let w; try { w = new WebSocket(new URL((CFG.api || '') + '/api/live/ws', location.href).href.replace(/^http/, 'ws'), ['hz', auth.token]); } catch { return; }
+    room = w; HZBots.send = roomSend;
+    w.onopen = () => { roomTry = 0; roomOk = Date.now(); roomSaid = ''; roomSay(); };
+    w.onmessage = e => {
+      roomOk = Date.now(); if (e.data === 'pong') return;
+      let o; try { o = JSON.parse(e.data); } catch { return; }
+      if (o.t === 'hi') { roomSt.clear(); for (const [id, st] of o.on) roomSt.set(id, st); }
+      if (o.t === 'in' || o.t === 's') roomSt.set(o.id, o.st);
+      if (o.t === 'out') roomSt.delete(o.id);
+      HZBots.recv(o);
+      if (o.t === 's') showBots();
+      if (o.t === 'hi' && !o.on.every(r => online.some(p => p.id === r[0]))) liveSoon(300);
+      if (o.t === 'in' || o.t === 'r') liveSoon(o.t === 'in' && online.some(p => p.id === o.id) ? 1500 : 300);
+      if (o.t === 'out') liveSoon(3000);   // (al recargar la página sale y entra: se espera un poco antes de quitarlo)
+    };
+    w.onclose = () => { if (room !== w) return; room = null; roomSt.clear(); HZBots.recv({ t: 'off' }); roomTry++; roomT = setTimeout(roomOpen, Math.min(5 * 60e3, 1500 * 2 ** Math.min(roomTry, 8))); };
+  }
+  setInterval(() => { if (!room) return; if (Date.now() - roomOk > 100e3 && room.readyState === 1) { roomClose(); roomOpen(); } else if (room.readyState === 1) room.send('ping'); }, 30e3);
+  document.addEventListener('visibilitychange', () => { if (!auth) return; if (document.hidden) { mySt = 'z'; roomSay(); return; } actAt = Date.now(); if (room && Date.now() - roomOk > 70e3) roomClose(); roomOpen(); showBots(); });
+  addEventListener('pageshow', e => { if (e.persisted && auth) { roomOpen(); checkLive(); } });
   for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchmove']) addEventListener(ev, () => { actAt = Date.now(); if (mySt !== 'w' && auth && !document.hidden) showBots(); }, { passive: true, capture: true });
   setInterval(() => { if (auth && online.length && !document.hidden && myState() !== mySt) showBots(); }, 5e3);
-  addEventListener('pagehide', () => { if (auth) api('POST', '/api/live/bye', null, true).catch(() => {}); });
+  addEventListener('pagehide', () => { if (!auth) return; if (room?.readyState === 1) { roomClose(); return; } api('POST', '/api/live/bye', null, true).catch(() => {}); });   // (con la sala abierta, ella misma avisa a los demás)
   async function checkLive() {
     if (!auth || liveBusy) return;
     liveBusy = true;
     try {
       const t0 = Date.now(), r = await api('GET', '/api/live?st=' + myState()); live = r;
-      if (r.online) { online = r.online; showBots(); }
+      if (r.online && auth) { online = r.online; showBots(); roomOpen(); }
       // si mientras tanto marcaste o borraste algo aquí, ese dato ya es viejo (sacaría un rojo de un momento): se ignora
       if (r.unseen && t0 > unseenAt) checkUnseen(r.unseen);
       if (!done) { done = { ...r }; return; }
@@ -2516,7 +2549,7 @@
   }
   // con la pestaña en segundo plano, una vez por minuto (antes cada 15 s todo el día: consultas de más en el plan gratis); al volver, al momento
   let liveAt = 0;
-  setInterval(() => { if (document.hidden && Date.now() - liveAt < 60e3) return; liveAt = Date.now(); checkLive(); }, 15e3);
+  setInterval(() => { if (document.hidden && Date.now() - liveAt < 50e3) return; liveAt = Date.now(); checkLive(); }, 15e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkLive(); });
   const showForms = () => can('forms') || (preview ? visibleForms().length > 0 : auth?.user?.formsCount > 0);
   async function loadForms() {

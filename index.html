@@ -515,10 +515,10 @@
     /* ── DEMO SECTION: wall of Horizon covers + the next catalogue number waiting for a track ── */
     .dx { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 100px 0 56px; background: #0a0a0a; border-top: 1px solid #1f1f1f; border-bottom: 1px solid #1f1f1f; isolation: isolate; }
     .dx-wall { position: absolute; inset: -25% -15%; z-index: -2; perspective: 1400px; pointer-events: none; }
-    .dx-plane { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-start; gap: 18px; transform: rotateX(32deg) rotateZ(-14deg) scale(1.1); transform-origin: 50% 40%; }
+    .dx-plane { position: absolute; inset: 0; transform: rotateX(32deg) rotateZ(-14deg) scale(1.1); transform-origin: 50% 40%; }
     /* Each column holds its covers twice. The spacing is a margin under every cover (not a flex gap), so the
        column is exactly two identical halves: moving it by -50% lands on the same picture and the loop never jumps. */
-    .dx-col { display: flex; flex-direction: column; width: 210px; flex: none; animation: dx-up 70s linear infinite; will-change: transform; }
+    .dx-col { position: absolute; display: flex; flex-direction: column; width: 210px; animation: dx-up 70s linear infinite; will-change: transform; }
     .dx-col:nth-child(even) { animation-name: dx-down; animation-duration: 85s; }
     .dx-col img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; flex: none; margin: 0 0 18px; opacity: 0.6; box-shadow: 0 20px 40px rgba(0,0,0,0.6); }
     @keyframes dx-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
@@ -2368,7 +2368,7 @@ async function loadRadio() {
 /* Demo section: the wall of Horizon covers + the next catalogue number */
 function buildDemoWall(releases) {
   const plane = document.getElementById('dx-plane');
-  const covers = releases.map(r => r.image).filter(Boolean);
+  const covers = coverOrder(releases);
   /* the wall (and its images) is only built when the visitor gets near the section */
   if (plane && covers.length && !plane.dataset.built) {
     const section = document.getElementById('demos');
@@ -2381,38 +2381,63 @@ function buildDemoWall(releases) {
     io.observe(section);
   }
 }
-/* Fondo de Demos: portadas al azar en cada visita, pero salen más las últimas (0 = la más nueva; cada 18 releases hacia atrás, la mitad
-   de probabilidad) y menos las que ya han salido. No se repiten en la misma columna ni en la de al lado. Igual en form.html */
-function pickCovers(n, cols, per) {
-  const used = Array(n).fill(0), out = [];
-  for (let c = 0; c < cols; c++) {
-    const col = [], prev = out[c - 1] || [];
-    for (let k = 0; k < per; k++) {
-      const all = [...used.keys()], fresh = all.filter(i => !col.includes(i)), far = fresh.filter(i => !prev.includes(i));
-      const from = far.length ? far : fresh.length ? fresh : all, w = from.map(i => Math.pow(.5, i / 18) * Math.pow(.3, used[i]));
-      let x = Math.random() * w.reduce((a, b) => a + b, 0), j = 0;
-      while (j < w.length - 1 && (x -= w[j]) > 0) j++;
-      col.push(from[j]); used[from[j]]++;
+/* Fondo de portadas de Demos: ninguna se repite a la vista. Igual en index.html y form.html.
+   coverOrder: una por portada (releases con la misma portada tienen el mismo color: entra solo el último), al azar pero con las
+   últimas por delante (cada 10 hacia atrás, la mitad de probabilidad) */
+function coverOrder(releases) {
+  const seen = new Set(), list = releases.filter(r => r && r.image).filter(r => { const k = String(r.color || r.image).toLowerCase(); return !seen.has(k) && seen.add(k); });
+  return list.map((r, i) => ({ image: r.image, turn: -Math.log(1 - Math.random()) * Math.pow(2, i / 10), mix: Math.random() })).sort((a, b) => a.turn - b.turn);
+}
+/* coverColumns: las columnas que se ven (view: las 4 esquinas de la pantalla, en las medidas del muro) y lo que mide su parte visible.
+   Cada una lleva las portadas justas para que no se vea la misma arriba y abajo. Si no hay bastantes, portadas más grandes */
+function coverColumns(order, view, center, size, gap, max = order.length) {
+  const span = (a, b) => {
+    const ys = [];
+    view.forEach((p, i) => {
+      const q = view[(i + 1) % 4];
+      if (p[0] >= a && p[0] <= b) ys.push(p[1]);
+      for (const x of [a, b]) if ((p[0] - x) * (q[0] - x) < 0) ys.push(p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]));
+    });
+    return ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
+  };
+  const xs = view.map(p => p[0]), many = order.length >= 12;
+  for (let tries = 0; ; tries++, size *= 1.06) {
+    const tile = size + gap, cols = [];
+    for (let i = Math.floor((Math.min(...xs) - center) / tile) - 1; center + i * tile < Math.max(...xs); i++) {
+      const x = center + i * tile, s = span(x, x + size);
+      if (s) cols.push({ x, top: s[0], n: Math.ceil((s[1] - s[0]) / tile) + 1 });
     }
-    out.push(col);
+    const total = cols.reduce((a, c) => a + c.n, 0);
+    if (total > Math.min(max, order.length) && tries < 40 && many) continue;
+    const used = order.slice(0, total).sort((a, b) => a.mix - b.mix); let k = 0;
+    for (const c of cols) c.images = Array.from({ length: c.n }, () => used[k++ % used.length].image);
+    return { size, tile, cols };
   }
-  return out;
 }
 function fillDemoWall(plane, covers) {
-  /* The wall is tilted, so it needs more columns than fit straight across (otherwise a corner stays empty),
-     and each column must be taller than the wall so it never runs out of covers while it moves. */
-  const colW = innerWidth <= 1023 ? 140 : 210, GAP = 18;
-  const phone = innerWidth <= 640;   /* phones: the wall is mostly shaded, so fewer covers (lighter to render) */
-  const COLS = Math.max(phone ? 5 : 7, Math.min(phone ? 6 : 16, Math.ceil(plane.clientWidth * 1.45 / (colW + GAP)) + 1));
-  const PER = Math.max(5, Math.min(phone ? 12 : 16, Math.ceil(plane.clientHeight * 1.35 / (colW + GAP)) + 1));
-  const picks = pickCovers(covers.length, COLS, PER);
-  let html = '';
-  for (let c = 0; c < COLS; c++) {
-    const list = picks[c].map(i => covers[i]);
-    const imgs = list.concat(list).map(f => `<img src="${escHtml(smallCover(f))}" alt="" decoding="async" />`).join('');
-    html += `<div class="dx-col" style="animation-delay:${-c * 7}s">${imgs}</div>`;
-  }
-  plane.innerHTML = html;
+  const wall = plane.parentElement, section = document.getElementById('demos'), GAP = 18, D = 1400;   // (D: perspective de .dx-wall)
+  let was = [0, 0];
+  const build = () => {
+    const W = wall.clientWidth, H = wall.clientHeight, sw = section.clientWidth, sh = section.clientHeight;
+    if (!W || !H || (sw === was[0] && sh <= was[1])) return;
+    was = [sw, sh];
+    /* a qué punto del muro inclinado corresponde cada esquina de la sección (con un poco de margen) */
+    const m = new DOMMatrix(getComputedStyle(plane).transform), ox = W * .5, oy = H * .4, cx = W / 2, cy = H / 2, M = 50;
+    const l = (W - sw) / 2, t = (H - sh) / 2;
+    const view = [[l - M, t - M], [l + sw + M, t - M], [l + sw + M, t + sh + M], [l - M, t + sh + M]].map(([X, Y]) => {
+      const sx = X - cx, sy = Y - cy;
+      const a = m.m11 * D + sx * m.m13, b = m.m21 * D + sx * m.m23, e = (sx - ox + cx) * D;
+      const c = m.m12 * D + sy * m.m13, d = m.m22 * D + sy * m.m23, f = (sy - oy + cy) * D, det = a * d - b * c;
+      return [ox + (e * d - b * f) / det, oy + (a * f - e * c) / det];
+    });
+    const g = coverColumns(covers, view, W / 2, innerWidth <= 1023 ? 140 : 210, GAP);
+    /* cada columna lleva sus portadas dos veces, para que el movimiento no tenga corte */
+    plane.innerHTML = g.cols.map((c, i) => `<div class="dx-col" style="left:${c.x.toFixed(1)}px;top:${c.top.toFixed(1)}px;width:${g.size.toFixed(1)}px;animation-duration:${(c.n * g.tile / (i % 2 ? 24 : 29)).toFixed(1)}s;animation-delay:${-i * 7}s">${
+      c.images.concat(c.images).map(f => `<img src="${escHtml(smallCover(f))}" alt="" decoding="async" />`).join('')}</div>`).join('');
+  };
+  build();
+  let wait = 0;
+  new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(build, 250); }).observe(section);
 }
 
 /* Animations stop while their section is off screen (saves CPU/GPU and battery) */

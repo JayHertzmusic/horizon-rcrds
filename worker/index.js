@@ -510,7 +510,7 @@ async function servePage(kind, req, env, url) {
   const boot = { notice }, q = url.searchParams;
   let cover = '';
   if (kind === 'home') {
-    boot.releases = d.releases.slice(0, 9).concat(d.releases.slice(9).map(r => ({ image: r.image })));   // (el resto: solo la portada, para el muro de Demos)
+    boot.releases = d.releases.slice(0, 9).concat(d.releases.slice(9).map(r => ({ image: r.image, color: r.color })));   // (el resto: solo la portada y su color, para el muro de Demos: el mismo color = la misma portada)
     boot.mixtapes = (d.mixtapes || []).slice(0, 8); boot.playlists = d.playlists || [];
     cover = d.releases[0].image;
   } else if (kind === 'catalogue') { boot.releases = d.releases; boot.mixtapes = d.mixtapes || []; }

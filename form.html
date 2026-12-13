@@ -621,22 +621,38 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       goStep(to);
     }
   });
-  // portadas del fondo: al azar en cada visita, pero salen más las últimas (0 = la más nueva; cada 18 releases hacia atrás, la mitad de
-  // probabilidad) y menos las que ya han salido. No se repiten en la misma columna ni en la de al lado. Igual en index.html
-  function pickCovers(n, cols, per) {
-    const used = Array(n).fill(0), out = [];
-    for (let c = 0; c < cols; c++) {
-      const col = [], prev = out[c - 1] || [];
-      for (let k = 0; k < per; k++) {
-        const all = [...used.keys()], fresh = all.filter(i => !col.includes(i)), far = fresh.filter(i => !prev.includes(i));
-        const from = far.length ? far : fresh.length ? fresh : all, w = from.map(i => Math.pow(.5, i / 18) * Math.pow(.3, used[i]));
-        let x = Math.random() * w.reduce((a, b) => a + b, 0), j = 0;
-        while (j < w.length - 1 && (x -= w[j]) > 0) j++;
-        col.push(from[j]); used[from[j]]++;
+  /* Fondo de portadas de Demos: ninguna se repite a la vista. Igual en index.html y form.html.
+     coverOrder: una por portada (releases con la misma portada tienen el mismo color: entra solo el último), al azar pero con las
+     últimas por delante (cada 10 hacia atrás, la mitad de probabilidad) */
+  function coverOrder(releases) {
+    const seen = new Set(), list = releases.filter(r => r && r.image).filter(r => { const k = String(r.color || r.image).toLowerCase(); return !seen.has(k) && seen.add(k); });
+    return list.map((r, i) => ({ image: r.image, turn: -Math.log(1 - Math.random()) * Math.pow(2, i / 10), mix: Math.random() })).sort((a, b) => a.turn - b.turn);
+  }
+  /* coverColumns: las columnas que se ven (view: las 4 esquinas de la pantalla, en las medidas del muro) y lo que mide su parte visible.
+     Cada una lleva las portadas justas para que no se vea la misma arriba y abajo. Si no hay bastantes, portadas más grandes */
+  function coverColumns(order, view, center, size, gap, max = order.length) {
+    const span = (a, b) => {
+      const ys = [];
+      view.forEach((p, i) => {
+        const q = view[(i + 1) % 4];
+        if (p[0] >= a && p[0] <= b) ys.push(p[1]);
+        for (const x of [a, b]) if ((p[0] - x) * (q[0] - x) < 0) ys.push(p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]));
+      });
+      return ys.length ? [Math.min(...ys), Math.max(...ys)] : null;
+    };
+    const xs = view.map(p => p[0]), many = order.length >= 12;
+    for (let tries = 0; ; tries++, size *= 1.06) {
+      const tile = size + gap, cols = [];
+      for (let i = Math.floor((Math.min(...xs) - center) / tile) - 1; center + i * tile < Math.max(...xs); i++) {
+        const x = center + i * tile, s = span(x, x + size);
+        if (s) cols.push({ x, top: s[0], n: Math.ceil((s[1] - s[0]) / tile) + 1 });
       }
-      out.push(col);
+      const total = cols.reduce((a, c) => a + c.n, 0);
+      if (total > Math.min(max, order.length) && tries < 40 && many) continue;
+      const used = order.slice(0, total).sort((a, b) => a.mix - b.mix); let k = 0;
+      for (const c of cols) c.images = Array.from({ length: c.n }, () => used[k++ % used.length].image);
+      return { size, tile, cols };
     }
-    return out;
   }
   // Demo Submission: color del último release, portadas de fondo, «● Open submissions» y la segunda palabra del título en color
   function demoLook() {
@@ -654,23 +670,23 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
         st.setProperty('--dac', c); st.setProperty('--dac-rgb', [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join(', '));
       }
       if (!list.length || document.querySelector('.dz-mosaic')) return;
-      // 9 columnas de 6 portadas (repetidas para que el movimiento no tenga corte), cada una a su velocidad
-      // (pickCovers: las nuevas entran solas y salen más); se piden cuando el formulario ya está, sin quitarle velocidad
-      const mixed = pickCovers(list.length, 9, 6).flat().map(i => list[i]);
+      // 9 columnas de portadas (menos si la pantalla es estrecha), cada una a su velocidad
+      // (coverOrder: las nuevas entran solas y van por delante); se piden cuando el formulario ya está, sin quitarle velocidad
+      const order = coverOrder(list);
       // miniatura de 200 px (t-<portada>.jpg, ~8 KB en vez de ~170 KB: con tanto difuminado se ve igual); si aún no existe, la portada normal
       const thumb = f => 't-' + String(f).replace(/\.[a-z0-9]+$/i, '') + '.jpg';
-      const load = r => new Promise(done => {
-        const i = new Image(), full = '/assets/' + encodeURIComponent(r.image);
+      const load = f => new Promise(done => {
+        const i = new Image(), full = '/assets/' + encodeURIComponent(f);
         i.onload = () => done(i); i.onerror = () => { if (i.dataset.full) done(null); else { i.dataset.full = 1; i.src = full; } };   // (si su miniatura aún no existe, la portada normal)
-        i.decoding = 'async'; i.src = '/assets/' + encodeURIComponent(thumb(r.image));
+        i.decoding = 'async'; i.src = '/assets/' + encodeURIComponent(thumb(f));
       });
-      // una tira: 6 portadas desenfocadas una sola vez, a un cuarto de tamaño (borrosas se ven igual). Lo que sale por abajo entra por arriba
+      // una tira: sus portadas desenfocadas una sola vez, a un cuarto de tamaño (borrosas se ven igual). Lo que sale por abajo entra por arriba
       const GAP = 22, Q = .25;
       const strip = (imgs, W, sigma) => {
-        const P = 6 * (W + GAP), H = Math.round(P * Q), q = H / P, m = Math.ceil(sigma * 3 * q), pad = Math.ceil(sigma * 3), w = Math.round((W + pad * 2) * q), h = H + m * 2;
+        const n = imgs.length, P = n * (W + GAP), H = Math.round(P * Q), q = H / P, m = Math.ceil(sigma * 3 * q), pad = Math.ceil(sigma * 3), w = Math.round((W + pad * 2) * q), h = H + m * 2;
         const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true }); cv.width = w; cv.height = h;
-        for (let k = -1; k <= 6; k++) {
-          const im = imgs[(k + 6) % 6]; if (!im) continue;
+        for (let k = -1; k <= n; k++) {
+          const im = imgs[(k + n) % n]; if (!im) continue;
           const s = Math.min(im.naturalWidth, im.naturalHeight), X = pad * q, Y = k * (W + GAP) * q + m, S = W * q, r = 12 * q;
           x.save(); x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + S, Y, X + S, Y + S, r); x.arcTo(X + S, Y + S, X, Y + S, r); x.arcTo(X, Y + S, X, Y, r); x.arcTo(X, Y, X + S, Y, r); x.clip();
           x.drawImage(im, (im.naturalWidth - s) / 2, (im.naturalHeight - s) / 2, s, s, X, Y, S, S); x.restore();
@@ -688,20 +704,25 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       // el fondo se monta escondido y aparece cuando ya está dibujado
       const add = async () => {
         if (document.querySelector('.dz-mosaic')) return;
-        const m = document.createElement('div'); m.className = 'dz-mosaic'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = '<div class="dz-cols">' + '<div class="dz-col"></div>'.repeat(9) + '</div>';
+        const m = document.createElement('div'); m.className = 'dz-mosaic'; m.setAttribute('aria-hidden', 'true'); m.innerHTML = '<div class="dz-cols"></div>';
         document.body.prepend(m);
-        const once = new Map(mixed.map(r => [r, null]));
-        for (const r of once.keys()) once.set(r, Promise.race([load(r), new Promise(z => setTimeout(z, 6000, null))]));   // (las que salen dos veces se piden una)
-        const got = await Promise.all(mixed.map(r => once.get(r))), box = m.firstChild, els = [...box.children];
-        let was = 0;
+        const box = m.firstChild, once = new Map(), get = f => { if (!once.has(f)) once.set(f, Promise.race([load(f), new Promise(z => setTimeout(z, 6000, null))])); return once.get(f); };
+        let was = [0, 0], turn = 0;
         const paint = async () => {
-          const full = box.offsetWidth, W = (full - 8 * GAP) / 9; if (full === was || W < 10) return; was = full;
-          const sigma = parseFloat(getComputedStyle(box).getPropertyValue('--dz-blur')) || 9;
-          for (let c = 0; c < 9; c++) {
-            const s = strip(Array.from({ length: 6 }, (_, k) => got[(c * 6 + k) % got.length]), W, sigma), st = els[c].style;
-            st.cssText = `left:${c * (W + GAP) - s.pad}px;width:${W + s.pad * 2}px;height:${s.P * 2}px;background-image:url(${s.url});background-size:100% ${s.P}px;--d:${130 + (c * 37) % 70}s`;
+          const full = box.offsetWidth, tall = box.offsetHeight, vw = innerWidth, vh = innerHeight, W = (full - 8 * GAP) / 9; if ((vw === was[0] && vh <= was[1]) || W < 10) return; was = [vw, vh];
+          const me = ++turn, sigma = parseFloat(getComputedStyle(box).getPropertyValue('--dz-blur')) || 9;
+          // las esquinas de la pantalla, en las medidas del fondo girado (con un poco de margen: los bordes van difuminados)
+          const t = new DOMMatrix(getComputedStyle(box).transform).inverse(), M = 30;
+          const view = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { x *= vw / 2 + M; y *= vh / 2 + M; return [full / 2 + t.a * x + t.c * y, tall / 2 + t.b * x + t.d * y]; });
+          const g = coverColumns(order, view, (full - W) / 2, W, GAP, 54), imgs = await Promise.all(g.cols.map(c => Promise.all(c.images.map(get))));
+          const els = g.cols.map(() => { const d = document.createElement('div'); d.className = 'dz-col'; return d; });
+          for (let c = 0; c < els.length; c++) {
+            if (me !== turn) return;
+            const s = strip(imgs[c], g.size, sigma), st = els[c].style, col = g.cols[c];
+            st.cssText = `left:${col.x - s.pad}px;top:${col.top}px;width:${g.size + s.pad * 2}px;height:${s.P * 2}px;background-image:url(${s.url});background-size:100% ${s.P}px;--d:${Math.round(s.P / 1260 * (130 + (c * 37) % 70))}s`;
             await new Promise(r => setTimeout(r));   // (una columna cada vez: no frena al que escribe)
           }
+          if (me === turn) box.replaceChildren(...els);
         };
         await paint(); requestAnimationFrame(() => m.classList.add('on'));
         let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(paint, 250); });

@@ -2558,6 +2558,10 @@ html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-selec
 .hzb span.on { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 900px) { .hzb span { font-size: 10px; padding: 2px 7px; } }
 @media (pointer: coarse) { body:has(:is(input:not([type=checkbox], [type=radio], [type=color], [type=file]), textarea, [contenteditable=true]):focus) #hz-bots { display: none; } }   /* con el teclado abierto no estorban */
+.bot-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 4px; }
+.me-form .bot-h .mini { margin: 0; }
+.bot-all { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; cursor: pointer; }
+.bot-pick.off { opacity: .35; }
 .bot-pick { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; margin: 8px 0 12px; }
 .bp { display: grid; place-items: center; min-height: 0; padding: 4px; border: 1px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .03); cursor: pointer; transition: background .2s, border-color .2s, transform .2s; }
 .bp:hover { background: rgba(255, 255, 255, .08); transform: translateY(-2px); }

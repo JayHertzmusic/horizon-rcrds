@@ -384,6 +384,16 @@ async function online(env, s, st) {
   const own = owners(env);
   return rows.filter(r => r.member || own.includes(r.email)).map(r => ({ id: r.id, name: String(r.name || 'Team').split('@')[0], color: r.color || '', bot: r.bot || BOTS[0], st: r.st, me: r.email === s.email }));
 }
+// los owners los encienden y apagan para todo el equipo
+const botsOn = async env => (await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'bots_off'").first())?.value !== '1';
+async function botsSwitch(req, env, s) {
+  if (!s.owner || s.sync || req.method !== 'POST') throw new HttpError(403, 'Only owners can do this.');
+  const on = (parse(await req.text()) || {}).on;
+  if (typeof on !== 'boolean') throw new HttpError(400, 'On or off.');
+  await env.DB.prepare("INSERT OR REPLACE INTO panel_settings (key, value) VALUES ('bots_off', ?)").bind(on ? '0' : '1').run();
+  await audit(env, s, on ? 'Turned the team creatures on' : 'Turned the team creatures off');
+  return { ok: true, on };
+}
 async function botApi(req, env, s) {
   if (s.sync || req.method !== 'POST') throw new HttpError(405, 'Not allowed.');
   const b = String((parse(await req.text()) || {}).bot || '');
@@ -908,15 +918,16 @@ async function api(req, env, p, ctx) {
       // huella de las contestaciones (accept/reject/feedback) y Release Forms enviados: cambia cuando alguien del equipo
       // contesta una demo, para que los demás lo vean sin recargar (las respuestas nuevas ya van por «unseen»)
       DB.prepare("SELECT (SELECT COUNT(*) || '|' || COALESCE(MAX(id), 0) || '|' || COALESCE(MAX(at), 0) FROM form_replies) || '|' || (SELECT COUNT(*) || '|' || COALESCE(MAX(at), 0) FROM demo_rf_sent) AS f").first().catch(() => null),
-      s.sync ? null : online(env, s, ['w', 'i', 'z'].includes(url.searchParams.get('st')) ? url.searchParams.get('st') : 'i').catch(() => null),   // quién está conectado
+      s.sync ? null : !await botsOn(env) ? false : online(env, s, ['w', 'i', 'z'].includes(url.searchParams.get('st')) ? url.searchParams.get('st') : 'i').catch(() => null),   // quién está conectado
     ]);
-    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un, rep: rp?.f || '', online: on });
+    return json({ v: v?.v || 0, audit: a?.id || 0, team: `${m?.n}|${m?.a}|${m?.r || ''}`, ct: c?.f || '', unseen: un, rep: rp?.f || '', online: on || [], bots: on !== false });
   }
   // cierra el panel: su bicho se va ya (si lo tiene abierto en otro sitio, vuelve solo en unos segundos)
   if (p === '/api/live/bye' && req.method === 'POST') { if (!s.sync) await env.DB.prepare('UPDATE panel_presence SET at = 0 WHERE email = ?').bind(s.email).run(); return json({ ok: true }); }   // (la fila se queda: su número es el del bicho)
   // la sala en directo (WebSocket)
   if (p === '/api/live/ws') {
     if (s.sync || req.headers.get('Upgrade') !== 'websocket' || !origin) throw new HttpError(400, 'Not available.');
+    if (!await botsOn(env)) throw new HttpError(403, 'The creatures are off.');
     const t = now();
     await env.DB.prepare("INSERT INTO panel_presence (email, at, st) VALUES (?, ?, 'w') ON CONFLICT(email) DO UPDATE SET at = excluded.at").bind(s.email, t).run();
     const row = await env.DB.prepare('SELECT rowid AS id FROM panel_presence WHERE email = ?').bind(s.email).first();
@@ -933,6 +944,7 @@ async function api(req, env, p, ctx) {
   if (p === '/api/me/avatar') return json(await avatarApi(req, env, s));
   if (p === '/api/me/color') return json(await colorApi(req, env, s));
   if (p === '/api/me/bot') return json(await botApi(req, env, s));
+  if (p === '/api/bots') return json(await botsSwitch(req, env, s));
   if (p === '/api/stats' && req.method === 'GET') return json(await statsApi(env, ctx));   // plays y seguidores públicos (Home)
   if (p === '/api/visits' && req.method === 'GET') return json(await visitStats(env, url.searchParams.get('tz')));   // visitas de la web (Home)   // plays y seguidores públicos (Home)
   if (p === '/api/me/soundcloud' && req.method === 'POST') {

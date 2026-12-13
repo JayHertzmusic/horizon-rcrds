@@ -1,22 +1,24 @@
-/* Ola al enviar una demo: al pulsar Send el formulario se encoge hacia el botón; cuando la demo ha llegado, del botón
-   sale un arco de luz de colores que recorre la pantalla, empuja cada caja a su paso y deja detrás el «Thank you», con
-   el color quedándose un momento en los bordes. Sin WebGL sale la ola sin color; con «reducir movimiento», nada.
+/* Ola al enviar una demo: al pulsar Send el formulario se encoge hacia el botón; cuando la demo ha llegado,
+   sube desde abajo un arco de luz ancho y suave (el centro queda fuera de la pantalla: nunca se ve un círculo), echado hacia
+   el botón, que empuja cada caja a su paso y deja detrás el «Thank you», con el color un momento en los bordes. Sin WebGL sale la ola sin color; con «reducir movimiento», nada.
    const w = HZWave.pull(boton);   w.cancel()  (no se pudo enviar)   ·   w.run(() => { …poner el «Thank you»… }) */
 (function () {
   'use strict';
   var FS = 'precision highp float;uniform vec2 R,O;uniform float D,W,T,B,F,S;' +
     // colores nacarados: violeta → azul → cian → melocotón → rosa
-    'vec3 hue(float t){t=fract(t)*5.;vec3 a=vec3(.50,.36,.95),b=vec3(.30,.55,1.),c=vec3(.50,.86,.96),d=vec3(1.,.72,.50),e=vec3(.96,.46,.78);' +
+    'vec3 hue(float t){t=fract(t)*5.;vec3 a=vec3(.52,.40,.95),b=vec3(.34,.56,1.),c=vec3(.46,.82,.94),d=vec3(1.,.70,.50),e=vec3(.95,.46,.78);' +
     'float f=smoothstep(0.,1.,fract(t));return t<1.?mix(a,b,f):t<2.?mix(b,c,f):t<3.?mix(c,d,f):t<4.?mix(d,e,f):mix(e,a,f);}' +
-    'void main(){vec2 p=vec2(gl_FragCoord.x,R.y*S-gl_FragCoord.y)/S;vec2 v=p-O;float a=atan(v.x,-v.y);' +
-    'float d=length(v)+D*.022*sin(a*2.+T*1.7)+D*.012*sin(a*3.-T*1.3);float s=(d-D)/W;' +
-    // el frente: nítido por delante, con una cola suave por detrás
-    'float band=s>0.?exp(-s*s*11.):exp(-s*s*2.4);float line=exp(-s*s*120.);float t=(v.x*.8-v.y*.35)/(R.x+R.y)*1.1+T*.06;' +
-    'vec3 c=hue(s*.42+t+.1)*band*.62+mix(hue(s*.42+t+.1),vec3(1.),.72)*line*.5;c*=B;' +
-    // los bordes de la pantalla se quedan con el color y se apagan
-    'vec2 e2=min(p,R-p);float e=min(e2.x,e2.y);float g=exp(-e/10.)*.5+exp(-e/46.)*.24;' +
-    'c+=hue((p.x*.7-p.y)/(R.x+R.y)*1.3+T*.1)*g*smoothstep(.2,-1.2,s)*F;' +
-    'float k=clamp(max(c.r,max(c.g,c.b)),0.,1.);gl_FragColor=vec4(min(c,1.),k*.7);}';
+    'void main(){vec2 p=vec2(gl_FragCoord.x,R.y*S-gl_FragCoord.y)/S,n=p/R;' +
+    // el frente: un arco ancho que ondula un poco; s = 0 en la cresta, positivo por delante
+    'float s=(length(p-O)+W*clamp(R.x/1200.,.3,1.)*(.16*sin(n.x*5.+T*2.6)+.08*sin(n.x*9.-T*3.4))-D)/W;' +
+    'float v=.16*sin(n.x*3.4+T*1.1+.6)+.07*sin(n.x*7.-T*.8);' +
+    // delante asoma rosa y melocotón; la cresta es casi blanca; detrás, violeta, azul y cian que se apagan. Sin ninguna línea
+    'float band=s>0.?exp(-s*s*8.):exp(-s*s*1.5);float crest=exp(-(s+.04)*(s+.04)*(s>-.04?30.:11.));' +
+    'vec3 c=hue(-s*.3+v+.02)*band*.74;c=mix(c,vec3(.97,.93,.98),crest*.62)*B;float k=max(band*.8,crest*.9)*B;' +
+    // los bordes de la pantalla se quedan con el color, más ancho en unos sitios que en otros, y se apagan
+    'vec2 m=min(p,R-p);float e=min(m.x,m.y),q=.5+.5*sin(n.x*4.+n.y*5.+T*1.2);' +
+    'float g=(exp(-e/(5.+9.*q))*.42+exp(-e/(22.+46.*q))*.22)*smoothstep(.1,-1.1,s)*F;' +
+    'c+=hue(n.x*.45-n.y*.4+T*.12)*g;k=max(k,g);gl_FragColor=vec4(min(c,1.),clamp(k,0.,1.)*.86);}';
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); }, smooth = function (t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
   function light() {
@@ -71,33 +73,36 @@
             b = btn.getBoundingClientRect(); m = main.getBoundingClientRect(); x = b.left + b.width / 2; y = clamp(b.top + b.height / 2, 0, innerHeight);
             var down = scrollY > 20, cs = getComputedStyle(main), z = parseFloat(main.style.zoom) || 1, pad = cs.padding;
             // lo de antes pasa a una capa fija, en el mismo sitio; debajo se pone lo nuevo
-            var old = document.createElement('div'), om = main.cloneNode(false), or = root.cloneNode(false);
-            old.style.cssText = 'position:fixed;z-index:3;pointer-events:none;left:' + m.left + 'px;top:' + m.top + 'px;width:' + m.width + 'px;height:' + m.height + 'px;transform-origin:' + main.style.transformOrigin;
+            var old = document.createElement('div'), box = document.createElement('div'), om = main.cloneNode(false), or = root.cloneNode(false);
+            old.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;overflow:hidden';
+            box.style.cssText = 'position:absolute;left:' + m.left + 'px;top:' + m.top + 'px;width:' + m.width + 'px;height:' + m.height + 'px;transform-origin:' + main.style.transformOrigin;
             om.style.cssText = 'display:block!important;margin:0!important;padding:' + pad + '!important;width:' + m.width / z + 'px!important;max-width:none!important;zoom:' + z;
             old.inert = true; old.setAttribute('aria-hidden', 'true');
             while (root.firstChild) or.appendChild(root.firstChild);
-            om.appendChild(or); old.appendChild(om); document.body.appendChild(old);
+            om.appendChild(or); box.appendChild(om); old.appendChild(box); document.body.appendChild(old);
             main.style.transformOrigin = '';
             swap();
             // (con la página bajada, el logo de arriba aparece al pasar la ola, no encima del formulario)
             var head = document.querySelector('header.top');
-            if (head && down) head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 1100, fill: 'backwards' });
+            if (head && down) head.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, delay: 820, fill: 'backwards' });
             window.scrollTo({ top: 0, behavior: 'instant' });
-            var gone = parts([].slice.call(or.querySelectorAll('h1, .dz-kick, .x-mode, .q, .foot')), x, y), card = root.querySelector('.done');
-            var come = parts(card ? [card].concat([].slice.call(card.children)) : [], x, y);
-            var W = clamp(Math.max(innerWidth, innerHeight) * .17, 110, 240), far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + W * 1.6;
-            var gfx = light(), start = performance.now(), GO = 1750, END = 3600;
+            // de dónde sale el arco: muy por debajo de la pantalla, echado hacia el lado del botón
+            var ox = x * .4 + innerWidth * .3, side = Math.max(ox, innerWidth - ox), K = clamp(side * 1.05, 190, 1100), oy = innerHeight + K;
+            var gone = parts([].slice.call(or.querySelectorAll('h1, .dz-kick, .x-mode, .q, .foot')), ox, oy), card = root.querySelector('.done');
+            var come = parts(card ? [card].concat([].slice.call(card.children)) : [], ox, oy);
+            var W = clamp(innerHeight * .27, 170, 260), from = K - W * .5, far = Math.hypot(side, oy) + W * 1.7;
+            var gfx = light(), start = performance.now(), GO = 1250, END = 3000;
             (function frame(now) {
-              var t = Math.max(0, now - start), q = clamp(t / GO, 0, 1), D = far * (q < 1 ? .35 * q + .65 * q * q * (3 - 2 * q) : 1), i, k;
+              var t = Math.max(0, now - start), q = clamp(t / GO, 0, 1), D = from + (far - from) * (.5 * q + .5 * q * q * (3 - 2 * q)), i, k;
               if (old) {
-                var at = 'radial-gradient(circle at ' + (x - m.left) + 'px ' + (y - m.top) + 'px,', r = main.getBoundingClientRect();
-                mask(old, at + 'transparent ' + Math.max(0, D - 46) + 'px,#000 ' + (D + 22) + 'px)');
-                old.style.transform = 'scale(' + (.982 + .018 * smooth(t / 500)) + ',' + (.965 + .035 * smooth(t / 500)) + ')';
-                mask(main, 'radial-gradient(circle at ' + (x - r.left) + 'px ' + (y - r.top) + 'px,#000 ' + Math.max(0, D - 60) + 'px,transparent ' + Math.max(1, D) + 'px)');
+                var at = 'radial-gradient(circle at ' + ox + 'px ' + oy + 'px,', r = main.getBoundingClientRect();
+                mask(old, at + 'transparent ' + Math.max(0, D - W * .42) + 'px,#000 ' + (D + W * .12) + 'px)');
+                box.style.transform = 'scale(' + (.982 + .018 * smooth(t / 500)) + ',' + (.965 + .035 * smooth(t / 500)) + ')';
+                mask(main, 'radial-gradient(circle at ' + (ox - r.left) + 'px ' + (oy - r.top) + 'px,#000 ' + Math.max(0, D - W * .62) + 'px,transparent ' + Math.max(1, D - W * .12) + 'px)');
                 for (i = 0; i < gone.length; i++) push(gone[i], smooth(1 - (gone[i].d - D) / (W * 1.1)), 5);
               }
               for (i = 0; i < come.length; i++) { k = (D - come[i].d) / (W * 2.6); push(come[i], k < 0 ? 1 : Math.pow(1 - clamp(k, 0, 1), 2), i ? 7 : 0); }
-              if (gfx) gfx.draw({ x: x, y: y, D: D, W: W, T: t / 1000, B: smooth(t / 260) * (1 - smooth((q - .86) / .14)), F: smooth(t / 500) * (1 - smooth((t - GO * .8) / (END - GO * .8))) });
+              if (gfx) gfx.draw({ x: ox, y: oy, D: D, W: W, T: t / 1000, B: smooth(t / 160) * (1 - smooth((q - .88) / .12)), F: smooth(t / 500) * (1 - smooth((t - GO * .8) / (END - GO * .8))) });
               if (q >= 1 && old) { old.remove(); old = null; mask(main, ''); come.forEach(function (p) { push(p, 0, 0); }); }
               if (t < END) requestAnimationFrame(frame); else if (gfx) gfx.end();
             })(start);

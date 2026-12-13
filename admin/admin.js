@@ -2123,7 +2123,7 @@
 
   const GRIP_SVG = '<svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="2.5" cy="3" r="1.4"/><circle cx="7.5" cy="3" r="1.4"/><circle cx="2.5" cy="8" r="1.4"/><circle cx="7.5" cy="8" r="1.4"/><circle cx="2.5" cy="13" r="1.4"/><circle cx="7.5" cy="13" r="1.4"/></svg>';
   /* Orden de las secciones: se arrastra por el asa (o flechas del teclado sobre ella) */
-  const saveOrder = list => list.classList.contains('forms-list') ? saveFormOrder(list) : saveSectionOrder(list.closest('.perm-list') || list);
+  const saveOrder = list => list.dataset.ctlist ? saveCtOrder(list) : list.classList.contains('forms-list') ? saveFormOrder(list) : saveSectionOrder(list.closest('.perm-list') || list);
   async function saveFormOrder(list) {
     const ids = [...list.querySelectorAll('.row.fm')].map(x => x.dataset.form);
     if (ids.join() === formsData.forms.map(f => f.id).join()) return;
@@ -2137,6 +2137,37 @@
     const b = row.querySelector('[data-act="form-resp"]');
     b?.click();
   });
+  /* Contracts: orden a mano de cada lista (solo owners, lo ve todo el equipo). Lo nuevo entra el primero */
+  let ctSorting = false;
+  function ctSort(key, rows, cmp) {
+    const at = new Map((ctData?.order?.[key] || []).map((id, i) => [id, i]));
+    return [...rows].sort((a, b) => {
+      const x = at.get(a.id), y = at.get(b.id);
+      return x != null && y != null ? x - y : x != null ? 1 : y != null ? -1 : cmp ? cmp(a, b) : 0;
+    });
+  }
+  async function saveCtOrder(list) {
+    const key = list.dataset.ctlist, ids = [...list.querySelectorAll(':scope > .row.ct')].map(x => x.dataset.ctid), old = ctData.order || {};
+    if (ids.join() === list.dataset.was) return;
+    list.dataset.was = ids.join();
+    ctData.order = { ...old, [key]: ids };
+    ctSorting = true;
+    try { await api('POST', '/api/contracts/order', { list: key, ids }); toast('Order saved'); }
+    catch (err) { toast(err.message); if (ctData) ctData.order = old; if (view === 'contracts' && !ctOpen) render(); }
+    finally { ctSorting = false; }
+    if (!list.isConnected && view === 'contracts' && !ctOpen) render();   // (se repintó mientras se arrastraba)
+  }
+  // se mueven las filas vecinas, no la arrastrada: en el móvil, sacar del documento la fila que se toca corta el arrastre
+  function ctPlace(list, row, rows, y) {
+    const top = row.getBoundingClientRect().top - row.offsetTop;   // (posición real, sin contar la animación de las vecinas)
+    const all = [...list.querySelectorAll(':scope > .row.ct')], i = all.indexOf(row);
+    const n = rows.filter(r => y >= top + r.offsetTop + r.offsetHeight / 2).length;   // puesto al que va
+    if (n === i) return;
+    const moved = n > i ? all.slice(i + 1, n + 1) : all.slice(n, i), was = moved.map(r => r.offsetTop);
+    if (n > i) for (const r of moved) list.insertBefore(r, row);
+    else { let a = row; for (const r of moved) { a.after(r); a = r; } }
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) moved.forEach((r, k) => r.animate([{ transform: `translateY(${was[k] - r.offsetTop}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
+  }
   async function saveSectionOrder(list) {
     const ids = [...list.querySelectorAll('.perm-row[data-sec]')].map(x => x.dataset.sec);
     if (ids.join() === (auth.sections || []).map(x => x.id).join()) return;
@@ -2152,14 +2183,16 @@
     const g = e.target.closest('.grip');
     if (!g || e.button) return;
     e.preventDefault();
-    const row = g.closest('.perm-row, .row.fm'), list = row.parentElement, sel = row.classList.contains('fm') ? '.row.fm' : ':scope > .perm-row';
+    const row = g.closest('.perm-row, .row.fm, .row.ct'), list = row.parentElement, ct = row.classList.contains('ct'), sel = row.classList.contains('fm') ? '.row.fm' : ct ? ':scope > .row.ct' : ':scope > .perm-row';
+    if (ct) ctSorting = true;
     row.classList.add('dragging'); list.classList.add('sorting');
     let lastY = e.clientY, lastX = e.clientX, raf = 0;
     const grid = list.classList.contains('forms-list');
     const place = () => {
       raf = 0;
       const rows = [...list.querySelectorAll(sel + ':not(.dragging)')];
-      if (grid) {
+      if (ct) ctPlace(list, row, rows, lastY);
+      else if (grid) {
         // rejilla de tarjetas: se coloca junto a la tarjeta cuyo centro queda más cerca del cursor
         let best = null, bestD = Infinity, before = false;
         for (const r of rows) {
@@ -2183,6 +2216,7 @@
       window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
       if (raf) cancelAnimationFrame(raf);
       row.classList.remove('dragging'); list.classList.remove('sorting');
+      ctSorting = false;
       list.querySelectorAll(':scope > .rp-item[data-sec]').forEach(it => { const b = list.querySelector(`:scope > .rp-subs[data-parent="${it.dataset.sec}"]`); if (b && it.nextElementSibling !== b) it.after(b); });
       saveOrder(list);
     };
@@ -2192,7 +2226,7 @@
     const g = e.target.closest?.('.grip');
     if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
     e.preventDefault();
-    const row = g.closest('.perm-row, .row.fm'), list = row.parentElement;
+    const row = g.closest('.perm-row, .row.fm, .row.ct'), list = row.parentElement;
     const sib = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
     if (!sib) return;
     if (e.key === 'ArrowUp') list.insertBefore(row, sib); else list.insertBefore(sib, row);
@@ -3445,11 +3479,12 @@
   // false: no se pudo (ocupado o sin conexión) y se repite en la siguiente vuelta
   async function checkContracts() {
     if (!auth || preview || !can('contracts')) return;
-    if (busy || ctLoading) return false;   // (ya se están pidiendo)
+    if (busy || ctLoading || ctSorting) return false;   // (ya se están pidiendo, o se está ordenando la lista)
     try {
       const r = await api('GET', '/api/contracts'), before = new Map((ctData?.contracts || []).map(c => [c.id, c]));
       const sig = c => `${c.status}|${c.signers.map(x => (x.signed_at || 0) + ':' + (x.emailed_at || 0)).join(',')}|${c.drive_url}|${c.title}`;
-      const changed = !ctData || r.contracts.length !== ctData.contracts.length || r.contracts.some(c => !before.get(c.id) || sig(before.get(c.id)) !== sig(c));
+      if (ctSorting) return false;
+      const changed = !ctData || JSON.stringify(r.order || {}) !== JSON.stringify(ctData.order || {}) || r.contracts.length !== ctData.contracts.length || r.contracts.some(c => !before.get(c.id) || sig(before.get(c.id)) !== sig(c));
       if (ctData) for (const c of r.contracts) {
         const o = before.get(c.id);
         if (o) for (const x of c.signers) if (x.signed_at && !o.signers.find(y => y.id === x.id)?.signed_at) liveNotify({ kind: 'sign', title: `${x.name || x.label} signed`, sub: c.title, color: '#22c55e', go: 'contracts' });
@@ -3468,29 +3503,34 @@
   const isTpl = c => c?.kind === 'template';
   function ctList() {
     const all = ctData.contracts, ed = ctCanEdit(), tab = ctTab, fresh = new Set(ctNew().map(c => c.id));
-    const tpls = all.filter(isTpl), list = all.filter(c => !isTpl(c) && c.status !== 'signed'), done = all.filter(c => !isTpl(c) && c.status === 'signed').sort((a, b) => (b.signed_at || 0) - (a.signed_at || 0));
+    const tpls = ctSort('templates', all.filter(isTpl)), list = all.filter(c => !isTpl(c) && c.status !== 'signed'), done = ctSort('signed', all.filter(c => !isTpl(c) && c.status === 'signed'), (a, b) => (b.signed_at || 0) - (a.signed_at || 0));
     const noDrive = done.filter(c => !c.drive_url);
+    const sortable = rows => ed && isOwnerNow() && rows.length > 1;
+    // si una lista de la pestaña lleva asa, las demás dejan su hueco: todos los títulos alineados
+    const anySort = sortable(tab === 'templates' ? tpls : tab === 'signed' ? done : []) || (tab === 'contracts' && [c => isDraft(c), ...['sent', 'draft', 'void'].map(st => c => !isDraft(c) && c.status === st)].some(f => sortable(list.filter(f))));
+    const ol = (key, rows) => `<ol class="list" data-ctlist="${key}" data-was="${esc(rows.map(c => c.id).join())}">${rows.map(row).join('')}</ol>`;
     const state = c => isTpl(c) ? (!c.pdf ? 'PDF missing' : !c.doc_url ? 'No Google Doc' : c.signers.some(x => !x.box) ? 'Signatures not placed' : 'Ready')
       : isDraft(c) ? (c.sent_at ? `Sent for review · ${esc(fmtDate(c.sent_at))}` : 'Not sent')
       : c.status === 'signed' ? 'Signed ' + esc(fmtDate(c.signed_at)) + (c.drive_url ? ' · In Drive' : '')
       : c.status === 'void' ? 'Links don’t work' : !c.pdf ? (c.pdf_state === 'making' ? 'Making the PDF…' : 'PDF missing') : c.signers.some(x => !x.box) ? 'Signatures not placed'
       : c.sent_at ? `Signed ${c.signers.filter(x => x.signed).length} of ${c.signers.length}` : 'Ready to send';
-    const row = c => `
-        <li class="row ct${fresh.has(c.id) ? ' is-new' : ''}" data-ctid="${esc(c.id)}">
+    const row = (c, i, rows) => `
+        <li class="row ct${fresh.has(c.id) ? ' is-new' : ''}${anySort ? ' can-sort' : ''}" data-ctid="${esc(c.id)}">
+          ${sortable(rows) ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(c.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : anySort ? '<span class="grip-gap"></span>' : ''}
           <span class="meta"><b>${esc(c.title)}</b><span>${isTpl(c) ? `${c.signers.length} signer${c.signers.length > 1 ? 's' : ''}` : [c.release_cat, [c.artist, c.release_name || c.vars?.Track || c.vars?.track].filter(Boolean).join(' — ')].filter(Boolean).map(esc).join(' · ')}</span></span>
           ${isTpl(c) ? '<span class="tag off">Template</span>' : isDraft(c) ? '<span class="tag off">Draft</span>' : `<span class="tag ${CT_STATUS[c.status]?.[1] || ''}">${CT_STATUS[c.status]?.[0] || c.status}</span>`}
           <span class="muted sm-txt">${fresh.has(c.id) ? '<b class="ct-new">New signature</b> · ' : ''}${state(c)}</span>
           <span class="row-btns">${isTpl(c) && ed && c.pdf && (c.doc_url || isDraftTpl(c)) ? '<button type="button" class="btn primary sm" data-ct="use">Use</button>' : ''}${c.drive_url ? `<a class="btn ghost sm" href="${esc(c.drive_url)}" target="_blank" rel="noopener">Drive ↗</a>` : ''}<button type="button" class="btn ghost sm" data-ct="open">Open</button></span>
         </li>`;
-    const group = (name, rows, empty) => rows.length || empty ? `<h2 class="ct-group-h">${name} <span>${rows.length}</span></h2><ol class="list">${rows.length ? rows.map(row).join('') : `<li class="empty">${empty}</li>`}</ol>` : '';
+    const group = (name, key, rows) => rows.length ? `<h2 class="ct-group-h">${name} <span>${rows.length}</span></h2>${ol(key, ctSort(key, rows, byNew))}` : '';
     const byNew = (a, b) => (b.sent_at || b.created_at || 0) - (a.sent_at || a.created_at || 0);
-    const body = tab === 'activity' ? ctActivityAll() : tab === 'templates' ? `<ol class="list">${tpls.length ? tpls.map(row).join('') : '<li class="empty">No templates yet.</li>'}</ol>`
-      : tab === 'signed' ? `<ol class="list">${done.length ? done.map(row).join('') : '<li class="empty">No signed contracts yet.</li>'}</ol>`
+    const body = tab === 'activity' ? ctActivityAll() : tab === 'templates' ? (tpls.length ? ol('templates', tpls) : '<ol class="list"><li class="empty">No templates yet.</li></ol>')
+      : tab === 'signed' ? (done.length ? ol('signed', done) : '<ol class="list"><li class="empty">No signed contracts yet.</li></ol>')
       : list.length ? [
-        group('Waiting for signatures', list.filter(c => !isDraft(c) && c.status === 'sent').sort(byNew)),
-        group('Not sent yet', list.filter(c => !isDraft(c) && c.status === 'draft').sort(byNew)),
-        group('Drafts sent for review', list.filter(isDraft).sort(byNew)),
-        group('Cancelled', list.filter(c => !isDraft(c) && c.status === 'void').sort(byNew)),
+        group('Waiting for signatures', 'sent', list.filter(c => !isDraft(c) && c.status === 'sent')),
+        group('Not sent yet', 'draft', list.filter(c => !isDraft(c) && c.status === 'draft')),
+        group('Drafts sent for review', 'review', list.filter(isDraft)),
+        group('Cancelled', 'void', list.filter(c => !isDraft(c) && c.status === 'void')),
       ].join('') : '<ol class="list"><li class="empty">No contracts waiting.</li></ol>';
     return `
       <div class="head"><div><p class="eyebrow">Signatures</p><h1>CONTRACTS</h1></div>
@@ -3507,7 +3547,7 @@
   }
   // elegir plantilla para un contrato nuevo
   function ctPick() {
-    const tpls = ctData.contracts.filter(c => isTpl(c) && c.pdf && (c.doc_url || isDraftTpl(c)));
+    const tpls = ctSort('templates', ctData.contracts.filter(c => isTpl(c) && c.pdf && (c.doc_url || isDraftTpl(c))));
     return `
       <div class="editor ct-ed">
         <button type="button" class="back" data-ct="back">← Contracts</button>

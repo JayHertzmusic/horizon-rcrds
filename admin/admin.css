@@ -2567,3 +2567,15 @@ html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-selec
 .bp.on { border-color: #fff; background: rgba(255, 255, 255, .08); }
 .bp canvas { display: block; width: 100%; max-width: 40px; aspect-ratio: 1; }
 @media (max-width: 560px) { .bot-pick { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-bottom: 0; } .me-form .info { display: none; } .me-form .mini { margin-top: 16px; } .me-btns { flex-wrap: nowrap; } .me-btns .btn { padding-inline: 10px; } }   /* el perfil cabe entero en el móvil */
+/* Contracts: asa para ordenar cada lista a mano (solo owners) */
+.row.ct.can-sort { grid-template-columns: 16px minmax(0, 1fr) auto 180px auto; }
+.row.ct.can-sort .grip { align-self: stretch; width: 34px; height: auto; min-height: 44px; margin: -8px 0 -8px -10px; }
+[data-ctlist].sorting, [data-ctlist].sorting * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+.row.ct.dragging { background: rgba(255, 255, 255, .06); border-radius: 8px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .18); position: relative; z-index: 1; }
+@media (max-width: 760px) {
+  .row.ct.can-sort { grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; }
+  .row.ct.can-sort .tag { display: none; }
+  .row.ct.can-sort .meta { grid-area: auto; grid-column: 2; grid-row: 1; }   /* fijos: las filas sin asa quedan alineadas con las demás */
+  .row.ct.can-sort .row-btns { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 640px) { .row.ct.can-sort { grid-template-areas: none; } .row.ct.can-sort .grip { width: 38px; } }

@@ -916,7 +916,8 @@ async function api(req, env, p, ctx) {
       DB.prepare('SELECT MAX(id) id FROM panel_audit').first(),
       DB.prepare("SELECT COUNT(*) n, MAX(COALESCE(added_at, 0)) a, GROUP_CONCAT(COALESCE(perms, '') || COALESCE(forms, '') || COALESCE(color, '') || COALESCE(label, ''), ',') r FROM panel_members").first(),
       DB.prepare(`SELECT (SELECT COUNT(*) || '|' || COALESCE(MAX(updated_at), 0) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(SUM(length(drive_url)), 0) || '|' || COALESCE(SUM(length(status)), 0) FROM contracts) || '|' ||
-        (SELECT COUNT(*) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(MAX(emailed_at), 0) || '|' || COALESCE(SUM(fails), 0) || '|' || COALESCE(SUM(length(COALESCE(email, '')) + length(COALESCE(label, ''))), 0) FROM contract_signers) AS f`).first().catch(() => null),
+        (SELECT COUNT(*) || '|' || COALESCE(MAX(signed_at), 0) || '|' || COALESCE(MAX(emailed_at), 0) || '|' || COALESCE(SUM(fails), 0) || '|' || COALESCE(SUM(length(COALESCE(email, '')) + length(COALESCE(label, ''))), 0) FROM contract_signers) || '|' ||
+        (SELECT COALESCE(SUM(json_extract(value, '$.at')), 0) FROM panel_settings WHERE key LIKE 'contracts_order_%') AS f`).first().catch(() => null),
       s.sync ? null : formsUnseen(env, s).catch(() => null),
       // huella de las contestaciones (accept/reject/feedback) y Release Forms enviados: cambia cuando alguien del equipo
       // contesta una demo, para que los demás lo vean sin recargar (las respuestas nuevas ya van por «unseen»)

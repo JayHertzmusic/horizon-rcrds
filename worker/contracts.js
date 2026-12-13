@@ -24,6 +24,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const MAX_PDF = 20 * 1024 * 1024;
 const HASH = /^[a-f0-9]{64}$/;
 const MAX_SIGNERS = 8;
+const ORDER_LISTS = ['sent', 'draft', 'review', 'void', 'signed', 'templates'];
 
 export const CONTRACT_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS contracts (id TEXT PRIMARY KEY, title TEXT NOT NULL, artist TEXT, email TEXT, template_id TEXT, html TEXT NOT NULL DEFAULT '', vars TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'draft', token TEXT UNIQUE, notes TEXT, file TEXT, created_by TEXT, created_at INTEGER, updated_at INTEGER, sent_at INTEGER, signed_at INTEGER, signer_name TEXT, signer_email TEXT, signature TEXT, sign_ip TEXT, sign_ua TEXT, doc_hash TEXT, countersigned_by TEXT)`,
@@ -184,7 +185,19 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     const [{ results: rows }, { results: sg }, cal] = await Promise.all([DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all(), DB.prepare('SELECT * FROM contract_signers ORDER BY idx').all(),
       DB.prepare('SELECT cat FROM calendar WHERE cat IS NOT NULL').all().catch(() => ({ results: [] }))]);
     const cats = cal.results.map(r => r.cat);
-    return { contracts: rows.map(c => out(c, sg.filter(r => r.contract_id === c.id), false)), cats, canEdit: can('edit') && !s.sync };
+    const order = {};
+    for (const r of (await DB.prepare("SELECT key, value FROM panel_settings WHERE key LIKE 'contracts_order_%'").all()).results) order[r.key.slice(16)] = parse(r.value)?.ids || [];
+    return { contracts: rows.map(c => out(c, sg.filter(r => r.contract_id === c.id), false)), cats, order, canEdit: can('edit') && !s.sync };
+  }
+  // orden a mano de cada lista (solo owners). Se guarda por lista: al firmarse, un contrato pasa a otra y allí entra el primero
+  if (p === '/api/contracts/order' && m === 'POST') {
+    edit();
+    if (!s.owner) throw new ContractError(403, 'Only owners can change the order.');
+    const b = parse(await req.text()) || {};
+    if (!ORDER_LISTS.includes(b.list) || !Array.isArray(b.ids) || b.ids.some(id => !/^[\w-]{1,40}$/.test(id))) throw new ContractError(400, 'Invalid order.');
+    await DB.prepare('INSERT INTO panel_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+      .bind('contracts_order_' + b.list, JSON.stringify({ at: now(), ids: [...new Set(b.ids)].slice(0, 1000) })).run();
+    return { ok: true };
   }
   // lo que hacen los artistas con sus enlaces (todos los contratos): Contracts → Activity (no va al historial del equipo)
   if (p === '/api/contracts/activity' && m === 'GET') {

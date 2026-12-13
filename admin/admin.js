@@ -64,6 +64,24 @@
 
   async function loadRepo() {
     const d = await api('GET', '/api/data');
+    if (!preview && auth?.user) try { if (localStorage.getItem(AUTH_KEY)) localStorage.setItem(SNAP_KEY, JSON.stringify({ email: auth.user.email, d })); } catch { /* (sin «recordarme» no se guarda) o sin sitio: se abrirá como antes */ }
+    return repoOf(d);
+  }
+  /* El panel se abre al momento con lo último que tenía y se pone al día por detrás. En el navegador solo se guarda lo que ya
+     es público (releases, mixtapes, playlists); lo demás (calendario, formularios, números), solo en esta pestaña (sessionStorage).
+     Al salir de la cuenta se borra todo. */
+  const SNAP_KEY = 'hz_snap_' + MODE;
+  function saveSnap() {
+    if (preview || !auth?.user || !repo) return;
+    try { sessionStorage.setItem(SNAP_KEY, JSON.stringify({ email: auth.user.email, stats, visits, siteNote, calData, calMail, formsData, unseen })); } catch { /* nada */ }
+  }
+  function readSnap() {
+    const get = s => { try { const v = JSON.parse(s.getItem(SNAP_KEY) || 'null'); return v && v.email === auth.user.email ? v : null; } catch { return null; } };
+    const a = get(localStorage);
+    return a?.d?.releases ? { repo: repoOf(a.d), tab: get(sessionStorage) } : null;
+  }
+  function dropSnap() { for (const s of [localStorage, sessionStorage]) try { s.removeItem(SNAP_KEY); } catch { /* nada */ } }
+  function repoOf(d) {
     const files = new Map();
     for (const [name, f] of Object.entries(d.files || {})) files.set('assets/' + name, { sha: String(f.v), size: f.size });
     return { head: d.version, files, releases: d.releases || [], mixtapes: d.mixtapes || [], playlists: d.playlists || [], ignore: d.ignore || [] };
@@ -202,8 +220,10 @@
     const sha = repo?.files.get(path)?.sha;
     return `${SITE}assets/${encodeURIComponent(file)}${sha ? `?v=${sha.slice(0, 8)}` : ''}`;
   }
+  // en las listas, la versión ligera de la portada (s- = 320 px, m- = 640 px); si aún no existe, la normal
+  const lightSrc = (file, k) => { const l = `${k}-${file}.webp`; return !previews.has(P('assets/' + file)) && repo?.files.has(P('assets/' + l)) ? assetSrc(l) : assetSrc(file); };
   const imgTag = (file, cls, alt = '') => file && safeFile(file)
-    ? `<img class="${cls}" src="${esc(assetSrc(file))}" data-repo="${esc(P('assets/' + file))}" alt="${esc(alt)}" loading="lazy" decoding="async">`
+    ? `<img class="${cls}" src="${esc(lightSrc(file, cls === 'sp-img' ? 'm' : 's'))}" data-repo="${esc(P('assets/' + file))}" alt="${esc(alt)}" loading="lazy" decoding="async">`
     : `<span class="${cls} ph" aria-hidden="true"></span>`;
   function uniqueName(base, ext) {
     const taken = p => repo.files.has(P('assets/' + p)) || [...previews.keys()].includes(P('assets/' + p));
@@ -422,6 +442,7 @@
     try { window.google?.accounts?.id?.disableAutoSelect(); } catch { /* nada */ }
     preview = null;
     $('#m-composer')?.remove();   // (la ventana de redactar de Mail no se queda abierta)
+    dropSnap(); stats = visits = siteNote = calData = calMail = formsData = ctData = chainData = null; statsAt = 0; unseen = { total: 0, forms: {} };   // (nada de una cuenta queda para la siguiente)
     clearAuth(); auth = null; repo = null; online = []; roomClose(); showBots(); editing = null; setDirtyBase(null); teamData = null; teamErr = '';
     watchId++; deploy();
     loginView(message);
@@ -628,6 +649,9 @@
   /* ---------------- Equipo y roles (solo owners, en /admin) ---------------- */
   let teamData = null, teamErr = '', teamLoading = false;
   const ACTIONS = { view: 'View', edit: 'Edit', delete: 'Delete' };
+  // fechas: preparar el formato es lo lento (se hacía para cada fecha, decenas en cada dibujo); cada uno se prepara una vez
+  const dtFmt = new Map();
+  const fmtD = (d, o) => { const x = d instanceof Date ? d : new Date(d); if (isNaN(x)) return 'Invalid Date'; const k = JSON.stringify(o); let f = dtFmt.get(k); if (!f) dtFmt.set(k, f = new Intl.DateTimeFormat('en-GB', o)); return f.format(x); };
   const fmtDate = t => t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : '';
   async function loadTeam() {
     if (teamLoading) return;
@@ -883,15 +907,15 @@
   }
   function logView() {
     if (!logState.loaded && !logState.err && !logState.loading) setTimeout(() => loadLog(false), 0);
-    const opts = logState.people.slice().sort((a, b) => (b.owner ? 1 : 0) - (a.owner ? 1 : 0) || (a.name || a.email).localeCompare(b.name || b.email))
+    const opts = logState.people.filter(p => p.email).sort((a, b) => (b.owner ? 1 : 0) - (a.owner ? 1 : 0) || (a.name || a.email).localeCompare(b.name || b.email))
       .map(p => `<option value="${esc(p.email)}" ${p.email === logState.who ? 'selected' : ''}>${esc((p.name || p.email.split('@')[0]) + (p.owner ? ' (owner)' : '') + ' · ' + p.email)}</option>`).join('');
     let day = '';
     const rows = logState.items.map(x => {
       const d = new Date(x.at), k = d.toDateString();
-      const head = k !== day ? `<li class="log-day">${esc(d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : '';
+      const head = k !== day ? `<li class="log-day">${esc(fmtD(d, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</li>` : '';
       day = k;
       const kind = /^(Entró|Signed in)/.test(x.action) ? 'in' : /(Añadió|Quitó|rol|Added|Removed|role)/.test(x.action) ? 'team' : 'web';
-      return `${head}<li class="row lg ${kind}"><span class="muted">${esc(d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}</span><b class="nm" style="${x.color ? `--c:${esc(x.color)}` : ''}" title="${esc(x.email)}">${esc(x.name || x.email)}</b><span>${esc(x.action)}</span></li>`;
+      return `${head}<li class="row lg ${kind}"><span class="muted">${esc(fmtD(d, { hour: '2-digit', minute: '2-digit' }))}</span><b class="nm" style="${x.color ? `--c:${esc(x.color)}` : ''}" title="${esc(x.email)}">${esc(x.name || x.email)}</b><span>${esc(x.action)}</span></li>`;
     }).join('');
     return `<div class="head"><div><p class="eyebrow">Who did what</p><h1>HISTORY</h1></div>
         <select class="log-who" aria-label="View history of"><option value="">Whole team</option>${opts}</select></div>
@@ -978,7 +1002,7 @@
     const per = visitsPer, list = visits.bars[per] || [], top = Math.max(0, ...list.map(x => x.v));
     const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(v => v * 3 >= top) || Math.ceil(top / 3e4) * 1e4, yMax = step * Math.max(1, Math.ceil(top / step));
     const grid = []; for (let v = 0; v <= yMax; v += step) grid.push(v);
-    const loc = (t, o) => new Date(t).toLocaleString('en-GB', { timeZone: 'UTC', ...o });   // las horas ya vienen en hora local
+    const loc = (t, o) => fmtD(t, { timeZone: 'UTC', ...o });   // las horas ya vienen en hora local
     const lab = x => per === 'today' ? loc(x.t, { hour: '2-digit', minute: '2-digit' }) : per === 'm12' || per === 'all' ? loc(x.t, { month: 'short', year: 'numeric' }) : loc(x.t, { weekday: 'short', day: 'numeric', month: 'short' });
     const tick = x => per === 'today' ? loc(x.t, { hour: '2-digit' }) + 'h' : per === 'm12' || per === 'all' ? loc(x.t, { month: 'short' }) : loc(x.t, { day: 'numeric', month: 'short' });
     const N = list.length, every = per === 'today' ? 3 : per === 'd7' ? 1 : per === 'd30' ? 5 : per === 'm12' ? 1 : Math.max(1, Math.ceil(N / 12));
@@ -1016,8 +1040,11 @@
   async function loadStats() {
     if (!auth) return;
     statsAt = Date.now();
-    try { stats = await api('GET', '/api/stats'); if (view === 'home' && !editing) render(); } catch { /* se queda lo último */ }
-    try { visits = await api('GET', `/api/visits?tz=${-new Date().getTimezoneOffset()}`); if (view === 'home' && !editing) render(); } catch { /* se queda lo último */ }
+    const home = () => { if (auth && view === 'home' && !editing) render(); };
+    await Promise.all([
+      api('GET', '/api/stats').then(r => { stats = r; home(); }).catch(() => { /* se queda lo último */ }),
+      api('GET', `/api/visits?tz=${-new Date().getTimezoneOffset()}`).then(r => { visits = r; home(); }).catch(() => { /* se queda lo último */ }),
+    ]);
   }
   setInterval(() => { if (auth && view === 'home' && !document.hidden) loadStats(); }, 5 * 60e3);
   const fmtN = n => n == null ? '—' : Number(n).toLocaleString('en-US');
@@ -1103,7 +1130,7 @@
     const rc = /^#[0-9a-f]{6}$/i.test(r?.color || '') ? r.color : '#ffffff', rk = parseInt(rc.slice(1), 16);
     const hero = r ? `
       <section class="hm-hero" style="--rc:${rc};--rc-rgb:${rk >> 16 & 255}, ${rk >> 8 & 255}, ${rk & 255}">
-        <div class="hm-cover">${r.image ? `<img src="${esc(assetSrc(r.image))}" alt="">` : ''}</div>
+        <div class="hm-cover">${r.image ? `<img src="${esc(lightSrc(r.image, 'm'))}" alt="">` : ''}</div>
         <div class="hm-info">
           <p class="hm-k">Latest release · ${esc(r.catalog || '')}</p>
           <h2>${esc(r.title)}</h2>
@@ -1148,7 +1175,7 @@
         ${ls.length ? `<ul>${ls.map(x => `<li class="${x.seen ? '' : 'new'}"><button type="button" data-view="forms"><span class="hm-t"><b>${esc(x.track || '(no title)')}</b><small>${esc(x.artist || '—')}</small></span><span class="hm-left">${agoTxt(x.at)}</span></button></li>`).join('')}</ul>` : '<p class="hm-empty">No demos yet.</p>'}</section>`;
     } else if (can('releases')) {
       feed = `<section class="hm-box hm-feed"><div class="hm-h"><p>Recent releases</p><button type="button" class="hm-go" data-view="releases">All →</button></div>
-        <ul>${repo.releases.slice(1, 4).map(x => `<li><button type="button" data-view="releases">${x.image ? `<img src="${esc(assetSrc(x.image))}" alt="">` : ''}<span class="hm-t"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></span><span class="hm-left">${esc(x.catalog || '')}</span></button></li>`).join('')}</ul></section>`;
+        <ul>${repo.releases.slice(1, 4).map(x => `<li><button type="button" data-view="releases">${x.image ? `<img src="${esc(lightSrc(x.image, 's'))}" alt="">` : ''}<span class="hm-t"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></span><span class="hm-left">${esc(x.catalog || '')}</span></button></li>`).join('')}</ul></section>`;
     }
     return `
       <div class="head hm-head" style="--c:${esc(u.color || '#ffffff')}">
@@ -1996,15 +2023,53 @@
     else if (view === 'player') inner = filesView(view);
     else inner = releasesView();
     const navTop = $('.top .tabs')?.scrollTop || 0, navLeft = $('.top .tabs')?.scrollLeft || 0;
-    app.innerHTML = shell(inner);
+    const html = shell(inner);
+    if (view === 'home' && homeSrc && app.contains(homeRoot)) { paintHome(html); return; }
+    app.innerHTML = html;
+    if (view === 'home') { homeSrc = frag(html); homeRoot = app.firstElementChild; homeHtml = html; } else homeSrc = homeRoot = null;
     { const nv = $('.top .tabs'); if (nv && navTop) nv.scrollTop = navTop; if (nv) { nv.scrollLeft = navLeft; tabsInView(nv); } }
     magKeep();
     if (view === 'mail') { sizeMail(); fitMail(); fillFrames(); }
     streamSync();
     if (view === 'home') homeFit();   // antes de que se pinte: si no, sale grande un instante y luego encoge
+    pageTitle();
+  }
+  // el Home recibe sus datos de uno en uno: se cambia solo el trozo que cambia (antes se rehacía la pantalla entera 7 veces al abrir)
+  let homeSrc = null, homeRoot = null, homeHtml = '';
+  const frag = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content; };
+  function morph(live, was, now) {
+    if (was.isEqualNode(now)) return;
+    const texts = n => [...n.childNodes].filter(x => x.nodeType === 3).map(x => x.data.trim()).join('|');
+    const a = [...was.children], b = [...now.children], l = [...live.children];
+    if (was.nodeType === 11 || (a.length && a.length === b.length && a.length === l.length && was.cloneNode(false).isEqualNode(now.cloneNode(false)) && texts(was) === texts(now))) {
+      if (a.length === b.length && a.length === l.length) { b.forEach((x, i) => morph(l[i], a[i], x)); return; }
+      live.replaceChildren(now.cloneNode(true)); return;
+    }
+    live.replaceWith(now.cloneNode(true));
+  }
+  function paintHome(html) {
+    if (html === homeHtml) { pageTitle(); return; }
+    const now = frag(html), nav = $('.top .tabs');
+    morph(app, homeSrc, now);
+    homeSrc = now; homeHtml = html; homeRoot = app.firstElementChild;
+    const nv = $('.top .tabs'); if (nv && nv !== nav) { nv.scrollTop = nav?.scrollTop || 0; nv.scrollLeft = nav?.scrollLeft || 0; tabsInView(nv); magKeep(); }
+    homeFit(); pageTitle();
+  }
+  function pageTitle() {
     const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream', mail: 'Mail', none: 'Team' };
     document.title = `${unseen.total && !preview ? `(${unseen.total > 99 ? '99+' : unseen.total}) ` : ''}${editing ? (editing.orig?.title || 'New') + ' · ' : ''}${names[view] || ''} — Panel HORIZON RCRDS`;
   }
+  // al acercar el ratón (o tocar) una sección que aún no se ha abierto, se van pidiendo ya sus datos: al pulsar, casi siempre están
+  function warm(e) {
+    const v = e.target.closest?.('[data-view]')?.dataset.view;
+    if (!v || v === view || !auth || !repo || preview) return;
+    if (v === 'chain' && can('chain') && !chainData && !chainErr) loadChain();
+    else if (v === 'team' && isOwnerNow() && !teamData && !teamErr) loadTeam();
+    else if (v === 'log' && isOwnerNow() && !logState.loaded && !logState.err && !logState.loading) loadLog(false);
+    else if (v === 'calendar' && can('calendar') && !calData && !calErr) loadCalendar();
+    else if (v === 'contracts' && can('contracts')) { if (!ctData && !ctErr) loadContracts(); window.HZPDF?.warm?.(); }
+  }
+  for (const ev of ['pointerover', 'pointerdown']) document.addEventListener(ev, warm, { passive: true });
   // móvil: la barra de secciones se desliza de lado; la pestaña abierta siempre a la vista y, si hay más a un lado, se difumina ese borde
   function tabsInView(nv) {
     if (nv.scrollWidth <= nv.clientWidth + 1) { nv.classList.remove('more-l', 'more-r'); return; }
@@ -2569,12 +2634,14 @@
   setInterval(() => { if (document.hidden && Date.now() - liveAt < 50e3) return; liveAt = Date.now(); checkLive(); }, 15e3);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkLive(); });
   const showForms = () => can('forms') || (preview ? visibleForms().length > 0 : auth?.user?.formsCount > 0);
-  async function loadForms() {
+  async function loadForms(quiet) {
     if (formsLoading) return;
     formsLoading = true;
+    const was = quiet ? JSON.stringify(formsData) : '';
     try { formsData = await api('GET', '/api/forms'); formsErr = ''; unseenFromForms(); }
     catch (e) { formsErr = e.message; if (e.status === 401) { formsLoading = false; logout(e.message); return; } }
     formsLoading = false;
+    if (quiet && (formOpen || JSON.stringify(formsData) === was)) return;
     if (view === 'forms') render();
     else { const tmp = document.createElement('div'); tmp.innerHTML = shell(''); const n = tmp.querySelector('.tabs'), cur = $('.top .tabs'); if (n && cur) cur.replaceWith(n); }   // solo el menú: no toca lo que se está editando
   }
@@ -3375,7 +3442,7 @@
   // false: no se pudo (ocupado o sin conexión) y se repite en la siguiente vuelta
   async function checkContracts() {
     if (!auth || preview || !can('contracts')) return;
-    if (busy) return false;
+    if (busy || ctLoading) return false;   // (ya se están pidiendo)
     try {
       const r = await api('GET', '/api/contracts'), before = new Map((ctData?.contracts || []).map(c => [c.id, c]));
       const sig = c => `${c.status}|${c.signers.map(x => (x.signed_at || 0) + ':' + (x.emailed_at || 0)).join(',')}|${c.drive_url}|${c.title}`;
@@ -4414,15 +4481,18 @@
   let calMail = null;
   const calMailEdit = new Set(), calMailMod = new Set();   // abiertos (puntitos) · en «Edit»
   // solo los owners (el resto del equipo no ve nada de los correos; tampoco al probar un rol)
+  // (quiet: puesta al día por detrás al abrir el panel; si no ha cambiado nada, no se redibuja)
   const loadCalMail = async () => { calMail = calData && !calData.mixOnly ? await api('GET', '/api/calendar/mails').catch(() => null) : null; };
   const calCanEdit = () => !!calData?.canEdit && can('calendar', 'edit');
   const calMixOnly = () => preview ? !!preview.perms?.calendar?.mixtapes : !!calData?.mixOnly;
-  async function loadCalendar() {
+  async function loadCalendar(quiet) {
     if (calLoading) return;
     calLoading = true;
+    const was = quiet ? JSON.stringify([calData, calMail]) : '';
     try { calData = await api('GET', '/api/calendar'); calErr = ''; await loadCalMail(); }
     catch (e) { calErr = e.message; if (e.status === 401) { calLoading = false; logout(e.message); return; } }
     calLoading = false;
+    if (quiet && (calOpen || JSON.stringify([calData, calMail]) === was)) return;
     if (view === 'calendar' || view === 'home') render();
   }
   // mientras miras Calendar, cada 30 s se pone al día (fechas que llegan de Discord, cambios de otros); sin parpadeo
@@ -4442,12 +4512,12 @@
   const CAL_KIND = { release: 'Release', mixtape: 'Mixtape', other: 'Other' };
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const calDay = d => { const [y, m, x] = d.split('-'); return `${x}.${m}.${y.slice(2)}`; };
-  const calWeekday = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' });
-  const calMonth = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const calWeekday = d => fmtD(new Date(d + 'T12:00:00'), { weekday: 'short' });
+  const calMonth = d => fmtD(new Date(d + 'T12:00:00'), { month: 'long', year: 'numeric' });
   // días que faltan (según la fecha de hoy en este ordenador)
   const calDaysLeft = d => { const t = new Date(); t.setHours(12, 0, 0, 0); return Math.round((new Date(d + 'T12:00:00') - t) / 864e5); };
   const calLeftTxt = n => n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 ? `${n} days` : n === -1 ? 'Yesterday' : `${-n} days ago`;
-  const calBits = d => { const x = new Date(d + 'T12:00:00'); return { day: x.getDate(), mon: x.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase(), wd: x.toLocaleDateString('en-GB', { weekday: 'short' }).toUpperCase(), yr: x.getFullYear() }; };
+  const calBits = d => { const x = new Date(d + 'T12:00:00'); return { day: x.getDate(), mon: fmtD(x, { month: 'short' }).toUpperCase(), wd: fmtD(x, { weekday: 'short' }).toUpperCase(), yr: x.getFullYear() }; };
   // portada del pre-save (aún sin color en Releases): el color sale de la propia portada, como al subir un release
   document.addEventListener('load', e => {
     const img = e.target;
@@ -4828,9 +4898,9 @@
   const mailAddr = s => (String(s || '').match(/<([^>]+)>/) || [, String(s || '')])[1].trim();
   function mailDate(t, long) {
     const d = new Date(t), today = new Date();
-    if (long) return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
+    if (long) return fmtD(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === today.toDateString()) return fmtD(d, { hour: '2-digit', minute: '2-digit' });
+    return fmtD(d, { day: 'numeric', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
   }
   const boxLabel = id => (MAIL_BOXES.find(x => x[0] === id) || [])[1] || (mail.info?.labels || []).find(l => 'L:' + l.id === id)?.name || 'Inbox';
   const mnum = n => n > 9999 ? '9999+' : n;
@@ -5785,7 +5855,7 @@
   async function loadChain() {
     if (chainLoading) return;
     chainLoading = true;
-    try { chainData = await api('GET', '/api/chain'); chainData.queue = chLv('support') ? await api('GET', '/api/chain/queue').catch(() => ({ actions: [], counts: {} })) : { actions: [], counts: {} }; chainErr = ''; }
+    try { const none = { actions: [], counts: {} }, [d, q] = await Promise.all([api('GET', '/api/chain'), chLv('support') ? api('GET', '/api/chain/queue').catch(() => none) : none]); d.queue = q; chainData = d; chainErr = ''; }
     catch (e) { chainErr = e.message; if (e.status === 401) { chainLoading = false; logout(e.message); return; } }
     chainLoading = false;
     if (view === 'chain') render();
@@ -6029,9 +6099,9 @@
     // eje: máximo «redondo» para que las líneas de guía caigan en números enteros
     const top = Math.max(...days.map(x => x.dl)), step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(v => v * 4 >= top) || Math.ceil(top / 4000) * 1000, yMax = step * Math.max(1, Math.ceil(top / step));
     const grid = []; for (let v = 0; v <= yMax; v += step) grid.push(v);
-    const dfmt = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const dfmt = d => fmtD(d, { day: 'numeric', month: 'short' });
     const every = N <= 7 ? 1 : N <= 30 ? 7 : N <= 90 ? 15 : Math.ceil(N / 6);
-    const bars = days.map((x, i) => `<span class="ch-bar" tabindex="0" data-tip="${esc(x.d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }))}|${x.dl}|${x.cn}" aria-label="${esc(dfmt(x.d))}: ${x.dl} downloads, ${x.cn} connects"><i style="height:${(x.dl / yMax * 100).toFixed(2)}%"></i>${(N - 1 - i) % every === 0 ? `<em${i === N - 1 && N > 7 ? ' class="end"' : ''}>${esc(dfmt(x.d))}</em>` : ''}</span>`).join('');
+    const bars = days.map((x, i) => `<span class="ch-bar" tabindex="0" data-tip="${esc(fmtD(x.d, { weekday: 'short', day: 'numeric', month: 'short' }))}|${x.dl}|${x.cn}" aria-label="${esc(dfmt(x.d))}: ${x.dl} downloads, ${x.cn} connects"><i style="height:${(x.dl / yMax * 100).toFixed(2)}%"></i>${(N - 1 - i) % every === 0 ? `<em${i === N - 1 && N > 7 ? ' class="end"' : ''}>${esc(dfmt(x.d))}</em>` : ''}</span>`).join('');
     // ranking: todos los releases con gate que tienen descargas o connects
     const rangeStart = days[0].d.getTime(), inRange = {};
     for (const r of chainStats.downloads || []) if (r.at >= rangeStart) inRange[r.r] = (inRange[r.r] || 0) + 1;
@@ -6292,26 +6362,48 @@
   });
 
   /* ---------------- Arranque ---------------- */
+  addEventListener('pagehide', saveSnap);
   async function boot() {
     auth = readAuth();
     if (!auth) { loginView(); return; }
-    app.innerHTML = '<p class="boot">Loading…</p>';
+    const place = readPlace(), q = new URLSearchParams(location.search).get('open');
+    const needsData = () => !['none', 'mail'].includes(firstView());
+    // abierto desde un aviso del móvil (?open=…): directo a lo que ha llegado; si no, al refrescar sigues en la misma sección
+    const enter = () => { if (q) history.replaceState(null, '', location.pathname); if (q && openFromLink(q)) return false; go(lastView()); return true; };
+    const snap = needsData() ? readSnap() : null;
+    let back = false, at = '';
+    if (snap) {
+      repo = snap.repo;
+      if (snap.tab) { ({ stats, visits, siteNote, calData, calMail, formsData } = snap.tab); if (snap.tab.unseen?.forms) unseen = snap.tab.unseen; }
+      back = enter(); at = view;
+    } else app.innerHTML = '<p class="boot">Loading…</p>';
     try {
-      useSession(await api('GET', '/api/auth/me'));   // el rol puede haber cambiado desde la última vez
+      // quién eres (el rol puede haber cambiado desde la última vez) y los datos de la web, a la vez
+      const was = JSON.stringify([auth.user, auth.sections]);
+      const [me, got] = await Promise.all([api('GET', '/api/auth/me'), needsData() ? loadRepo().catch(() => null) : null]);
+      if (!auth) return;   // (ha salido mientras tanto)
+      useSession(me);
       const remembered = (() => { try { return !!localStorage.getItem(AUTH_KEY); } catch { return false; } })();
       saveAuth(auth, remembered);
-      repo = ['none', 'mail'].includes(firstView()) ? emptyRepo() : await loadRepo();
-      const place = readPlace();
-      // abierto desde un aviso del móvil (?open=…): directo a lo que ha llegado
-      const link = new URLSearchParams(location.search).get('open');
-      if (link) history.replaceState(null, '', location.pathname);
-      if (!(link && openFromLink(link))) {
-        go(lastView());   // al refrescar, sigues en la misma sección…
-        restorePlace(place);   // …y en el mismo sitio dentro de ella
+      const fresh = got || (needsData() ? await loadRepo() : emptyRepo());
+      if (!snap) { repo = fresh; back = enter(); at = view; }
+      else {
+        const changed = fresh.head !== repo.head || JSON.stringify([auth.user, auth.sections]) !== was;
+        const put = () => {
+          if (!auth) return;
+          if (changed && (editing || busy || isDirty() || $('#sheet')?.open)) { setTimeout(put, 1000); return; }   // (a medias de algo: se espera)
+          repo = fresh; if (changed) render();
+        };
+        put();
+        if (calData) loadCalendar(true);
+        if (formsData) loadForms(true);
       }
+      if (back && view === at && !editing && !formOpen && !ctOpen && !calOpen) restorePlace(place);   // …y en el mismo sitio dentro de ella
+      else placeReady = true;
       pushInit();
     } catch (e) {
       if (e.status === 401 || e.status === 403 || e.status === 404) { logout(e.message); return; }
+      if (snap) { toast(e.message); setTimeout(() => { if (auth && !editing && !isDirty()) boot(); }, 8000); return; }
       app.innerHTML = `<main class="login"><div class="login-card"><p class="login-error" role="alert">${esc(e.message)}</p>
         <button type="button" class="btn primary wide" id="retry">Retry</button>
         <button type="button" class="btn ghost wide" data-act="logout">Sign out</button></div></main>`;

@@ -181,9 +181,9 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   const edit = () => { if (!can('edit') || s.sync) throw new ContractError(403, 'You can only view contracts.'); };
 
   if (p === '/api/contracts' && m === 'GET') {
-    const rows = (await DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all()).results;
-    const sg = (await DB.prepare('SELECT * FROM contract_signers ORDER BY idx').all()).results;
-    const cats = (await DB.prepare('SELECT cat FROM calendar WHERE cat IS NOT NULL').all().catch(() => ({ results: [] }))).results.map(r => r.cat);
+    const [{ results: rows }, { results: sg }, cal] = await Promise.all([DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all(), DB.prepare('SELECT * FROM contract_signers ORDER BY idx').all(),
+      DB.prepare('SELECT cat FROM calendar WHERE cat IS NOT NULL').all().catch(() => ({ results: [] }))]);
+    const cats = cal.results.map(r => r.cat);
     return { contracts: rows.map(c => out(c, sg.filter(r => r.contract_id === c.id), false)), cats, canEdit: can('edit') && !s.sync };
   }
   // lo que hacen los artistas con sus enlaces (todos los contratos): Contracts → Activity (no va al historial del equipo)

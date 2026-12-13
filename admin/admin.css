@@ -721,6 +721,8 @@ img.av.xl { width: 84px; height: 84px; }
 /* Filas de releases y mixtapes: minimal */
 .row.item { grid-template-columns: 24px 52px minmax(0, 1fr) 96px auto 10px 52px 64px; gap: 18px; padding: 10px 8px; }
 .row.item .thumb { width: 52px; height: 52px; border-radius: 6px; }
+/* (listas largas: las filas que no se ven no se calculan hasta que se llega a ellas) */
+#rel-list > .row, .list.log > .row { content-visibility: auto; contain-intrinsic-size: auto 73px; }
 .row.item .cat { font-size: 11.5px; letter-spacing: .1em; color: var(--faint); }
 .links { display: flex; gap: 2px; }
 .lk { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: rgba(255, 255, 255, .16); transition: color .15s, background .15s; }

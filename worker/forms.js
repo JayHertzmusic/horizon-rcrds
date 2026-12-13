@@ -455,11 +455,12 @@ export async function formsApi(req, env, s, url, audit) {
     return { ok: true, demos_open: open };
   }
   if (p === '/api/forms' && m === 'GET') {
-    const forms = (await DB.prepare('SELECT * FROM forms ORDER BY position, created_at').all()).results.filter(f => canSeeForm(s, f));
+    const [all, cnt, demos] = await Promise.all([DB.prepare('SELECT * FROM forms ORDER BY position, created_at').all(),
+      DB.prepare(`SELECT r.form_id, COUNT(*) AS total, SUM(CASE WHEN ${SEEN_SQL} THEN 0 ELSE 1 END) AS unseen FROM form_responses r GROUP BY r.form_id`).bind(s.email || '').all(), demosOpen(DB)]);
+    const forms = all.results.filter(f => canSeeForm(s, f)), counts = cnt.results;
     // un rol limitado a algunos formularios no crea nuevos (no los vería)
-    const counts = (await DB.prepare(`SELECT r.form_id, COUNT(*) AS total, SUM(CASE WHEN ${SEEN_SQL} THEN 0 ELSE 1 END) AS unseen FROM form_responses r GROUP BY r.form_id`).bind(s.email || '').all()).results;
     return {
-      owner: !!s.owner, demos_open: await demosOpen(DB),
+      owner: !!s.owner, demos_open: demos,
       forms: forms.map(f => {
         const c = counts.find(x => x.form_id === f.id) || {};
         return { id: f.id, level: formLevel(s, f) || 'view', slug: f.slug, title: f.title, description: f.description || '', fields: parse(f.fields) || [], public: !!f.public, on_site: !!f.on_site, button: f.button || '', invite: !!f.invite,

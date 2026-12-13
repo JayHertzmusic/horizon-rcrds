@@ -36,3 +36,26 @@
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 /hero-fx.js
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+
+# el panel: estos archivos llevan ?v= en su dirección, así que se guardan (antes se preguntaba por cada uno en cada visita)
+/admin/admin.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/admin/admin.css
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/admin/light.css
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/admin/stream.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/admin/stream.css
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/admin/bots.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/contract-pdf.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

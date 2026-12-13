@@ -2,17 +2,23 @@
    - HZPDF.render(): dibuja el PDF tal cual (pdf.js), página a página, y opcionalmente el recuadro de la firma.
    - HZPDF.signed(): crea el PDF firmado a partir del PDF original + la firma (pdf-lib): la firma va en el recuadro
      elegido y se añade al final una página de certificado. El resto del documento no cambia.
-   Necesita /assets/vendor/pdf/pdf.min.js y /assets/vendor/pdf/pdf-lib.min.js cargados antes. */
+   Las dos librerías (pdf.js y pdf-lib, casi 1 MB) se cargan solas la primera vez que hacen falta. */
 (() => {
   const WORKER = '/assets/vendor/pdf/pdf.worker.min.js';
-  if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = WORKER;
+  const libs = {};
+  const lib = (name, file) => window[name] ? Promise.resolve(window[name]) : libs[name] || (libs[name] = new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = '/assets/vendor/pdf/' + file;
+    s.onload = () => ok(window[name]); s.onerror = () => { delete libs[name]; s.remove(); no(new Error('The PDF viewer could not load. Check your connection and try again.')); };
+    document.head.append(s);
+  }));
+  const viewer = async () => { const l = await lib('pdfjsLib', 'pdf.min.js'); l.GlobalWorkerOptions.workerSrc = WORKER; return l; };
 
   async function sha256(bytes) {
     const d = await crypto.subtle.digest('SHA-256', bytes);
     return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
   }
   async function load(bytes) {
-    return window.pdfjsLib.getDocument({ data: bytes.slice(0), isEvalSupported: false, disableFontFace: false }).promise;
+    return (await viewer()).getDocument({ data: bytes.slice(0), isEvalSupported: false, disableFontFace: false }).promise;
   }
   /* opts: { box, sign (dataURL o 'typed:Nombre'), signedLabel, onPage(pageIndex, x, y), maxWidth } */
   async function render(container, bytes, opts = {}) {
@@ -90,7 +96,7 @@
   const fmt = t => new Date(t).toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
   /* data: { title, box, signed: { name, email, at, ip, ua, signature, hash }, link } → Uint8Array */
   async function signed(bytes, data) {
-    const { PDFDocument, StandardFonts, rgb } = window.PDFLib;
+    const { PDFDocument, StandardFonts, rgb } = await lib('PDFLib', 'pdf-lib.min.js');
     const doc = await PDFDocument.load(bytes.slice(0));
     const helv = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold), ital = await doc.embedFont(StandardFonts.TimesRomanItalic);
     const list = data.signers || [{ box: data.box, signed: data.signed }];
@@ -193,5 +199,5 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  window.HZPDF = { sha256, render, drawBox, drawMarks, signed, download, load };
+  window.HZPDF = { warm: () => { viewer().catch(() => {}); }, sha256, render, drawBox, drawMarks, signed, download, load };
 })();

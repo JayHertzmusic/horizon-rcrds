@@ -204,7 +204,9 @@ function normPerms(p) {
 const fullPerms = () => { const o = Object.fromEntries(SECTIONS.map(s => [s.id, Object.fromEntries(s.actions.map(a => [a, true]))])); o.chain.tabs = Object.fromEntries(CHAIN_TABS.map(k => [k, k === 'stats' ? 'view' : 'edit'])); return o; };
 async function resolve(env, email) {
   if (owners(env).includes(email)) return { owner: true, push: true, role: { id: 'owner', name: 'Owner' }, perms: fullPerms() };
-  const m = await env.DB.prepare('SELECT email, label, mail, push, perms, forms FROM panel_members WHERE email = ?').bind(email).first();
+  return memberOf(await env.DB.prepare('SELECT email, label, mail, push, perms, forms FROM panel_members WHERE email = ?').bind(email).first());
+}
+function memberOf(m) {
   if (!m) return null;
   const forms = parse(m.forms);
   return { owner: false, label: m.label || '', mail: m.mail === 1, push: m.push === 1, role: { id: null, name: null, forms: forms && typeof forms === 'object' ? forms : {} }, perms: normPerms(parse(m.perms)) };
@@ -295,17 +297,19 @@ async function session(req, env) {
   if (!m) throw new HttpError(401, 'You need to sign in.');
   if (m[1].includes('.')) return verifyGithubSync(m[1], env);
   const hash = await sha256(m[1]);
-  const s = await env.DB.prepare('SELECT * FROM panel_sessions WHERE hash = ?').bind(hash).first();
+  // la sesión, sus permisos y su perfil en una sola pregunta (antes tres o cuatro seguidas en cada petición del panel)
+  const s = await env.DB.prepare(`SELECT s.*, m.email AS m_email, m.label, m.mail, m.push, m.perms, m.forms, m.last_seen, p.avatar, p.soundcloud, p.bot, COALESCE(p.color, m.color) AS color
+    FROM panel_sessions s LEFT JOIN panel_members m ON m.email = s.email LEFT JOIN panel_profiles p ON p.email = s.email WHERE s.hash = ?`).bind(hash).first();
   if (!s) throw new HttpError(401, 'Your session expired. Sign in again.');
-  const who = await resolve(env, s.email);
+  const who = owners(env).includes(s.email) ? await resolve(env, s.email) : memberOf(s.m_email ? s : null);
   if (s.expires_at < now() && !who?.owner) throw new HttpError(401, 'Your session expired. Sign in again.');
   if (who?.owner && s.expires_at < now() + OWNER_MS / 2) await env.DB.prepare('UPDATE panel_sessions SET expires_at = ? WHERE hash = ?').bind(now() + OWNER_MS, hash).run(); else if (who && !who.owner && s.expires_at > now() + SESSION_MS) await env.DB.prepare('UPDATE panel_sessions SET expires_at = ? WHERE hash = ?').bind(now() + SESSION_MS, hash).run();   // ya no es owner: vuelve a los 14 días
   if (!who || (s.area === 'admin' && !who.owner)) {
     await env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(hash).run();
     throw new HttpError(401, 'You no longer have access to this panel.');
   }
-  if (!who.owner) { const t = now(); await env.DB.prepare('UPDATE panel_members SET last_seen = ? WHERE email = ? AND COALESCE(last_seen, 0) < ?').bind(t, s.email, t - 60e3).run().catch(() => {}); }   // como mucho una escritura por minuto
-  const pf = await env.DB.prepare('SELECT p.avatar, p.soundcloud, p.bot, COALESCE(p.color, m.color) AS color FROM (SELECT ? AS email) e LEFT JOIN panel_profiles p ON p.email = e.email LEFT JOIN panel_members m ON m.email = e.email').bind(s.email).first();
+  if (!who.owner && (s.last_seen || 0) < now() - 60e3) { const t = now(); await env.DB.prepare('UPDATE panel_members SET last_seen = ? WHERE email = ? AND COALESCE(last_seen, 0) < ?').bind(t, s.email, t - 60e3).run().catch(() => {}); }   // como mucho una escritura por minuto
+  const pf = s;
   return { hash, area: s.area, email: s.email, picture: pf?.avatar ? avatarUrl(pf.avatar) : s.picture || '', color: pf?.color || '', soundcloud: pf?.soundcloud || '', bot: pf?.bot || '', ...who, name: who.label || s.name || '' };
 }
 const avatarUrl = id => `/api/public/avatar/${id}`;
@@ -412,13 +416,12 @@ const userOut = s => ({ email: s.email, name: s.name, picture: s.picture, color:
 
 /* ---------------- Datos y archivos de la web ---------------- */
 async function readData(env) {
-  const rows = (await env.DB.prepare('SELECT name, json FROM site_data').all()).results;
+  const [{ results: rows }, { results: [ver] }] = await env.DB.batch([env.DB.prepare('SELECT name, json FROM site_data'), env.DB.prepare(`SELECT v FROM site_meta WHERE k = 'version'`)]);
   const out = {};
   for (const k of Object.keys(DATA)) {
     const v = parse(rows.find(r => r.name === k)?.json || '[]');
     out[k] = Array.isArray(v) ? v : [];
   }
-  const ver = await env.DB.prepare(`SELECT v FROM site_meta WHERE k = 'version'`).first();
   return { version: ver?.v || 0, ...out };
 }
 /* Spotify de los últimos releases sin él (cada 30 min, sin esperar a la sincronización de GitHub, que se retrasa horas):
@@ -899,7 +902,7 @@ async function api(req, env, p, ctx) {
     await audit(env, s, v.on ? 'Site message on' : 'Site message off', [v.title, v.text].filter(Boolean).join(' — ').slice(0, 200));
     return json(v);
   }
-  if (p === '/api/auth/me' && req.method === 'GET') return json({ user: { ...userOut(s), formsCount: await formsCount(env, s) }, sections: await sections(env) });
+  if (p === '/api/auth/me' && req.method === 'GET') { const [n, secs] = await Promise.all([formsCount(env, s), sections(env)]); return json({ user: { ...userOut(s), formsCount: n }, sections: secs }); }
   if (p === '/api/auth/logout' && req.method === 'POST') {
     if (!s.sync) await env.DB.batch([env.DB.prepare('DELETE FROM panel_sessions WHERE hash = ?').bind(s.hash), env.DB.prepare('UPDATE panel_presence SET at = 0 WHERE email = ?').bind(s.email)]);
     return json({ ok: true });
@@ -938,7 +941,8 @@ async function api(req, env, p, ctx) {
     if (!s.sync && !anyCan(s, 'view')) throw new HttpError(403, 'You have no sections yet.');
     // la sincronización con SoundCloud recibe también los números de release del Calendar (los de verdad)
     const cal = s.sync ? (await env.DB.prepare("SELECT cat, artist, title FROM calendar WHERE kind = 'release' AND cat IS NOT NULL AND cat <> ''").all().catch(() => ({ results: [] }))).results : undefined;
-    return json({ ...await readData(env), files: await fileList(env), ...(cal ? { calendar: cal } : {}) });
+    const [data, files] = await Promise.all([readData(env), fileList(env)]);
+    return json({ ...data, files, ...(cal ? { calendar: cal } : {}) });
   }
   if (p === '/api/publish' && req.method === 'POST') return publish(req, env, s);
   if (p === '/api/me/avatar') return json(await avatarApi(req, env, s));

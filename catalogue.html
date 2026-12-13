@@ -7,7 +7,10 @@
   <link rel="icon" type="image/png" href="./assets/favicon_icon.png" />
   <title>Full Catalogue — HORIZON RCRDS</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'"/><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/></noscript>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bebasneue/v16/JTUSjIg69CK48gW7PXoo9Wlhyw.woff2"/>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/barlow/v13/7cHqv4kjgoGqM7E30-8s51os.woff2"/>
+  <link rel="stylesheet" href="./assets/fonts.css?v=1"/>
 
   <style>
     :root {
@@ -291,10 +294,10 @@
     ::-webkit-scrollbar { display: none; width: 0; height: 0; }
 </style>
   <!-- Smooth scroll (Lenis, MIT: assets/vendor/LENIS-LICENSE.txt). Desktop mouse/trackpad only. -->
-  <link rel="stylesheet" href="./assets/smooth-scroll.css?v=1"/>
+  <style>html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth iframe{pointer-events:none}</style>
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
   <script src="./assets/smooth-scroll.js?v=2" defer></script>
-  <script src="/notice.js?v=2" defer></script>
+  <script src="/notice.js?v=3" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 </head>
 <body>
@@ -398,6 +401,11 @@ function imgPath(f) {
   return './assets/' + f;
 }
 
+/* copias ligeras de cada portada (WebP de 320 y 640 px; scripts/web-covers.mjs) */
+const lightCover = f => /^[\w-][\w.-]{0,70}$/.test(f || '');
+const coverAttrs = (f, sizes) => lightCover(f) ? `src="./assets/m-${f}.webp" srcset="./assets/s-${f}.webp 320w, ./assets/m-${f}.webp 640w" sizes="${sizes}"` : `src="${imgPath(f)}"`;
+const smallCover = f => lightCover(f) ? `./assets/s-${f}.webp` : imgPath(f);
+
 /* ── Build compact card ──────────────────────── */
 function buildCatCard(r, idx) {
   const card  = document.createElement('div');
@@ -441,7 +449,7 @@ function buildCatCard(r, idx) {
   card.innerHTML = `
     <div class="cat-cover">
       <div class="cat-cover-fallback">${artist || title}</div>
-      ${imgSrc ? `<img src="${imgSrc}" alt="${title} cover" loading="lazy" />` : ''}
+      ${imgSrc ? `<img ${coverAttrs(r.image, '(max-width: 639px) 45vw, 220px')} alt="${title} cover" loading="lazy" decoding="async" />` : ''}
       <div class="cat-overlay">
         <div class="cat-overlay-icon"><i class="fa-solid fa-play" style="margin-left:2px;"></i></div>
       </div>
@@ -545,9 +553,10 @@ document.getElementById('search-input').addEventListener('input', (e) => {
 /* ── Fetch & boot ────────────────────────────── */
 async function loadCatalogue() {
   try {
-    const res  = await fetch('./releases.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = hzSafe(await res.json());
+    /* los datos ya vienen dentro de la página (servePage en worker/index.js); si no, se piden */
+    const boot = window.HZ_BOOT || {};
+    const get = async n => { const res = await fetch('./' + n + '.json', { cache: 'no-cache' }); if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); };
+    const data = hzSafe(boot.releases || await get('releases'));
 
     if (!Array.isArray(data) || !data.length) throw new Error('Empty');
 
@@ -558,8 +567,7 @@ async function loadCatalogue() {
 
     /* Radio mixtapes (optional: without mixtapes.json there are no tabs) */
     try {
-      const mres = await fetch('./mixtapes.json', { cache: 'no-cache' });
-      const mix = mres.ok ? hzSafe(await mres.json()) : [];
+      const mix = hzSafe(boot.mixtapes || await get('mixtapes'));
       if (Array.isArray(mix) && mix.length) {
         allMixtapes = mix.map(m => ({
           title: m.number ? `Horizon Mixtape ${m.number}` : (m.title || 'Horizon Mixtape'),

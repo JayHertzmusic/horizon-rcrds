@@ -2,7 +2,8 @@
    Una barra fina encima del menú; quien la cierra no la vuelve a ver mientras navega, salvo que se cambie el mensaje. */
 (function () {
   var KEY = 'hz-notice-closed';
-  fetch('/api/public/notice', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (n) {
+  // (en la portada, el catálogo y los releases el aviso ya viene dentro de la página)
+  (window.HZ_BOOT && HZ_BOOT.notice ? Promise.resolve(HZ_BOOT.notice) : fetch('/api/public/notice', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })).then(function (n) {
     if (!n || !n.on || (!n.title && !n.text)) return;
     try { if (sessionStorage.getItem(KEY) === String(n.v)) return; } catch (e) { /* almacenamiento bloqueado */ }
     var css = document.createElement('style');

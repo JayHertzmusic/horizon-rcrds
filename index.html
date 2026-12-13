@@ -46,6 +46,7 @@
     };
     window.HZ_DATA = {};
     ['releases', 'mixtapes', 'playlists'].forEach(function (n) {
+      if (window.HZ_BOOT && HZ_BOOT[n]) { HZ_DATA[n] = Promise.resolve(hzSafe(HZ_BOOT[n])); return; }   /* ya vienen dentro de la página (servePage en worker/index.js) */
       HZ_DATA[n] = fetch('./' + n + '.json', { cache: 'no-cache' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status + ' — ' + r.statusText);
         return r.json().then(hzSafe);
@@ -56,9 +57,11 @@
   <link rel="icon" type="image/png" href="./assets/favicon_icon.png" />
   <title>HORIZON RCRDS — Official</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'"/><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/></noscript>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet"/>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bebasneue/v16/JTUSjIg69CK48gW7PXoo9Wlhyw.woff2"/>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/barlow/v13/7cHqv4kjgoGqM7E30-8s51os.woff2"/>
+  <link rel="preload" as="style" href="./assets/tailwind.css?v=1"/>
+  <link rel="stylesheet" href="./assets/fonts.css?v=1"/>
 
 
   <style>
@@ -835,8 +838,7 @@
     }
     .stage-glow {
       position: absolute; inset: 8% 4% -6% 14%; border-radius: 50%; pointer-events: none; z-index: -1;
-      background: radial-gradient(closest-side, rgba(var(--accent-color-rgb), 0.35), transparent);
-      filter: blur(30px);
+      background: radial-gradient(closest-side, rgba(var(--accent-color-rgb), 0.30), rgba(var(--accent-color-rgb), 0.255) 22%, rgba(var(--accent-color-rgb), 0.165) 46%, rgba(var(--accent-color-rgb), 0.07) 70%, rgba(var(--accent-color-rgb), 0.018) 88%, transparent);
     }
     @keyframes stage-float {
       0%, 100% { transform: rotateY(-9deg) rotateX(4deg) translateY(0); }
@@ -882,7 +884,7 @@
     .hero-stage .stage-cover { pointer-events: auto; }
     .hero-stage .stage-cover { margin-left: 0; margin-right: auto; transform: rotateY(9deg) rotateX(4deg); animation-name: stage-float-r; cursor: pointer; }
     .hero-stage .stage-cover::after { background: linear-gradient(245deg, rgba(255,255,255,0.14) 0%, transparent 32%, transparent 70%, rgba(var(--accent-color-rgb), 0.18) 100%); }
-    .hero-stage .stage-glow { inset: 8% 14% -6% 4%; opacity: 0.6; transition: opacity 0.45s; }
+    .hero-stage .stage-glow { inset: calc(8% - 36px) calc(14% - 36px) calc(-6% - 36px) calc(4% - 36px); opacity: 0.6; transition: opacity 0.45s; }
     .hero-stage:hover .stage-glow { opacity: 0.8; }
     @keyframes stage-float-r {
       0%, 100% { transform: rotateY(9deg) rotateX(4deg) translateY(0); }
@@ -950,6 +952,7 @@
       -webkit-mask-image: radial-gradient(ellipse 70% 60% at 68% 50%, #000 0%, transparent 75%); mask-image: radial-gradient(ellipse 70% 60% at 68% 50%, #000 0%, transparent 75%);
       animation: grid-shift 40s linear infinite;
     }
+    .bg-grid.is-baked { background-image: none; -webkit-mask-image: none; mask-image: none; }   /* (ya dibujada: hero-fx.js) */
     @keyframes grid-shift { to { transform: translate(48px, 48px); } }
     #bg-particles { position: absolute; inset: 0; width: 100%; height: 100%; }
     .bg-anim::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,10,0.35) 0%, transparent 25%, transparent 70%, #0a0a0a 100%); }
@@ -1082,24 +1085,20 @@
       /* sin barras de scroll visibles (se sigue pudiendo desplazar) */
     html, body, * { scrollbar-width: none; }
     ::-webkit-scrollbar { display: none; width: 0; height: 0; }
-    /* ---------- portada: más ambiente (bolitas de luz, chispas y halo en la portada) ---------- */
-    .hfx-bokeh, .hfx-spark { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-    .hfx-bokeh i { position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.9), rgba(var(--accent-color-rgb), .55) 40%, rgba(var(--accent-color-rgb), 0) 70%); filter: blur(var(--b)); opacity: var(--o); mix-blend-mode: screen; animation: hfx-float var(--d) ease-in-out infinite alternate; animation-delay: var(--dl); will-change: transform; }
-    @keyframes hfx-float { from { transform: translate(0, 0) scale(1); } to { transform: translate(var(--x), var(--y)) scale(1.15); } }
-    .hfx-spark i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px 2px rgba(var(--accent-color-rgb), .9); opacity: 0; animation: hfx-tw var(--d) ease-in-out infinite; animation-delay: var(--dl); }
-    @keyframes hfx-tw { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
-    .hfx-rays { position: absolute; left: 50%; top: 50%; width: 210%; aspect-ratio: 1; z-index: -1; pointer-events: none; transform: translate(-50%, -50%) translateZ(-220px); background: conic-gradient(from 0deg, transparent 0 8%, rgba(var(--accent-color-rgb), .45) 10%, transparent 14% 30%, rgba(255,255,255,.22) 33%, transparent 37% 52%, rgba(var(--accent-color-rgb), .42) 56%, transparent 60% 76%, rgba(255,255,255,.18) 79%, transparent 83%); -webkit-mask-image: radial-gradient(closest-side, #000 20%, transparent 100%); mask-image: radial-gradient(closest-side, #000 20%, transparent 100%); filter: blur(6px); animation: hfx-rot 40s linear infinite; }
+    /* ---------- portada: rayos y halo detrás de la portada (las bolitas de luz y las chispas las pinta hero-fx.js) ---------- */
+    .hfx-rays { position: absolute; left: 50%; top: 50%; width: 210%; aspect-ratio: 1; z-index: -1; pointer-events: none; transform: translate(-50%, -50%) translateZ(-220px); will-change: transform; animation: hfx-rot 40s linear infinite; }
     @keyframes hfx-rot { from { transform: translate(-50%, -50%) translateZ(-220px) rotate(0deg); } to { transform: translate(-50%, -50%) translateZ(-220px) rotate(360deg); } }   /* (siempre detrás de la portada, nunca encima) */
     #hero-cover.hfx-rim { box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 0 60px -10px rgba(var(--accent-color-rgb), .85), 0 40px 100px -30px rgba(var(--accent-color-rgb), .7); }
-    @media (prefers-reduced-motion: reduce) { .hfx-bokeh i, .hfx-spark i, .hfx-rays { animation: none; } .hfx-spark i { opacity: .6; } }
+    @media (prefers-reduced-motion: reduce) { .hfx-rays { animation: none; } }
 </style>
   <!-- Smooth scroll (Lenis, MIT: assets/vendor/LENIS-LICENSE.txt). Desktop mouse/trackpad only. -->
-  <link rel="stylesheet" href="./assets/smooth-scroll.css?v=1"/>
+  <style>html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth iframe{pointer-events:none}</style>
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
   <script src="./assets/smooth-scroll.js?v=2" defer></script>
-  <script src="./bg-fx.js?v=3" defer></script>
-  <script src="./pblur.js?v=13" defer></script>
-  <script src="/notice.js?v=2" defer></script>
+  <script src="./hero-fx.js?v=1" defer></script>
+  <script src="./bg-fx.js?v=4" defer></script>
+  <script src="./pblur.js?v=14" defer></script>
+  <script src="/notice.js?v=3" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 <!-- el formulario de demos se prepara en cuanto el ratón se acerca al botón (o el dedo lo toca): al pulsar, aparece al instante -->
 <script type="speculationrules">{"prerender":[{"where":{"href_matches":"/demo-submission"},"eagerness":"moderate"},{"where":{"href_matches":"/forms/*"},"eagerness":"moderate"}]}</script>
@@ -1606,6 +1605,16 @@ function imgPath(filename) {
   return './assets/' + filename;
 }
 
+/* copias ligeras de cada portada (WebP de 320 y 640 px; scripts/web-covers.mjs) */
+const lightCover = f => /^[\w-][\w.-]{0,70}$/.test(f || '');
+const coverAttrs = (f, sizes) => lightCover(f) ? `src="./assets/m-${f}.webp" srcset="./assets/s-${f}.webp 320w, ./assets/m-${f}.webp 640w" sizes="${sizes}"` : `src="${imgPath(f)}"`;
+const smallCover = f => lightCover(f) ? `./assets/s-${f}.webp` : imgPath(f);
+/* la portada grande: los mismos tamaños que pide ya el servidor al principio de la página (servePage en worker/index.js) */
+function setBigCover(img, f, sizes) {
+  if (lightCover(f)) { img.sizes = sizes; img.srcset = `/assets/s-${f}.webp 320w, /assets/m-${f}.webp 640w, /assets/${f} 1000w`; }
+  img.src = imgPath(f);
+}
+
 /* ════════════════════════════════════════════════
    STREAM ICON HELPER — used for card footer icons
    Returns an <a> with the correct class so CSS
@@ -1639,12 +1648,12 @@ function inkFor(hex) {
   const c = hexToRgb(hex) || { r: 255, g: 255, b: 255 };
   return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 150 ? '#000' : '#fff';
 }
-function setImage(img, fallback, file, alt) {
+function setImage(img, fallback, file, alt, big) {
   if (!file) { img.style.display = 'none'; if (fallback) fallback.style.display = 'flex'; return; }
   img.alt = alt;
   img.onload  = () => { img.style.opacity = '1'; if (fallback) fallback.style.display = 'none'; };
   img.onerror = () => { img.style.display = 'none'; if (fallback) fallback.style.display = 'flex'; };
-  img.src = imgPath(file);
+  if (big) setBigCover(img, file, '(max-width: 640px) 210px, min(620px, max(350px, calc((100vh - 170px) * .8)))'); else img.src = smallCover(file);
 }
 
 function populateHero(r) {
@@ -1689,16 +1698,12 @@ function populateHero(r) {
   const cover = document.getElementById('hero-cover');
   cover.querySelector('img').fetchPriority = 'high';   /* the big cover is the first thing that must arrive */
   cover.querySelector('.stage-fallback').textContent = r.title || '';
-  setImage(cover.querySelector('img'), cover.querySelector('.stage-fallback'), r.image, `${r.title || ''} cover`);
+  setImage(cover.querySelector('img'), cover.querySelector('.stage-fallback'), r.image, `${r.title || ''} cover`, true);
 
   /* animated background takes this cover and colour */
-  const bgCover = document.getElementById('bg-cover');
-  if (r.image) {
-    bgCover.style.backgroundImage = `url("${imgPath(r.image).replace(/"/g, '%22')}")`;
-    const pre = new Image(); pre.onload = () => bgCover.classList.add('on'); pre.src = imgPath(r.image);
-  }
-  const dots = heroParticles(document.getElementById('bg-particles'));
-  if (dots) dots.color(rgbStr(color));
+  cover.classList.add('hfx-rim');
+  const fx = () => window.HZFx && HZFx.start({ rgb: rgbStr(color), cover: smallCover(r.image), rich: true });   /* hero-fx.js */
+  if (window.HZFx) fx(); else addEventListener('DOMContentLoaded', fx, { once: true });
 
   /* the cover plays the preview too (click anywhere on it, or its play button) */
   const coverPlay = document.getElementById('cover-play');
@@ -1889,43 +1894,6 @@ window.addEventListener('resize', () => {
 });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fitHeroTitle(); fitRadioTitle(); });
 
-/* Floating particles in the release colour behind the hero; faster while a preview plays */
-function heroParticles(canvas) {
-  if (!canvas || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
-  const ctx = canvas.getContext('2d');
-  let w = 0, h = 0, dots = [], raf = 0, rgb = '255, 255, 255';
-  const resize = () => {
-    const dpr = 1;
-    w = canvas.clientWidth; h = canvas.clientHeight;
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(55, w * h / 22000));
-    dots = Array.from({ length: n }, () => ({
-      x: Math.random() * w, y: Math.random() * h, r: 0.6 + Math.random() * 1.8, s: 0.15 + Math.random() * 0.45,
-      d: (Math.random() - 0.5) * 0.25, a: 0.15 + Math.random() * 0.55, t: Math.random() * Math.PI * 2,
-    }));
-  };
-  let last = 0;
-  const frame = (t = 0) => {
-    if (t - last < 32) { raf = requestAnimationFrame(frame); return; }   /* ~30 fps is plenty for slow dots */
-    const k = last ? Math.min(3, (t - last) / 16.7) : 1; last = t;
-    const boost = (document.body.classList.contains('is-playing') ? 2.6 : 1) * k;
-    ctx.clearRect(0, 0, w, h);
-    for (const p of dots) {
-      p.y -= p.s * boost; p.x += p.d * boost; p.t += 0.02 * boost;
-      if (p.y < -6) { p.y = h + 6; p.x = Math.random() * w; }
-      if (p.x < -6) p.x = w + 6; if (p.x > w + 6) p.x = -6;
-      const a = p.a * (0.55 + 0.45 * Math.sin(p.t));
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${rgb}, ${a})`; ctx.fill(); ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2); ctx.fillStyle = `rgba(${rgb}, ${a * 0.12})`;
-      ctx.fill();
-    }
-    raf = requestAnimationFrame(frame);
-  };
-  resize(); addEventListener('resize', resize);
-  new IntersectionObserver(([e]) => { cancelAnimationFrame(raf); if (e.isIntersecting) raf = requestAnimationFrame(frame); }).observe(canvas);
-  return { color(c) { rgb = c; } };
-}
 
 /* Cover follows the mouse a little (desktop only, not with reduced motion) */
 function initStageTilt() {
@@ -1978,7 +1946,7 @@ function buildCard(r, delay) {
   card.innerHTML = `
     <div class="card-cover">
       <div class="cover-fallback">${r.artist || r.title || '?'}</div>
-      ${r.image ? `<img src="${imgPath(r.image)}" alt="${(r.title||'').replace(/"/g,'&quot;')} cover" loading="lazy" decoding="async" fetchpriority="low" />` : ''}
+      ${r.image ? `<img ${coverAttrs(r.image, '(max-width: 640px) 45vw, 303px')} alt="${(r.title||'').replace(/"/g,'&quot;')} cover" loading="lazy" decoding="async" fetchpriority="low" />` : ''}
       <div class="card-play-overlay">
         <i class="fa-solid fa-play" style="color:#fff;font-size:1.6rem;opacity:0.95;filter:drop-shadow(0 0 8px rgba(${colorRgb},0.7));pointer-events:none;"></i>
       </div>
@@ -2066,18 +2034,6 @@ function populateGrid(releases) {
      ...
    ]
 ════════════════════════════════════════════════ */
-/* Portada: bolitas de luz y chispas en el fondo y halo en la portada flotante */
-function heroFx(list) {
-  const home = document.getElementById('home'), stage = document.getElementById('hero-stage'), cover = document.getElementById('hero-cover');
-  if (!home || home.classList.contains('hfx-on')) return;
-  home.classList.add('hfx-on');
-  const rnd = (a, b) => a + Math.random() * (b - a), small = innerWidth < 768;
-  const orbs = Array.from({ length: small ? 9 : 16 }, () => { const z = rnd(14, small ? 80 : 120); return `<i style="width:${z}px;height:${z}px;left:${rnd(0, 100)}%;top:${rnd(0, 100)}%;--b:${z > 70 ? rnd(8, 18) : rnd(1, 5)}px;--o:${rnd(.15, .5).toFixed(2)};--d:${rnd(9, 20).toFixed(1)}s;--dl:-${rnd(0, 10).toFixed(1)}s;--x:${rnd(-80, 80)}px;--y:${rnd(-60, 60)}px"></i>`; }).join('');
-  const sparks = Array.from({ length: small ? 22 : 40 }, () => `<i style="left:${rnd(0, 100)}%;top:${rnd(0, 100)}%;--d:${rnd(2.5, 6).toFixed(1)}s;--dl:-${rnd(0, 6).toFixed(1)}s"></i>`).join('');
-  (home.querySelector('.bg-anim') || home).insertAdjacentHTML('beforeend', `<div class="hfx-bokeh" aria-hidden="true">${orbs}</div><div class="hfx-spark" aria-hidden="true">${sparks}</div>`);
-  if (stage) stage.insertAdjacentHTML('afterbegin', '<div class="hfx-rays" aria-hidden="true"></div>');
-  if (cover) cover.classList.add('hfx-rim');
-}
 async function loadReleases() {
   try {
     /* already requested at the top of the page (window.HZ_DATA) */
@@ -2090,7 +2046,6 @@ async function loadReleases() {
     populateHero(data[0]);
     populateGrid(data);
     buildDemoWall(data);
-    heroFx(data);
 
   } catch (err) {
     console.error('[HORIZON RCRDS] Failed to load releases.json:', err);
@@ -2129,7 +2084,7 @@ function buildPlaylistCard(p, delay) {
   card.innerHTML = `
     <div class="playlist-cover">
       ${imgSrc
-        ? `<img src="${imgSrc}" alt="${title} cover" loading="lazy" decoding="async" fetchpriority="low"
+        ? `<img ${coverAttrs(p.image, '(max-width: 640px) 45vw, 303px')} alt="${title} cover" loading="lazy" decoding="async" fetchpriority="low"
                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />`
         : ''}
       <div class="playlist-cover-fallback"${imgSrc ? '' : ' style="display:flex"'}>
@@ -2345,7 +2300,7 @@ function buildRadioCard(m, delay) {
   card.innerHTML = `
     <div class="card-cover">
       <div class="cover-fallback">${escHtml(m.artist || name)}</div>
-      ${m.image ? `<img src="${escHtml(imgPath(m.image))}" alt="${escHtml(name)} cover" loading="lazy" decoding="async" fetchpriority="low" />` : ''}
+      ${m.image ? `<img ${coverAttrs(m.image, '(max-width: 640px) 45vw, 303px')} alt="${escHtml(name)} cover" loading="lazy" decoding="async" fetchpriority="low" />` : ''}
       <div class="card-play-overlay">
         <i class="fa-solid fa-play" style="color:#fff;font-size:1.6rem;opacity:0.95;filter:drop-shadow(0 0 8px rgba(${rgbStr(color)},0.7));pointer-events:none;"></i>
       </div>
@@ -2436,7 +2391,7 @@ function fillDemoWall(plane, covers) {
   for (let c = 0; c < COLS; c++) {
     const list = [];
     for (let k = 0; k < PER; k++) list.push(covers[(c * 5 + k * 3) % covers.length]);
-    const imgs = list.concat(list).map(f => `<img src="${escHtml(imgPath(f))}" alt="" decoding="async" />`).join('');
+    const imgs = list.concat(list).map(f => `<img src="${escHtml(smallCover(f))}" alt="" decoding="async" />`).join('');
     html += `<div class="dx-col" style="animation-delay:${-c * 7}s">${imgs}</div>`;
   }
   plane.innerHTML = html;
@@ -2448,14 +2403,15 @@ function pauseOffscreen(...els) {
   els.filter(Boolean).forEach(el => io.observe(el));
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+/* (esta línea va al final de la página: todo lo que toca ya existe, no hace falta esperar a los demás scripts) */
+(() => {
   pauseOffscreen(document.getElementById('home'), document.getElementById('demos'), document.getElementById('releases'), document.getElementById('radio'));
   initReveal();
   initStageTilt();
   loadReleases();
   loadRadio();
   loadPlaylists();
-});
+})();
 </script>
 
 <script>

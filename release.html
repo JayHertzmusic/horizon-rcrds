@@ -23,7 +23,7 @@
       return Array.isArray(list) ? list.map(function (r) { return val('', r); }) : list;
     };
     /* start downloading the release data straight away, in parallel with the styles */
-    window.HZ_RELEASES = fetch('./releases.json', { cache: 'no-cache' }).then(function (r) {
+    window.HZ_RELEASES = window.HZ_BOOT ? Promise.resolve(hzSafe(HZ_BOOT.releases || [])) : fetch('./releases.json', { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json().then(hzSafe);
     });
@@ -34,9 +34,11 @@
   <link rel="icon" type="image/png" href="./assets/favicon_icon.png" />
 
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'"/><noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/></noscript>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,300;0,400;0,600;0,700;1,300&display=swap" rel="stylesheet"/>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/bebasneue/v16/JTUSjIg69CK48gW7PXoo9Wlhyw.woff2"/>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="https://fonts.gstatic.com/s/barlow/v13/7cHqv4kjgoGqM7E30-8s51os.woff2"/>
+  <link rel="preload" as="style" href="./assets/tailwind.css?v=1"/>
+  <link rel="stylesheet" href="./assets/fonts.css?v=1"/>
 
   <style>
     /* Same tokens and pieces as index.html: the page takes the colour of its release. */
@@ -87,7 +89,7 @@
     }
     .stage-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s; }
     .stage-cover::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(245deg, rgba(255,255,255,0.14) 0%, transparent 32%, transparent 70%, rgba(var(--accent-color-rgb), 0.18) 100%); }
-    .stage-glow { position: absolute; inset: 8% 14% -6% 4%; border-radius: 50%; pointer-events: none; z-index: -1; background: radial-gradient(closest-side, rgba(var(--accent-color-rgb), 0.35), transparent); filter: blur(30px); }
+    .stage-glow { position: absolute; inset: calc(8% - 36px) calc(14% - 36px) calc(-6% - 36px) calc(4% - 36px); border-radius: 50%; pointer-events: none; z-index: -1; background: radial-gradient(closest-side, rgba(var(--accent-color-rgb), 0.30), rgba(var(--accent-color-rgb), 0.255) 22%, rgba(var(--accent-color-rgb), 0.165) 46%, rgba(var(--accent-color-rgb), 0.07) 70%, rgba(var(--accent-color-rgb), 0.018) 88%, transparent); }
     @keyframes stage-float { 0%, 100% { transform: rotateY(9deg) rotateX(4deg) translateY(0); } 50% { transform: rotateY(7deg) rotateX(2deg) translateY(-12px); } }
     @media (max-width: 1023px) { .stage-cover { max-width: min(420px, 100%); } }
     @media (prefers-reduced-motion: reduce) { .stage-cover { animation: none; } }
@@ -144,6 +146,8 @@
       -webkit-mask-image: radial-gradient(ellipse 70% 60% at 30% 50%, #000 0%, transparent 75%); mask-image: radial-gradient(ellipse 70% 60% at 30% 50%, #000 0%, transparent 75%);
       animation: grid-shift 40s linear infinite;
     }
+    .bg-grid.is-baked { background-image: none; -webkit-mask-image: none; mask-image: none; }   /* (ya dibujada: hero-fx.js) */
+    .bg-grid { --gx: 30; }
     @keyframes grid-shift { to { transform: translate(48px, 48px); } }
     #bg-particles { position: absolute; inset: 0; width: 100%; height: 100%; }
     .bg-anim::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,10,0.35) 0%, transparent 25%, transparent 70%, #0a0a0a 100%); }
@@ -319,10 +323,11 @@
     html, body, * { scrollbar-width: none; }
     ::-webkit-scrollbar { display: none; width: 0; height: 0; }
 </style>
-  <link rel="stylesheet" href="./assets/smooth-scroll.css?v=1"/>
+  <style>html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth iframe{pointer-events:none}</style>
   <script src="./assets/vendor/lenis.min.js?v=1.3.26" defer></script>
   <script src="./assets/smooth-scroll.js?v=2" defer></script>
-  <script src="/notice.js?v=2" defer></script>
+  <script src="./hero-fx.js?v=1" defer></script>
+  <script src="/notice.js?v=3" defer></script>
   <link rel="stylesheet" href="./assets/tailwind.css?v=1"/>
 </head>
 <body>
@@ -432,6 +437,15 @@ const keepTitle = h => String(h).replace(/[(\[][^()\[\]]+[)\]]/g, g => `<span st
 const keepNames = h => String(h).split(/(, | & | &amp; | x | feat\.? | ft\.? )/i).map((p, i) => i % 2 ? p : p.replace(/ /g, '\u00a0')).join('');
 function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function imgPath(f) { if (!f) return ''; if (/^(https?:|\.\/|\/)/.test(f)) return f; return './assets/' + f; }
+/* copias ligeras de cada portada (WebP de 320 y 640 px; scripts/web-covers.mjs) */
+const lightCover = f => /^[\w-][\w.-]{0,70}$/.test(f || '');
+const coverAttrs = (f, sizes) => lightCover(f) ? `src="./assets/m-${f}.webp" srcset="./assets/s-${f}.webp 320w, ./assets/m-${f}.webp 640w" sizes="${sizes}"` : `src="${imgPath(f)}"`;
+const smallCover = f => lightCover(f) ? `./assets/s-${f}.webp` : imgPath(f);
+/* la portada grande: los mismos tamaños que pide ya el servidor al principio de la página (servePage en worker/index.js) */
+function setBigCover(img, f, sizes) {
+  if (lightCover(f)) { img.sizes = sizes; img.srcset = `/assets/s-${f}.webp 320w, /assets/m-${f}.webp 640w, /assets/${f} 1000w`; }
+  img.src = imgPath(f);
+}
 function fmtTime(sec) { if (!isFinite(sec) || sec < 0) return '0:00'; return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
 /* Where the visitor came from (set by the links on the home page and the catalogue): home | catalogue */
 const FROM = (p => p === 'home' || p === 'catalogue' ? p : '')(new URLSearchParams(location.search).get('from'));
@@ -594,46 +608,6 @@ function scPlayer(url, ui) {
   if (matchMedia('(hover: none)').matches) (window.requestIdleCallback || (fn => setTimeout(fn, 1200)))(() => load().catch(() => {}));
 }
 
-/* Floating particles in the release colour; they speed up while the track plays */
-function particles(canvas) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const ctx = canvas.getContext('2d');
-  let w = 0, h = 0, dpr = 1, dots = [], raf = 0, rgb = '255, 255, 255';
-  const resize = () => {
-    dpr = 1;
-    w = canvas.clientWidth; h = canvas.clientHeight;
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.round(Math.min(55, w * h / 22000));
-    dots = Array.from({ length: n }, () => ({
-      x: Math.random() * w, y: Math.random() * h,
-      r: 0.6 + Math.random() * 1.8, s: 0.15 + Math.random() * 0.45,
-      d: (Math.random() - 0.5) * 0.25, a: 0.15 + Math.random() * 0.55, t: Math.random() * Math.PI * 2,
-    }));
-  };
-  let last = 0;
-  const frame = (t = 0) => {
-    if (t - last < 32) { raf = requestAnimationFrame(frame); return; }   /* ~30 fps is plenty for slow dots */
-    const k = last ? Math.min(3, (t - last) / 16.7) : 1; last = t;
-    const boost = (document.body.classList.contains('is-playing') ? 2.6 : 1) * k;
-    ctx.clearRect(0, 0, w, h);
-    for (const p of dots) {
-      p.y -= p.s * boost; p.x += p.d * boost; p.t += 0.02 * boost;
-      if (p.y < -6) { p.y = h + 6; p.x = Math.random() * w; }
-      if (p.x < -6) p.x = w + 6; if (p.x > w + 6) p.x = -6;
-      const a = p.a * (0.55 + 0.45 * Math.sin(p.t));
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(${rgb}, ${a})`;
-      ctx.fill(); ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3, 0, Math.PI * 2); ctx.fillStyle = `rgba(${rgb}, ${a * 0.12})`;
-      ctx.fill();
-    }
-    raf = requestAnimationFrame(frame);
-  };
-  resize(); addEventListener('resize', resize);
-  /* only animate while the section is on screen */
-  new IntersectionObserver(([e]) => { cancelAnimationFrame(raf); if (e.isIntersecting) raf = requestAnimationFrame(frame); }).observe(canvas);
-  return { color(c) { rgb = c; } };
-}
 
 /* waveform bars, same placeholder shape as the home player */
 function fillWave(el, seed) {
@@ -658,7 +632,7 @@ new IntersectionObserver(([e]) => e.target.classList.toggle('is-off', !e.isInter
   try {
     releases = MIX
       /* a mixtape, in the same shape as a release */
-      ? hzSafe(await fetch('./mixtapes.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }))
+      ? hzSafe(window.HZ_BOOT && HZ_BOOT.mixtapes || await fetch('./mixtapes.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }))
           .map(m => ({ id: m.id, title: m.number ? `Horizon Mixtape ${m.number}` : (m.title || 'Horizon Mixtape'), artist: m.artist ? `with ${m.artist}` : '', catalog: 'Mixtape',
                        image: m.image, color: m.color, soundcloud_link: m.soundcloud_link, youtube_link: m.youtube_link }))
       : hzSafe(await (window.HZ_RELEASES || fetch('./releases.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })));
@@ -702,14 +676,12 @@ new IntersectionObserver(([e]) => e.target.classList.toggle('is-off', !e.isInter
 
   /* cover + animated background */
   const cover = document.getElementById('cover');
-  const bgCover = document.getElementById('bg-cover');
-  cover.onload = () => { cover.style.opacity = '1'; bgCover.classList.add('on'); };
+  cover.onload = () => { cover.style.opacity = '1'; };
   cover.alt = `${r.title} cover`;
   cover.fetchPriority = 'high';   /* the cover is the first thing that must arrive */
-  cover.src = imgPath(r.image);
-  bgCover.style.backgroundImage = `url("${imgPath(r.image).replace(/"/g, '%22')}")`;
-  const dots = particles(document.getElementById('bg-particles'));
-  if (dots) dots.color(rgbStr(color));
+  setBigCover(cover, r.image, '(max-width: 640px) 210px, min(600px, calc(100vh - 240px))');
+  const fx = () => window.HZFx && HZFx.start({ rgb: rgbStr(color), cover: smallCover(r.image) });   /* hero-fx.js */
+  if (window.HZFx) fx(); else addEventListener('DOMContentLoaded', fx, { once: true });
 
   /* title block */
   document.querySelector('#tag span:last-child').textContent = MIX ? (i === 0 ? 'Latest mixtape · Out now' : 'Mixtape') : i === 0 ? 'Latest release · Out now' : 'Out now';

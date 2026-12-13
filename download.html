@@ -7,8 +7,8 @@
 <title>Free download — HORIZON RCRDS</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/assets/favicon_icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/assets/fonts.css?v=1">
 <style>
   :root { --acc: #ff5500; --bg: #08080a; --text: #f4f4f5; --soft: #a9a9b2; }
   * { box-sizing: border-box; }
@@ -64,6 +64,7 @@
   const id = (location.pathname.match(/^\/download\/([\w-]+)/) || [])[1] || '';
   const params = new URLSearchParams(location.search);
   const brand = '<a class="brand" href="/"><img src="/assets/logo.png" alt=""><span>HORIZON RCRDS</span></a>';
+  const light = (f, k) => /^[\w-][\w.-]{0,70}$/.test(f || '') ? k + '-' + f + '.webp' : f;   // copia ligera de la portada
   const img = f => !f ? '' : /^(https?:|\/)/.test(f) ? f : '/assets/' + f;
   const scLogo = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 15a1 1 0 0 0 2 0v-4a1 1 0 0 0-2 0zm3 1a1 1 0 0 0 2 0V9a1 1 0 0 0-2 0zm3 0a1 1 0 0 0 2 0V8a1 1 0 0 0-2 0zm3 .5a1 1 0 0 0 2 0V7a1 1 0 0 0-2 0zm3 0a1 1 0 0 0 2 0V8.5a1 1 0 0 0-2 0zM18 17h4a3 3 0 0 0 0-6 4.5 4.5 0 0 0-8.4-1.6V17z"/></svg>';
   const IG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2c3.2 0 3.6 0 4.9.07 1.2.06 1.8.25 2.2.42.56.22.96.48 1.38.9.42.42.68.82.9 1.38.17.4.36 1 .42 2.2.07 1.3.07 1.7.07 4.9s0 3.6-.07 4.9c-.06 1.2-.25 1.8-.42 2.2a3.7 3.7 0 0 1-.9 1.38 3.7 3.7 0 0 1-1.38.9c-.4.17-1 .36-2.2.42-1.3.07-1.7.07-4.9.07s-3.6 0-4.9-.07c-1.2-.06-1.8-.25-2.2-.42a3.7 3.7 0 0 1-1.38-.9 3.7 3.7 0 0 1-.9-1.38c-.17-.4-.36-1-.42-2.2C2.2 15.6 2.2 15.2 2.2 12s0-3.6.07-4.9c.06-1.2.25-1.8.42-2.2.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.4-.17 1-.36 2.2-.42C8.4 2.2 8.8 2.2 12 2.2zm0 1.8c-3.1 0-3.5 0-4.7.07-1.1.05-1.7.23-2.1.4-.5.2-.9.44-1.3.84-.4.4-.64.8-.84 1.3-.17.4-.35 1-.4 2.1-.06 1.2-.06 1.6-.06 4.3s0 3.1.06 4.3c.05 1.1.23 1.7.4 2.1.2.5.44.9.84 1.3.4.4.8.64 1.3.84.4.17 1 .35 2.1.4 1.2.06 1.6.07 4.7.07s3.5 0 4.7-.07c1.1-.05 1.7-.23 2.1-.4.5-.2.9-.44 1.3-.84.4-.4.64-.8.84-1.3.17-.4.35-1 .4-2.1.06-1.2.07-1.6.07-4.3s0-3.1-.07-4.3c-.05-1.1-.23-1.7-.4-2.1a3.5 3.5 0 0 0-.84-1.3 3.5 3.5 0 0 0-1.3-.84c-.4-.17-1-.35-2.1-.4C15.5 4 15.1 4 12 4zm0 3.1a4.9 4.9 0 1 1 0 9.8 4.9 4.9 0 0 1 0-9.8zm0 1.8a3.1 3.1 0 1 0 0 6.2 3.1 3.1 0 0 0 0-6.2zm5.1-.3a1.15 1.15 0 1 1-2.3 0 1.15 1.15 0 0 1 2.3 0z"/></svg>';
@@ -84,11 +85,11 @@
     } catch (e) { root.innerHTML = brand + '<p class="msg">' + esc(e.message) + '</p>'; return; }
 
     if (d.color && /^#[0-9a-f]{3,6}$/i.test(d.color)) document.documentElement.style.setProperty('--acc', d.color);
-    if (d.image) { bg.style.backgroundImage = `url("${img(d.image).replace(/"/g, '%22')}")`; bg.classList.add('on'); }
+    if (d.image) { bg.style.backgroundImage = `url("${img(light(d.image, 's')).replace(/"/g, '%22')}")`; bg.classList.add('on'); }
     document.title = (d.artist ? d.artist + ' – ' : '') + (d.title || 'Download') + ' — HORIZON RCRDS';
 
     const head = brand +
-      (d.image ? '<img class="cover" src="' + esc(img(d.image)) + '" alt="">' : '') +
+      (d.image ? '<img class="cover" src="' + esc(img(light(d.image, 'm'))) + '" alt="">' : '') +
       '<h1 style="margin-top:20px">' + keepTitle(esc(d.title || 'Download')) + '</h1>' +
       (d.artist ? '<p class="artist">' + keepNames(esc(d.artist)) + '</p>' : '');
 

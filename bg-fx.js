@@ -2,7 +2,7 @@
    cada una del color de la portada que tiene más cerca, y se mueven con la página.
    WebGL en un <canvas> fijo detrás de todo. Ligero: resolución reducida, ~30 fps, se para con la
    pestaña oculta y queda quieto con «reducir movimiento». Sin WebGL no hace nada (queda el negro). */
-(function () {
+(window.requestIdleCallback || function (f) { setTimeout(f, 300); })(function () {   // adorno: cuando la página ya se ve
   'use strict';
   var MAXL = 8;
   var canvas = document.createElement('canvas');
@@ -54,7 +54,7 @@
   var U = {}; ['R', 'T', 'A', 'LN', 'LC', 'LP'].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
 
   var ALPHA = 0.16;   // muy de fondo
-  var SCALE = 0.5;   // las luces son suaves: con media resolución sobra
+  var SCALE = 0.25;   // las luces son suaves: con un cuarto de la resolución sobra
 
   /* ── el color de cada portada ── */
   // releases y mixtapes tienen su color (--track-color); las playlists, el color medio de su portada
@@ -101,8 +101,11 @@
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
   }
   var t0 = performance.now(), last = 0, LC = new Float32Array(MAXL * 3), LP = new Float32Array(MAXL * 3);
+  var blank = false;
   function draw(ms) {
     size(); gather();
+    if (!lights.length) { if (!blank) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); blank = true; } return; }   // sin portadas cerca: nada que pintar
+    blank = false;
     var s = canvas.width / innerWidth, H = canvas.height;
     for (var i = 0; i < lights.length; i++) {
       var L = lights[i];
@@ -117,18 +120,15 @@
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  var still = matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0;
-  function loop(ms) {
-    raf = requestAnimationFrame(loop);
-    if (ms - last < 33) return;
-    last = ms; draw(ms);
-  }
-  function start() { if (!raf && !still && !document.hidden) raf = requestAnimationFrame(loop); }
-  function stop() { cancelAnimationFrame(raf); raf = 0; }
+  var still = matchMedia('(prefers-reduced-motion: reduce)').matches, raf = 0, timer = 0;
+  // (un temporizador entre fotogramas: así las pantallas de 120–240 Hz no despiertan al navegador en cada uno)
+  function loop(ms) { last = ms; draw(ms); raf = 0; timer = setTimeout(function () { timer = 0; raf = requestAnimationFrame(loop); }, 24); }
+  function start() { if (!raf && !timer && !still && !document.hidden) raf = requestAnimationFrame(loop); }
+  function stop() { cancelAnimationFrame(raf); clearTimeout(timer); raf = timer = 0; }
   document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start(); });
   // quieto («reducir movimiento»): se vuelve a pintar al bajar por la página
   addEventListener('scroll', function () { if (still) draw(last); }, { passive: true });
-  addEventListener('resize', function () { if (still || !raf) draw(last); });
+  addEventListener('resize', function () { if (still || (!raf && !timer)) draw(last); });
   draw(0); canvas.style.opacity = '1';
   start();
-})();
+}, { timeout: 2500 });

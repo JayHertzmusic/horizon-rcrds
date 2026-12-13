@@ -13,9 +13,9 @@
     return 'linear-gradient(' + c(a) + ', ' + c(a * .92) + ' calc(100% - ' + FADE + 'px), ' + c(a * .62) + ' calc(100% - ' + FADE * .7 + 'px), ' +
       c(a * .3) + ' calc(100% - ' + FADE * .4 + 'px), ' + c(a * .08) + ' calc(100% - ' + FADE * .15 + 'px), ' + c(0) + ')';
   }
-  function blurLayer(f, m) {
+  function blurLayer(f, m, box) {
     var l = document.createElement('div');
-    l.style.cssText = 'position:absolute;inset:0;-webkit-backdrop-filter:' + f + ';backdrop-filter:' + f + ';-webkit-mask-image:' + m + ';mask-image:' + m;
+    l.style.cssText = 'position:absolute;inset:' + (box || 0) + ';-webkit-backdrop-filter:' + f + ';backdrop-filter:' + f + ';-webkit-mask-image:' + m + ';mask-image:' + m;
     return l;
   }
   // pos 'top': el blur arranca apagado (none) y se enciende al bajar, con la fuerza escalada por --o, así a scroll 0
@@ -26,13 +26,14 @@
     box.setAttribute('aria-hidden', 'true');
     box.style.height = h + 'px';
     var layers = [], dyn = pos === 'top';
-    for (var i = 0; i < N; i++) {
-      var a = i / N * 100, b = (i + 1) / N * 100, c = (i + 2) / N * 100;
-      var dir = dyn ? 'to top' : 'to bottom';
-      var m = 'linear-gradient(' + dir + ', transparent ' + a + '%, #000 ' + b + '%' + (i < N - 1 ? ', #000 ' + c + '%, transparent ' + Math.min(100, c + 100 / N) + '%' : '') + ')';
+    for (var i = 1; i < N; i++) {   // (la capa 0 era de 0,4 px: no se veía y costaba como las demás)
+      // cada capa ocupa solo su franja (antes todas ocupaban el alto entero y la máscara tapaba el resto): mismo dibujo, la mitad de trabajo
+      var end = Math.min(N, i + 3), len = end - i, dir = dyn ? 'to top' : 'to bottom';
+      var m = 'linear-gradient(' + dir + ', transparent 0%, #000 ' + 100 / len + '%' + (i < N - 1 ? ', #000 ' + 200 / len + '%' + (i + 3 <= N ? ', transparent 100%' : '') : '') + ')';
+      var from = i / N * 100 + '%', to = (N - end) / N * 100 + '%', band = dyn ? to + ' 0 ' + from + ' 0' : from + ' 0 ' + to + ' 0';
       var px = Math.pow(2, i) * 0.4;
       var on = dyn ? 'blur(calc(' + px + 'px * var(--o, 0)))' : 'blur(' + px + 'px)';
-      var l = blurLayer(dyn ? 'none' : on, m);
+      var l = blurLayer(dyn ? 'none' : on, m, band);
       l._on = on;
       box.appendChild(l);
       layers.push(l);

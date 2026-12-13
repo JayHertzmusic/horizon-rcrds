@@ -18,3 +18,19 @@
 /sign*
   ! X-Frame-Options
   X-Frame-Options: DENY
+
+# Archivos que no cambian sin cambiar de dirección (?v=… o nombre nuevo): se guardan 30 días, sin volver a preguntar
+/assets/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+/bg-fx.js
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+/pblur.js
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+/notice.js
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+/visit.js
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+/send-wave.js
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+/hero-fx.js
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800

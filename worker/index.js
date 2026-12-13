@@ -46,6 +46,8 @@ const DATA = {
 const BY_FILE = Object.fromEntries(Object.entries(DATA).map(([k, v]) => [v.file, k]));
 // Archivos fijos que se sustituyen (no van ligados a un release)
 const PROTECTED = { 'release_preview.mp3': 'player', 'logo.png': 'brand', 'favicon_icon.png': 'brand' };
+// (la dirección no cambia al sustituirlos: se guardan 5 min y luego se enseña el guardado mientras se comprueba)
+const FIXED_CACHE = 'public, max-age=300, stale-while-revalidate=86400';
 const TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg' };
 const MAX_FILE = 25 * 1024 * 1024;
 const SESSION_MS = 14 * 864e5;
@@ -262,6 +264,9 @@ async function verifyGithubSync(token, env) {
 /* aviso de arriba de la web (Home → Site message, owners) */
 async function siteNotice(env) {
   const row = await env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'site_notice'").first().catch(() => null);
+  return noticeOut(row);
+}
+function noticeOut(row) {
   try { const v = JSON.parse(row?.value || 'null'); if (v && typeof v === 'object') return { on: !!v.on, title: String(v.title || ''), text: String(v.text || ''), v: Number(v.v) || 0 }; } catch { /* nada */ }
   return { on: false, title: '', text: '', v: 0 };
 }
@@ -432,13 +437,69 @@ async function serveData(key, req, env) {
   if (req.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers });
   return new Response(req.method === 'HEAD' ? null : (row?.json ?? '[]'), { headers });
 }
+/* Páginas públicas (portada, catálogo, release): los datos y el aviso van ya dentro del HTML y la portada grande se pide
+   desde la primera línea, sin esperar a tres peticiones más. Si la base de datos falla, sale la página normal (que pide
+   los datos ella misma). */
+const BOOT_PAGES = { '/': 'home', '/catalogue': 'catalogue', '/release': 'release' };
+const ownFile = f => typeof f === 'string' && /^[\w-][\w.-]{0,70}$/.test(f);
+const coverSet = f => `/assets/s-${f}.webp 320w, /assets/m-${f}.webp 640w, /assets/${f} 1000w`;
+// (los mismos «sizes» que la portada grande en index.html y release.html: si no coinciden, se bajaría dos veces)
+const HERO_SIZES = { home: '(max-width: 640px) 210px, min(620px, max(350px, calc((100vh - 170px) * .8)))', release: '(max-width: 640px) 210px, min(600px, calc(100vh - 240px))' };
+async function servePage(kind, req, env, url) {
+  const plain = new Request(url, { method: 'GET' });   // (sin If-None-Match: la huella de aquí no es la del archivo)
+  const [page, rows] = await Promise.all([
+    env.ASSETS.fetch(plain),
+    env.DB.batch([env.DB.prepare("SELECT name, json, version FROM site_data WHERE name IN ('releases', 'mixtapes', 'playlists')"),
+      env.DB.prepare("SELECT value FROM panel_settings WHERE key = 'site_notice'")]).catch(e => { console.error('boot', e); return null; }),
+  ]);
+  if (page.status !== 200 || !rows) return page;
+  const d = {}, vers = [];
+  for (const r of rows[0].results) { d[r.name] = parse(r.json); vers.push(r.name[0] + r.version); }
+  if (!Array.isArray(d.releases) || !d.releases.length) return page;
+  const notice = noticeOut(rows[1].results[0]);
+  const headers = new Headers(page.headers);
+  headers.set('Cache-Control', 'no-cache');
+  headers.delete('Content-Length');
+  const etag = `W/"${(page.headers.get('ETag') || '').replace(/[^\w-]/g, '')}-${vers.sort().join('')}-${notice.v}"`;
+  headers.set('ETag', etag);
+  if (req.headers.get('If-None-Match') === etag) return new Response(null, { status: 304, headers });
+  if (req.method === 'HEAD') return new Response(null, { headers });
+  const boot = { notice }, q = url.searchParams;
+  let cover = '';
+  if (kind === 'home') {
+    boot.releases = d.releases.slice(0, 9).concat(d.releases.slice(9).map(r => ({ image: r.image })));   // (el resto: solo la portada, para el muro de Demos)
+    boot.mixtapes = (d.mixtapes || []).slice(0, 8); boot.playlists = d.playlists || [];
+    cover = d.releases[0].image;
+  } else if (kind === 'catalogue') { boot.releases = d.releases; boot.mixtapes = d.mixtapes || []; }
+  else {
+    const mix = q.get('mix'), id = mix || q.get('id'), list = (mix ? d.mixtapes : d.releases) || [];
+    let i = list.findIndex(r => r.id === id);
+    if (i < 0 && !mix) i = list.findIndex(r => Array.isArray(r.aliases) && r.aliases.includes(id));
+    boot[mix ? 'mixtapes' : 'releases'] = list.map((r, k) => k === i || k === 0 ? r : { id: r.id });
+    cover = (list[i] || (id ? null : list[0]))?.image;
+  }
+  const js = JSON.stringify(boot).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  const head = `<script>window.HZ_BOOT=${js}</script>` +
+    (ownFile(cover) ? `<link rel="preload" as="image" fetchpriority="high" imagesrcset="${coverSet(cover)}" imagesizes="${HERO_SIZES[kind]}">` : '');
+  return new HTMLRewriter().on('meta[charset]', { element(e) { e.after(head, { html: true }); } }).transform(new Response(page.body, { headers }));
+}
 async function serveFile(name, req, env) {
   const obj = await env.FILES.getWithMetadata('f/' + name, { type: 'arrayBuffer' });
-  if (!obj.value) return env.ASSETS.fetch(req);          // no se ha subido: el de la web publicada (o 404)
+  if (!obj.value) {          // no se ha subido: el de la web publicada (o 404)
+    const res = await env.ASSETS.fetch(req);
+    if (PROTECTED[name] && res.ok) { const h = new Headers(res.headers); h.set('Cache-Control', FIXED_CACHE); return new Response(res.body, { status: res.status, headers: h }); }
+    // copia ligera de una portada (s-… / m-….webp) que aún no existe: la original, con poca caché (la copia se crea sola en unas horas)
+    const light = res.status === 404 && name.match(/^[sm]-([\w-][\w.-]*\.(?:jpe?g|png|webp))\.webp$/i);
+    if (!light) return res;
+    const full = await serveFile(light[1], new Request(new URL('/assets/' + light[1], req.url), { method: req.method }), env);
+    if (!full.ok) return full;
+    const h = new Headers(full.headers); h.set('Cache-Control', 'public, max-age=600');
+    return new Response(full.body, { status: full.status, headers: h });
+  }
   const data = obj.value, size = data.byteLength, meta = obj.metadata || {};
   const headers = new Headers({
     'Content-Type': meta.type || TYPES[name.split('.').pop().toLowerCase()] || 'application/octet-stream',
-    'Cache-Control': PROTECTED[name] ? 'public, max-age=60' : 'public, max-age=31536000, immutable',
+    'Cache-Control': PROTECTED[name] ? FIXED_CACHE : 'public, max-age=31536000, immutable',
     'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox",
     ETag: `"${meta.at || size}"`,
   });
@@ -886,6 +947,7 @@ export default {
       if (/^\/download\/[\w-]+\/?$/.test(p) || p === '/download') return env.ASSETS.fetch(new Request(new URL('/download', url), req));
       if (req.method === 'GET' || req.method === 'HEAD') {
         const file = p.slice(1);
+        if (BOOT_PAGES[p]) return await servePage(BOOT_PAGES[p], req, env, url);
         if (BY_FILE[file]) { await ensureSchema(env); return await serveData(BY_FILE[file], req, env); }
         const a = p.match(/^\/assets\/([\w-][\w.-]{0,80})$/);
         if (a) return await serveFile(decodeURIComponent(a[1]), req, env);

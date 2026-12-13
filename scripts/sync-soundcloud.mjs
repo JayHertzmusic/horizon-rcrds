@@ -25,6 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { coverFiles, makeCovers } from './web-covers.mjs';
 
 const FEED_URL = process.env.FEED_URL || 'https://feeds.soundcloud.com/users/soundcloud:users:1309373238/sounds.rss';
 const ROOT = path.resolve(process.env.SITE_DIR || '.');
@@ -355,6 +356,10 @@ try {
     thumbs.push(name);
     if (thumbs.length >= 20) break;   // (safety: a few per run)
   }
+  // copias ligeras para la web (s-… y m-….webp): releases, mixtapes y playlists (también las subidas desde el panel)
+  const lists = JSON.parse(fs.existsSync(path.join(ROOT, 'playlists.json')) ? fs.readFileSync(path.join(ROOT, 'playlists.json'), 'utf8') || '[]' : '[]');
+  thumbs.push(...await makeCovers(ROOT, coverFiles(releases, mixtapes, lists), async (src, dst, px) =>
+    fs.writeFileSync(dst, await sharp(fs.readFileSync(src)).resize(px, px, { fit: 'cover' }).webp({ quality: 78, effort: 6 }).toBuffer()), { max: 40, dry: DRY }));
   if (thumbs.length) log(`thumbnails: ${thumbs.join(', ')}`);
 } catch (e) { log('thumbnails skipped:', e.message); }
 

@@ -48,4 +48,18 @@ await t1('Ana ft Bob','collab 2 [Ana | Bob]');
 await t1('Ana and Bob','collab 2 [Ana | Bob]');
 await t1('Ana + Bob','collab 2 [Ana | Bob]');
 await t1('Ana / Bob','collab 2 [Ana | Bob]');
+// «feat.»: casilla propia («Featured artist»)
+const lab=()=>ev(`[...document.querySelectorAll('.x-co label')].map(l=>l.textContent.replace('*','')).filter((_,i)=>i%2===0).join(' + ')`);
+const t2=async(txt,want,l)=>{await load();await foc(A);await type(txt);await is('«'+txt+'»',want);const g=await lab();if(g!==l){bad++;console.log('  MAL  títulos:',g,' (debería: '+l+')')}};
+await t2('Ana feat. Bob','collab 2 [Ana | Bob]','Featured artist name');
+await btn('mode="solo"');await is('  → Solo','solo [Ana feat. Bob]');await btn('mode="collab"');await is('  → Collaboration','collab 2 [Ana | Bob]');if(await lab()!=='Featured artist name'){bad++;console.log('  MAL  pierde el feat',await lab())}
+await t2('Ana (ft. Bob)','collab 2 [Ana | Bob]','Featured artist name');await btn('mode="solo"');await is('  → Solo','solo [Ana (ft. Bob)]');
+await t2('Ana & Bob feat. Cleo','collab 3 [Ana | Bob | Cleo]','Second artist name + Featured artist name');
+await btn('n="2"');await btn('n="3"');await is('  3 → 2 → 3','collab 3 [Ana | Bob | Cleo]');if(!/Featured/.test(await lab())){bad++;console.log('  MAL  pierde el feat')}
+await t2('Ana feat. Bob & Cleo','collab 3 [Ana | Bob | Cleo]','Featured artist name + Second featured artist name');
+await t2('Ana ft.Bob','collab 2 [Ana | Bob]','Featured artist name');
+await t2('Ana & Bob','collab 2 [Ana | Bob]','Second artist name');
+await load();await btn('mode="collab"');await foc(A);await type('Ana');await foc(`document.querySelector('#co2n')`);await type('feat. Bob');await is('a mano, «feat. Bob» en el segundo','collab 2 [Ana | Bob]');if(await lab()!=='Featured artist name'){bad++;console.log('  MAL  títulos',await lab())}
+await sleep(500);await send('Page.reload');await sleep(2400);await is('  recargar','collab 2 [Ana | Bob]');if(await lab()!=='Featured artist name'){bad++;console.log('  MAL  pierde el feat al recargar')}
+await load();await foc(A);await send('Input.insertText',{text:'Feature Fred, Left Boy'});await sleep(500);await is('nombres que solo se parecen','collab 2 [Feature Fred | Left Boy]');if(await lab()!=='Second artist name'){bad++;console.log('  MAL  títulos',await lab())}
 console.log(ok+' bien, '+bad+' mal');await send('Browser.close');await sleep(900);try{fs.rmSync(dir,{recursive:true,force:true})}catch{}process.exit(0);

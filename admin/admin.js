@@ -2750,7 +2750,7 @@
     const eq = f.fields.find(x => x.type === 'email' && /@/.test(String(r.data[x.id] || '')));
     const aq = qs.find(x => x !== eq && x.type !== 'email' && x.type !== 'section' && /artist/i.test(x.label || ''));
     let main = String(aq ? r.data[aq.id] || '' : '').trim();
-    for (const x of [...co].reverse()) { const tail = ' & ' + x.name; if (main.endsWith(tail)) main = main.slice(0, -tail.length); }
+    for (const x of [...co].reverse()) for (const j of [' & ', ' feat. ']) { const tail = j + x.name; if (main.endsWith(tail)) { main = main.slice(0, -tail.length); break; } }
     return { aq, eq, who: [{ name: main, email: eq ? String(r.data[eq.id] || '') : '' }, ...co] };
   }
   // el Release Form (formulario privado con enlaces personales), si puedes crear sus enlaces
@@ -2760,11 +2760,12 @@
     if (!coArtists(r).length) return qs.map(x => row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
     const { aq, eq, who } = respArtists(f, r, qs);
     // igual que una demo normal (mismo orden y aspecto): «Artist Name» pasa a Artist 1 Name, Artist 2 Name… y «Contact Email» a Artist 1 Email…
-    return qs.map(x => x === aq ? who.map((w, i) => row(`Artist ${i + 1} Name`, mark(esc(w.name || '—'), q))).join('')
-      : x === eq ? who.map((w, i) => row(`Artist ${i + 1} Email`, mark(answerHtml(w.email || ''), q))).join('')
+    return qs.map(x => x === aq ? who.map((w, i) => row(`Artist ${i + 1} Name${w.feat ? ' (feat.)' : ''}`, mark(esc(w.name || '—'), q))).join('')
+      : x === eq ? who.map((w, i) => row(`Artist ${i + 1} Email${w.feat ? ' (feat.)' : ''}`, mark(answerHtml(w.email || ''), q))).join('')
       : row(x.label, mark(answerHtml(r.data[x.id]), q))).join('');
   }
-  const fillTpl = (txt, f, r) => { const w = respWho(f, r); return String(txt || '').replace(/\{artist\}/gi, w.who || 'there').replace(/\{track\}/gi, w.what || 'your track'); };
+  const fillTpl = (txt, f, r) => { const w = respWho(f, r); if (coArtists(r).some(x => x.feat)) w.who = respArtists(f, r).who.map(x => x.name).join(' & ');   // (el correo es para todos: «Hi A & B»)
+    return String(txt || '').replace(/\{artist\}/gi, w.who || 'there').replace(/\{track\}/gi, w.what || 'your track'); };
   const replyLabel = rp => rp ? `${rp.kind === 'accept' ? 'Accepted' : rp.kind === 'feedback' ? 'Feedback' : 'Rejected'}` : '';
   const replyCls = rp => rp.kind === 'accept' ? 'is-acc' : rp.kind === 'feedback' ? 'is-fb' : 'is-rej';
   async function replyTemplatesFor(f) {

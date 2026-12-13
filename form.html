@@ -862,10 +862,13 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
      Si en «Solo» escriben varios nombres («A & B», «A, B», «A x B», «A feat. B»), pasa solo a «Collaboration».
      Lo escrito no se pierde nunca: al cambiar de modo o de número de artistas se recuerda (coKeep) y vuelve a salir. */
   // («A, B, and C»: el «and» no es parte del nombre. La X mayúscula solo separa si todo va en mayúsculas: «ANA X BOB» sí, «Lil Nas X» no)
-  const LINK_WORD = /^(?:and|feat\.?|ft\.?|&)\s+(?=\S)/;
+  const LINK_WORD = /^(?:and|&)\s+(?=\S)/;
+  // «feat.» es quien canta: tiene su casilla como «Featured artist» (también firma) y el nombre se guarda como «A feat. B»
+  const FEAT = /^[([]?\s*(?:(?:feat|ft)\.\s*|(?:feat|ft|featuring)\s+)(?=\S)/i, isFeat = s => /(?:^|[\s([])(?:feat|ft|featuring)\b/i.test(s || '');
+  const noParen = x => /^[^([]*[)\]]\s*$/.test(x) ? x.replace(/\s*[)\]]\s*$/, '') : x;   // («A (feat. B)»: el paréntesis no es del nombre)
   const splitArtists = v => {
     const seen = new Set();
-    return String(v || '').split(/\s*[,&+\/]\s*|\s+(?:feat\.?|ft\.?|featuring|vs\.?|and)\s+/i).flatMap(x => x.split(x === x.toUpperCase() ? /\s+X\s+/ : /\s+x\s+/)).map(x => x.trim().replace(LINK_WORD, '')).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
+    return String(v || '').split(/\s*[,&+\/]\s*|(?:\s+|\s*[([]\s*)(?:(?:feat|ft)\.\s*|(?:feat|ft|featuring)\s+)(?=\S)|\s+(?:vs\.?|and)\s+/i).flatMap(x => x.split(x === x.toUpperCase() ? /\s+X\s+/ : /\s+x\s+/)).map(x => noParen(x.trim().replace(LINK_WORD, '').replace(FEAT, ''))).filter(x => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
   };
   // los nombres y lo que había escrito entre ellos («A & B» → A, B y « & »); del tercero en adelante, todo junto
   function artistParts(v) {
@@ -874,23 +877,31 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     for (let i = 0; i < names.length; i++) {
       const s = text.indexOf(names[i], at);
       if (i) seps.push(text.slice(at, s));
-      if (i === 2) { names[2] = text.slice(s).trim(); names.length = 3; break; }
+      if (i === 2) { names[2] = noParen(text.slice(s).trim()); names.length = 3; break; }
       at = s + names[i].length;
     }
-    return { names, seps };
+    let on = false;
+    return { names, seps, feat: seps.map(s => on = on || isFeat(s)) };   // (desde el «feat.», todos los que siguen)
   }
   let coMode = 'solo', coN = 2, coRun = 0;
-  const coKeep = [{ name: '', email: '' }, { name: '', email: '' }];   // 2.º y 3.er artista, aunque ahora no se vean
+  const coKeep = [{ name: '', email: '', feat: false }, { name: '', email: '', feat: false }];   // 2.º y 3.er artista, aunque ahora no se vean
   let coSep = null;       // separadores de lo que se repartió solo (null = cada casilla escrita a mano)
   let coLast = null;      // al volver a «Solo»: lo que quedó escrito y de dónde salió, para rehacerlo igual
   let coWhole = false;    // en «Solo» quiere ese nombre entero («Chase & Status»): no se reparte mientras siga siendo ese
   let coStay2 = false;    // ha elegido «2 artists»: el segundo puede ser un dúo («B & C»), no se pasa solo a tres
   const coRemember = () => { const f = document.getElementById('f'); if (f) coValues(f).forEach((v, i) => { if (v) coKeep[i] = v; }); };
   const coValues = f => [...f.querySelectorAll('.q.x-co[data-k]')].reduce((out, q) => {
-    const k = Number(q.dataset.k), it = out[k - 2] || (out[k - 2] = { name: '', email: '' });
+    const k = Number(q.dataset.k), it = out[k - 2] || (out[k - 2] = { name: '', email: '', feat: q.dataset.feat === '1' });
     const i = q.querySelector('input'); if (i) it[i.dataset.coField] = i.value.trim();
     return out;
   }, []);
+  // los títulos de cada casilla («Second artist», «Featured artist»…)
+  const coWho = k => { const f = document.getElementById('f'), feat = n => f.querySelector(`.q.x-co[data-k="${n}"]`)?.dataset.feat === '1';
+    return !feat(k) ? (k === 2 ? 'Second artist' : 'Third artist') : k === 3 && feat(2) ? 'Second featured artist' : 'Featured artist'; };
+  function coFeat(k, on) {
+    document.querySelectorAll(`#f .q.x-co[data-k="${k}"]`).forEach(q => { q.dataset.feat = on ? '1' : ''; });
+    document.querySelectorAll('#f .q.x-co').forEach(q => { const s = q.querySelector('label span'), t = coWho(Number(q.dataset.k)); if (s.textContent !== t) s.textContent = t; });
+  }
   function coDraw(vals = []) {
     const f = document.getElementById('f'), m = form?.multi;
     if (!m || !f) return;
@@ -918,11 +929,12 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
         if (vals[k - 2]) have.forEach(q => { const i = q.querySelector('input'); if (i && v[i.dataset.coField] != null) i.value = v[i.dataset.coField]; });
         after = have[have.length - 1]; continue;
       }
-      const who = k === 2 ? 'Second artist' : 'Third artist';
+      const who = `<span>${k === 2 ? 'Second artist' : 'Third artist'}</span>`;
       html += `<div class="q half x-co" data-k="${k}" data-role="a${k}n" data-q="_co${k}n"><label for="co${k}n">${who} name<span class="req" aria-hidden="true">*</span></label><input id="co${k}n" type="text" data-co-field="name" maxlength="120" autocomplete="off" placeholder="Your answer" value="${esc(v.name || '')}"></div>`
         + `<div class="q half x-co" data-k="${k}" data-role="a${k}e" data-q="_co${k}e"><label for="co${k}e">${who} email<span class="req" aria-hidden="true">*</span></label><input id="co${k}e" type="email" data-co-field="email" maxlength="200" autocomplete="off" placeholder="name@email.com" value="${esc(v.email || '')}"></div>`;
     }
     if (html) after.insertAdjacentHTML('afterend', html);
+    for (let k = 2; k <= coN; k++) coFeat(k, !!keep[k - 2]?.feat);
     coThumbs();
   }
   // cambio de modo: las que sobran se desvanecen, las que se quedan se deslizan a su sitio nuevo y las nuevas aparecen
@@ -1027,16 +1039,17 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   }
   const coInput = () => document.getElementById('f')?.elements[form.multi.artist];
   // reparte «A & B» / «A, B, C» entre las casillas; el email de cada uno se queda con su nombre
-  function coSpread(names, seps, n) {
+  function coSpread({ names, seps, feat }, n) {
     coRemember();
     const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
     coInput().value = names[0]; coSep = seps; coStay2 = false;
-    coSet('collab', n, names.slice(1).map(x => ({ name: x, email: coKeep.find(v => v.name && same(v.name, x))?.email || '' })));
+    coSet('collab', n, names.slice(1).map((x, i) => ({ name: x, feat: feat[i], email: coKeep.find(v => v.name && same(v.name, x))?.email || '' })));
   }
   function toSolo() {
     const ia = coInput(); coRemember();
     const main = ia.value.trim(), rest = coKeep.slice(0, coN - 1).map(v => v.name);
-    const whole = coSep ? rest.reduce((out, x, i) => x ? out + (out ? coSep[i] || ' & ' : '') + x : out, main) : ia.value;
+    let whole = coSep ? rest.reduce((out, x, i) => x ? out + (out ? coSep[i] || ' & ' : '') + x : out, main) : ia.value;
+    if (coSep && /[([]/.test(coSep.join('')) && !/[)\]]/.test(whole)) whole += /\[/.test(coSep.join('')) ? ']' : ')';
     coLast = { whole, main: ia.value, n: coN, sep: coSep };
     ia.value = whole; coWhole = splitArtists(whole).length > 1;
     coSet('solo');
@@ -1044,7 +1057,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   function toCollab() {
     const ia = coInput(), p = artistParts(ia.value);
     if (coLast && ia.value === coLast.whole) { ia.value = coLast.main; coSep = coLast.sep; coSet('collab', coLast.n); }   // tal como estaba
-    else if (p.names.length > 1) coSpread(p.names, p.seps, p.names.length);
+    else if (p.names.length > 1) coSpread(p, p.names.length);
     else { coSep = null; coSet('collab'); }
   }
   document.addEventListener('click', e => {
@@ -1057,25 +1070,31 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   document.addEventListener('input', e => {
     const m = form?.multi, el = e.target; if (!m) return;
     const main = el.name === m.artist, second = el.id === 'co2n';
-    if (coSep && (second || el.id === 'co3n') && LINK_WORD.test(el.value)) el.value = el.value.replace(LINK_WORD, '');
+    if (second || el.id === 'co3n') {
+      const k = second ? 2 : 3;
+      if (coSep && LINK_WORD.test(el.value)) el.value = el.value.replace(LINK_WORD, '');
+      // «feat. B» escrito en su propia casilla
+      if (FEAT.test(el.value)) { el.value = el.value.replace(FEAT, ''); coFeat(k, true); if (coSep) coSep[k - 2] = ' feat. '; }
+      if (el.closest('.q').dataset.feat && noParen(el.value) !== el.value) el.value = noParen(el.value);
+    }
     if (!main && !second) return;
     const p = artistParts(el.value);
     if (coMode === 'solo') {
       if (p.names.length < 2) { coWhole = false; return; }
       if (coWhole) return;
-      coSpread(p.names, p.seps, p.names.length);
+      coSpread(p, p.names.length);
     } else if (p.names.length < 2) return;
     else if (main) {
       // en «Collaboration», varios nombres en la primera casilla: se reparten si las demás están vacías
       if (coValues(document.getElementById('f')).some(v => v.name)) return;
-      coSpread(p.names, p.seps, Math.max(coN, p.names.length));
+      coSpread(p, Math.max(coN, p.names.length));
     } else {
       // «B, C» en el segundo: el otro es el tercero (si no hay ya uno, ni ha elegido dos)
       if (coStay2 || (coN === 3 && document.getElementById('co3n')?.value.trim())) return;
       coRemember();
-      const email = coKeep[0].email, rest = el.value.trim().slice(p.names[0].length + p.seps[0].length);
+      const { email, feat } = coKeep[0], rest = el.value.trim().slice(p.names[0].length + p.seps[0].length);
       coSep = [coSep?.[0] || ' & ', p.seps[0]];
-      coSet('collab', 3, [{ name: p.names[0], email }, { name: rest, email: '' }]);
+      coSet('collab', 3, [{ name: p.names[0], email, feat }, { name: rest, email: '', feat: feat || p.feat[0] }]);
     }
     // se sigue escribiendo en el último nombre
     const next = document.getElementById(`co${coN}n`)?.value ? document.getElementById(`co${coN}n`) : document.getElementById('co2n');
@@ -1104,7 +1123,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     if (coMiss) {
       const q = coMiss.closest('.q'), k = q.dataset.k;
       q.classList.add('bad'); q.scrollIntoView({ block: 'center', behavior: 'smooth' }); coMiss.focus();
-      const who = k === '2' ? 'second' : 'third';
+      const who = coWho(Number(k)).replace(/ artist$/, '').toLowerCase();
       err.textContent = coMiss.dataset.coField === 'name' ? `Please enter the ${who} artist’s name.` : coMiss.value.trim() ? `Please enter a valid email for the ${who} artist.` : `Please enter the ${who} artist’s email.`; err.hidden = false;
       return;
     }

@@ -851,15 +851,15 @@ export async function publicFormsApi(req, env, url, ctx) {
   const multi = multiOf(f), co = Array.isArray(b.answers?._artists) ? b.answers._artists.slice(0, 2) : [];
   if (multi && co.length) {
     data._artists = co.map((x, i) => {
-      const who = i ? 'third' : 'second', name = clean(x?.name, 120), e = clean(x?.email, 200);
+      const who = x?.feat === true ? 'featured' : i ? 'third' : 'second', name = clean(x?.name, 120), e = clean(x?.email, 200);
       if (!name) throw new FormError(400, `Please enter the ${who} artist’s name.`);
       if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)) throw new FormError(400, `Please enter a valid email for the ${who} artist.`);
-      return { name, email: e };
-    });
+      return { name, email: e, ...(x?.feat === true ? { feat: true } : {}) };   // feat: quien canta («A feat. B»); firma igual que los demás
+    }).sort((x, y) => !!x.feat - !!y.feat);
     // cada artista con su propio email (el mismo dos veces no)
     const seen = [emailOf(f, data)].filter(Boolean).map(x => x.toLowerCase());
     for (const x of data._artists) { const k = x.email.toLowerCase(); if (seen.includes(k)) throw new FormError(400, 'Each artist needs their own email address.'); seen.push(k); }
-    data[multi.artist] = clean([data[multi.artist], ...data._artists.map(x => x.name)].filter(Boolean).join(' & '), 1000);
+    data[multi.artist] = clean(data._artists.reduce((out, x, i, all) => out + (x.feat && !all[i - 1]?.feat ? ' feat. ' : ' & ') + x.name, data[multi.artist]), 1000);
   }
   // el enlace se gasta ANTES de guardar: dos envíos a la vez (doble clic, dos pestañas) no crean dos respuestas
   if (link && !(await DB.prepare('UPDATE form_links SET used_at = ? WHERE hash = ? AND used_at IS NULL').bind(now(), link.hash).run()).meta.changes)

@@ -687,7 +687,7 @@ export async function signApi(req, env, url, mail, ctx) {
   const b = parse(await req.text()) || {};
   // firma a nombre del nombre legal que pusimos en el contrato (el artista no lo escribe)
   const name = clean(legalName(c, me, sg), 160) || clean(b.name, 160), email = need || clean(b.email, 160).toLowerCase();
-  if (name.length < 2) throw new ContractError(400, 'This contract has no legal name for you. Please contact HORIZON RCRDS.');
+  if (!name) throw new ContractError(400, 'This contract has no legal name for you. Please contact HORIZON RCRDS.');
   if (!EMAIL.test(email)) throw new ContractError(400, 'Please write a valid email.');
   if (!b.agree) throw new ContractError(400, 'Please confirm that you have read and agree to the contract.');
   let signature = '';

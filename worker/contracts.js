@@ -354,8 +354,9 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     const email = clean(b.email, 160).toLowerCase();
     if (email && !EMAIL.test(email)) throw new ContractError(400, 'The artist email is not valid.');
     if (b.id) {
-      const c = await DB.prepare('SELECT status FROM contracts WHERE id = ?').bind(String(b.id)).first();
+      const c = await DB.prepare('SELECT status, kind, title FROM contracts WHERE id = ?').bind(String(b.id)).first();
       if (!c) throw new ContractError(404, 'That contract no longer exists.');
+      if (c.kind === 'template' && !s.owner && title !== c.title) throw new ContractError(403, 'Only owners can change the name of a template.');
       if (c.status === 'signed') {   // firmado: solo las notas internas y a qué release pertenece
         await DB.prepare('UPDATE contracts SET notes = ?, updated_at = ? WHERE id = ?').bind(clean(b.notes, 2000), now(), String(b.id)).run();
         if ('release_cat' in b) await DB.prepare('UPDATE contracts SET release_cat = ?, release_name = ? WHERE id = ?').bind(clean(b.release_cat, 40) || null, clean(b.release_name, 160) || null, String(b.id)).run();

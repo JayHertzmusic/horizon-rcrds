@@ -3986,7 +3986,7 @@
         <button type="button" class="back" data-ct="back">← ${tpl ? 'Templates' : 'Contracts'}</button>
         <div class="head"><div><p class="eyebrow">${tpl ? 'Template' : 'Contract'}</p><h1>${esc(ctShow(c))}</h1></div>${tpl ? (ed && c.pdf && c.doc_url ? '<button type="button" class="btn primary" data-ct="use">Create contract from this template</button>' : '') : `<span class="tag big ${st[1]}">${st[0]}</span>`}</div>
         ${tpl || isDraft(c) ? '' : ctSteps(c)}
-        ${!signed && ed ? `
+        ${!signed && ed && (!tpl || isOwnerNow()) ? `
           <div class="row2 wide"><div class="field"><label for="c-title">${tpl ? 'Template name' : 'Title'}</label><input id="c-title" name="title" value="${esc(c.title)}" maxlength="160" autocomplete="off"></div>
             ${tpl ? '' : catF}</div>
           ` : ''}

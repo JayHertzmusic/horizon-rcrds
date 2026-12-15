@@ -3664,12 +3664,13 @@
           <legend>Artist ${x + 1}</legend>
           ${picker(x + 1)}${who(x + 1)}${grid(mine(x + 1).map(([f, i]) => fieldHtml(f, i, x + 1)))}
         </fieldset>`).join('')}
-        ${t.signers.length === 1 ? '<div class="copy-btns"><button type="button" class="btn ghost sm" data-ct="copy-del">Remove last</button></div>' : ''}
+        ${copies && (n < 8 || n > tplArtists(t)) ? `<div class="copy-btns">${n < 8 ? '<button type="button" class="btn ghost sm" data-ct="copy-add">+ Add artist</button>' : ''}${n > tplArtists(t) ? '<button type="button" class="btn ghost sm" data-ct="copy-del">Remove last</button>' : ''}</div>` : ''}
         ${fields ? '<p class="info">Everything goes into the contract in every place it appears. Every detail is needed.</p>' : ''}${end}
       </form>`;
   }
-  /* Un contrato, una copia por artista (p. ej. «3 Artists»): mismos datos, cada uno firma la suya */
-  const copiesOf = () => ctOpen?.copies || Number((String(ctOpen?.tpl?.title || '').match(/(\d+)\s*artists/i) || [])[1]) || 1;
+  /* Un contrato, una copia por artista (p. ej. «4+ Artists»: 4 o más): mismos datos, cada uno firma la suya */
+  const tplArtists = t => Number((String(t?.title || '').match(/(\d+)\+?\s*artists/i) || [])[1]) || 1;
+  const copiesOf = () => ctOpen?.copies || tplArtists(ctOpen?.tpl);
   const today = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`; };
   /* Release Form → datos del contrato (nombres artísticos, nombres reales, email, país, track) */
   const RF_KEYS = { artist: /^artist name/i, legal: /^legal full name/i, email: /^contact email/i, country: /^country/i, track: /^track title/i, age: /^(age\b|date of birth|birth)/i, address: /address/i, city: /^city/i };
@@ -4304,7 +4305,7 @@
     if (a === 'back') { ctOpen = null; render(); loadContracts(); }
     else if (a === 'new') { ctOpen = { mode: 'new' }; render(); }
     else if (a === 'new-tpl') { ctOpen = { mode: 'new-tpl' }; render(); $('#tp-title')?.focus(); }
-    else if (a === 'copy-add' || a === 'copy-del') { const keep = ctFormValues(); ctOpen.copies = Math.max(1, Math.min(8, copiesOf() + (a === 'copy-add' ? 1 : -1))); render(); ctFormRestore(keep); }
+    else if (a === 'copy-add' || a === 'copy-del') { const keep = ctFormValues(); ctOpen.copies = Math.max(tplArtists(ctOpen.tpl), Math.min(8, copiesOf() + (a === 'copy-add' ? 1 : -1))); render(); ctFormRestore(keep); }
     else if (a === 'tab-contracts' || a === 'tab-templates' || a === 'tab-signed' || a === 'tab-activity') { ctTab = a.slice(4); if (a === 'tab-activity') ctAct = null; render(); }
     else if (a === 'act-open') openContract(t.dataset.id);
     else if (a === 'step') {
@@ -4449,9 +4450,9 @@
           } catch (err) { if (!$('#ed-error:not([hidden])')) fail(err.message); btn.disabled = false; stage('Send draft'); }
           return;
         }
-        const title = f.elements.title.value.trim();
-        if (!title || /—\s*$/.test(title)) return fail('Complete the contract title.');
         const n = artistsOf(tpl), copiesMode = isCopies(tpl);
+        const title = f.elements.title.value.trim().replace(/\d+\+(?=\s*artists)/i, n);   // «4+ Artists» → los que son («5 Artists»)
+        if (!title || /—\s*$/.test(title)) return fail('Complete the contract title.');
         const people = Array.from({ length: n }, (_, i) => ({ name: (f.elements['cn' + i]?.value || '').trim(), email: (f.elements['em' + i]?.value || '').trim() }));
         const valuesFor = k => {
           const v = {};

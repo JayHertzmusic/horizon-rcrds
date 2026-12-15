@@ -90,8 +90,33 @@ const LX = {
 };
 // letra sin tabla (acentos, otros alfabetos…): la de su letra base, o una ancha
 const glyphW = (ch, bold) => { const t = bold ? LX.b : LX.r; return t[ch] ?? t[ch.normalize('NFD')[0]] ?? (/\p{Lu}/u.test(ch) ? .8 : .7); };
+// Firmas en filas (como el contrato de 3 artistas): una tabla sin bordes por fila, con la raya sobre «Signed By Artist N».
+// Las filas de 2 van centradas, con el mismo ancho de raya. De abajo arriba: todas se insertan en el mismo punto.
+const SIGN_ROW = 72;
+function signTables(requests, rows, start, end, tabId, pageW, ls = {}) {
+  const pt = magnitude => ({ magnitude, unit: 'PT' }), third = pageW / 3, at = { index: start + 1, tabId };
+  const none = { width: pt(0), dashStyle: 'SOLID', color: { color: { rgbColor: { red: 1, green: 1, blue: 1 } } } };
+  requests.push({ deleteContentRange: { range: { startIndex: start, endIndex: end, tabId } } });
+  for (const row of [...rows].reverse()) {
+    const widths = row.length === 3 ? [third, third, third] : row.length === 2 ? [third / 2, third, third, third / 2] : [third, third, third], off = row.length === 3 ? 0 : 1;
+    requests.push({ insertTable: { rows: 1, columns: widths.length, location: { index: start, tabId } } },
+      { updateTableCellStyle: { tableRange: { tableCellLocation: { tableStartLocation: at, rowIndex: 0, columnIndex: 0 }, rowSpan: 1, columnSpan: widths.length },
+        tableCellStyle: { borderTop: none, borderBottom: none, borderLeft: none, borderRight: none, contentAlignment: 'BOTTOM', paddingLeft: pt(12), paddingRight: pt(12), paddingTop: pt(0), paddingBottom: pt(0) },
+        fields: 'borderTop,borderBottom,borderLeft,borderRight,contentAlignment,paddingLeft,paddingRight,paddingTop,paddingBottom' } },
+      { updateTableRowStyle: { tableStartLocation: at, rowIndices: [0], tableRowStyle: { minRowHeight: pt(SIGN_ROW) }, fields: 'minRowHeight' } },
+      ...widths.map((w, c) => ({ updateTableColumnProperties: { tableStartLocation: at, columnIndices: [c], tableColumnProperties: { widthType: 'FIXED_WIDTH', width: pt(Math.round(w * 100) / 100) }, fields: 'widthType,width' } })));
+    for (let k = row.length - 1; k >= 0; k--) {
+      const startIndex = start + 4 + 2 * (k + off), range = { startIndex, endIndex: startIndex + row[k].length, tabId };
+      const style = { bold: false, italic: false, underline: false }; for (const x of ['weightedFontFamily', 'fontSize']) if (ls[x]) style[x] = ls[x];
+      requests.push({ insertText: { location: { index: startIndex, tabId }, text: row[k] } },
+        { updateTextStyle: { range, textStyle: style, fields: Object.keys(style).join(',') } },
+        { updateParagraphStyle: { range, paragraphStyle: { alignment: 'CENTER', indentStart: pt(0), indentFirstLine: pt(0), indentEnd: pt(0), spaceAbove: pt(0), spaceBelow: pt(0), lineSpacing: 100,
+          borderTop: { color: { color: { rgbColor: {} } }, width: pt(1), padding: pt(3), dashStyle: 'SOLID' } }, fields: 'alignment,indentStart,indentFirstLine,indentEnd,spaceAbove,spaceBelow,lineSpacing,borderTop' } });
+    }
+  }
+}
 // flow: los datos son párrafos enteros (Remix Authorization): fluyen como texto normal, sin encoger la letra
-export async function docFromTemplate(env, docUrl, values, title, { flow = false } = {}) {
+export async function docFromTemplate(env, docUrl, values, title, { flow = false, lead = 0 } = {}) {
   const tok = await horizonToken(env);
   const d = docParts(docUrl);
   if (!d) throw new Error('The template’s Google Doc link is not valid.');
@@ -118,13 +143,23 @@ export async function docFromTemplate(env, docUrl, values, title, { flow = false
   const requests = [];
   // títulos («6. ECONOMIC TERMS»): nunca solos al final de una página (van antes que los datos: usan las posiciones de la plantilla)
   if (flow) for (const m of text.matchAll(/^\d+\. [A-Z][A-Z ]+\n\s*?\n/gm)) requests.push({ updateParagraphStyle: { range: { startIndex: idx[m.index], endIndex: idx[m.index + m[0].length - 1] + 1, tabId: tab }, paragraphStyle: { keepWithNext: true }, fields: 'keepWithNext' } });
-  // la hoja de firmas empieza siempre en página nueva
-  const ra = flow ? text.search(/^Read and agreed[ \t]*$/m) : -1;
-  if (ra >= 0) requests.push({ updateParagraphStyle: { range: { startIndex: idx[ra], endIndex: idx[ra + 14] + 1, tabId: tab }, paragraphStyle: { pageBreakBefore: true }, fields: 'pageBreakBefore' } });
+  // la hoja de firmas empieza en página nueva y baja «lead» puntos para acabar al pie, como en los demás contratos
+  // (lo que haya en la plantilla entre la última cláusula y «Read and agreed» se cambia por un solo párrafo vacío)
+  let ra = flow ? text.search(/^[ \t]*Read and agreed[ \t]*$/m) : -1;
+  const signSheet = () => {
+    const from = idx[text.indexOf('\n', text.slice(0, ra).trimEnd().length)] + 1, to = idx[ra];
+    if (to > from) requests.push({ deleteContentRange: { range: { startIndex: from, endIndex: to, tabId: tab } } });
+    if (lead > 0) requests.push({ insertText: { location: { index: from, tabId: tab }, text: '\n' } });   // (hoja llena: sin párrafo vacío arriba)
+    requests.push({ updateParagraphStyle: { range: { startIndex: from, endIndex: from + 1, tabId: tab }, paragraphStyle: { pageBreakBefore: true }, fields: 'pageBreakBefore' } });
+    if (lead > 0) requests.push({ updateParagraphStyle: { range: { startIndex: from + 1, endIndex: from + 2, tabId: tab }, paragraphStyle: { pageBreakBefore: false, spaceAbove: { magnitude: lead, unit: 'PT' } }, fields: 'pageBreakBefore,spaceAbove' } });
+    ra = -1;
+  };
   for (const b of findBlanks(text).reverse()) {
+    if (ra >= 0 && b.start < ra) signSheet();   // (de abajo arriba: las posiciones de encima no cambian)
     // cláusula 1.2 («Artista, also known as Nombre legal»): con varias copias lleva a todos los artistas; si no, el del contrato
     const v = valueOf(b.name);
     if (!v) continue;   // (solo los del sello)
+    if (Array.isArray(v)) { signTables(requests, v, idx[b.start], idx[b.end - 1] + 1, tab, pageW, sty[text.indexOf('igned By HORIZON')]); continue; }
     const line = /^(_+|X{3,}|XX\.XX\.XXXX)$/.test(String(b.value).trim());
     const extra = 0;   // (los espacios de la plantilla se respetan: mueven el dato a su columna)
     const startIndex = idx[b.start - extra], endIndex = idx[b.end - 1] + 1;
@@ -139,11 +174,7 @@ export async function docFromTemplate(env, docUrl, values, title, { flow = false
       for (const f of ['weightedFontFamily', 'fontSize', 'foregroundColor']) if (ls[f]) style[f] = ls[f];
       requests.push({ updateTextStyle: { range: { startIndex: startIndex + pre.length, endIndex: startIndex + pre.length + v.length, tabId: tab }, textStyle: style, fields: fields.join(',') } });
     }
-    if (flow) {
-      // cada raya de firma va siempre en la misma página que su nombre (y alineada con la primera)
-      if (b.name === 'Other signatures') requests.push({ updateParagraphStyle: { range: { startIndex, endIndex: startIndex + v.length, tabId: tab }, paragraphStyle: { keepWithNext: true, keepLinesTogether: true, indentStart: { magnitude: 10.5, unit: 'PT' }, indentFirstLine: { magnitude: 10.5, unit: 'PT' } }, fields: 'keepWithNext,keepLinesTogether,indentStart,indentFirstLine' } });
-      continue;
-    }
+    if (flow) continue;
     // dato largo (p. ej. una dirección): se reduce SOLO la letra de ese dato lo justo para que su línea siga siendo una
     // (si saltara a otra, bajaría todo el texto y las firmas se irían a otra página). Mínimo 5 pt. Vale para cualquier hueco
     // (rayas «____», {{dato}} o datos de otro contrato). Se mide con los anchos reales de la letra de las plantillas (Lexend,

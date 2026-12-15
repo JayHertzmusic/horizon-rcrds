@@ -95,11 +95,16 @@ export const remixNeeds = r => (r?.rights || []).filter(x => !x.file);
 
 const line = p => `${p.name} – Legal name: ${p.legal}${p.minor ? ` (a minor, represented by their legal guardian ${p.guardian}, ${p.guardian_email})` : ''}. Email: ${p.email}. Address: ${p.address}, ${p.city}.`;
 const short = (s, n) => s.length > n ? s.slice(0, n - 1).trim() + '…' : s;
-const spot = (i, p, role) => `Signed By Artist ${i} (${short(p.name, 26)}${role})`;
+// hoja de firmas: artistas en filas de 2 o 3 (2 → 2 · 4 → 2+2 · 5 → 3+2 · 7 → 3+2+2 · 8 → 3+3+2) y HORIZON centrado debajo
+export const signRows = n => { const r = []; while (n > 0) { const k = n === 2 || n === 4 ? 2 : 3; r.push(k); n -= k; } return r; };
+// cuánto baja el bloque (pt) para acabar al pie de la página, como en los demás contratos
+export const signLead = r => Math.max(0, SIGN_ROOM - signRows(r.originals.length + 1).length * SIGN_STEP);
+const SIGN_ROOM = 480, SIGN_STEP = 84;
+const spot = (i, p, last) => `Signed By Artist ${i} (${last ? 'Remixer' : short(p.name, 19)})`;
 /* Lo que va en cada hueco {{…}} del Google Doc. Solo información legal. */
 export function remixValues(r) {
   const many = r.originals.length > 1, list = k => r.rights.filter(x => x.side === k).map(x => `${x.name} (${x.role})`).join('; ');
-  const people = [...r.originals, r.remixer], last = people.length - 1;
+  const people = [...r.originals, r.remixer];
   return {
     'Header title': `${r.originals.map(p => p.name).join(', ')} - ${r.remix_title}`.toUpperCase(),
     Date: r.date, Track: r.track, 'Remix title': r.remix_title, 'Original agreement date': r.original_date,
@@ -114,9 +119,7 @@ export function remixValues(r) {
     'Revenue split': [`${pct(r.split.label)} to the Label (HORIZON RCRDS).`,
       ...r.originals.map((p, i) => `${pct(r.split.originals[i])} to the Original Artist ${p.name} (${p.legal}).`),
       `${pct(r.split.remixer)} to the Remixer ${r.remixer.name} (${r.remixer.legal}).`].join('\n'),
-    'Signature 1': spot(1, people[0], ''),
-    // una raya para cada uno de los demás con sitio encima para la firma (el panel la coloca sobre «Signed By Artist N»)
-    'Other signatures': people.slice(1).map((p, i) => `${'\n'.repeat(people.length > 5 ? 7 : 9)}${'_'.repeat(50)}\n${spot(i + 2, p, i + 1 === last ? ', Remixer' : '')}`).join('\n').replace(/^\n/, ''),
+    Signatures: (() => { let i = 0; return signRows(people.length).map(k => people.slice(i, i + k).map(p => spot(++i, p, i === people.length))); })(),
   };
 }
 

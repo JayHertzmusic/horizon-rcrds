@@ -13,7 +13,7 @@
 import { inviteMail, doneMail, mailName } from './contract-mail.js';
 import { horizonToken, docFromTemplate, saveToDrive, docValues, shrinkValues } from './gdocs.js';
 import { notifyLater, contractMessage } from './push.js';
-import { isRemixTpl, remixInput, remixSigners, remixVars, remixValues, remixNeeds, remixOut, metaInput, permitType } from './remix.js';
+import { isRemixTpl, remixInput, remixSigners, remixVars, remixValues, remixNeeds, remixOut, metaInput, permitType, signLead } from './remix.js';
 
 export class ContractError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const parse = s => { try { return JSON.parse(s); } catch { return null; } };
@@ -293,7 +293,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
       const old = was ? parse(was.remix) : null, r = remixDo(() => { const x = remixInput(b.remix, { owner: s.owner, old }); x.meta = metaInput(b.meta, x.meta); return x; });
       const artist = r.originals.map(p => p.name).join(' & ').slice(0, 160), title = `Remix Authorization — ${artist} — ${r.remix_title}`.slice(0, 160), people = remixSigners(r);
       let docUrl;
-      try { docUrl = await docFromTemplate(env, tpl.doc_url, remixValues(r), title, { flow: true }); } catch (e) { throw new ContractError(502, e.message); }
+      try { docUrl = await docFromTemplate(env, tpl.doc_url, remixValues(r), title, { flow: true, lead: signLead(r) }); } catch (e) { throw new ContractError(502, e.message); }
       const id = was?.id || 'c_' + crypto.randomUUID().slice(0, 10), json = JSON.stringify(r), vars = JSON.stringify(remixVars(r)), cat = clean(b.release_cat, 40) || null;
       await DB.batch([
         ...(was ? [DB.prepare("UPDATE contracts SET title = ?, artist = ?, email = ?, vars = ?, release_cat = ?, release_name = ?, doc_url = ?, remix = ?, pdf = NULL, pdf_hash = NULL, pdf_pages = NULL, pdf_size = NULL, pdf_state = 'making', updated_at = ? WHERE id = ?")

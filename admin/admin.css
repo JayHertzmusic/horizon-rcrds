@@ -2579,3 +2579,4 @@ html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-selec
   .row.ct.can-sort .row-btns { grid-column: 3; grid-row: 1; }
 }
 @media (max-width: 640px) { .row.ct.can-sort { grid-template-areas: none; } .row.ct.can-sort .grip { width: 38px; } }
+.row.ct .meta b { white-space: normal; overflow-wrap: anywhere; }   /* «Artistas – Track» entero: si no cabe, baja a otra línea */

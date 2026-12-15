@@ -3465,6 +3465,22 @@
     const who = [String(c.artist || '').split(/\s*(?:,|&|\band\b)\s*/i).map(x => x.trim()).filter(Boolean).join(' & '), String(c.release_name || c.vars?.Track || '').trim()].filter(Boolean).join(' - ');
     return `HORIZON RCRDS ${kind}${who ? ' | ' + who : ''}`;
   };
+  // nombre que se ve en el panel: «Artista 1, Artista 2 & Artista 3 – Track» (el título guardado, los PDF y los archivos no cambian)
+  const joinArtists = l => l.length > 1 ? `${l.slice(0, -1).join(', ')} & ${l[l.length - 1]}` : l[0] || '';
+  const ctShow = c => {
+    if (isTpl(c)) return c.title;
+    const norm = x => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), artist = String(c.artist || '').trim();
+    // los nombres tal cual se pusieron (uno puede llevar «&» dentro); si no cuadran con el artista, se separa el texto
+    const lists = [(c.signers || []).map(x => x.label), String(c.vars?.['Artists clause name'] || '').split(', ')].map(l => l.map(x => String(x || '').trim()).filter(Boolean));
+    const who = joinArtists(lists.find(l => l.length && norm(l.join('')) === norm(artist)) || artist.split(/\s*,\s*|\s+&\s+/).filter(Boolean));
+    const rest = String(c.title || '').split(/\s+[—–|-]\s+/).map(x => x.trim()).filter(x => x && norm(x) !== norm(artist)
+      && !/^(horizon rcrds\s+)?((official\s+)?(release|remix|draft)\s+(contract|authorization)|contract(\s+draft)?|draft|trio|duo|\d+\+?\s*artists?|hrz\s*#?\s*\d+)$/i.test(x));
+    const track = String(c.release_name || c.vars?.Track || c.vars?.track || c.vars?.['Remix title'] || '').trim() || rest.join(' – ');
+    return [who, track].filter(Boolean).join(' – ') || c.title;
+  };
+  // un contrato por artista (4+): el nombre es el mismo en todos, así que debajo se dice de quién es
+  const ctWhose = c => c.signers.length === 1 && norm1(c.artist) !== norm1(c.signers[0].label) && String(c.artist || '').split(/\s*,\s*|\s+&\s+/).some(x => norm1(x) === norm1(c.signers[0].label)) ? `Signs: ${c.signers[0].label}` : '';
+  const norm1 = x => String(x || '').trim().toLowerCase();
   const pdfName = (c, extra = '') => `${ctName(c).replace(/\|/g, 'ǀ').replace(/[\\/:*?"<>]+/g, '')}${extra}.pdf`;
   // contratos con firmas nuevas (número rojo en «Contracts» hasta que abres ese contrato)
   const ctLast = c => Math.max(0, ...c.signers.map(x => x.signed_at || 0));
@@ -3487,7 +3503,7 @@
       const changed = !ctData || JSON.stringify(r.order || {}) !== JSON.stringify(ctData.order || {}) || r.contracts.length !== ctData.contracts.length || r.contracts.some(c => !before.get(c.id) || sig(before.get(c.id)) !== sig(c));
       if (ctData) for (const c of r.contracts) {
         const o = before.get(c.id);
-        if (o) for (const x of c.signers) if (x.signed_at && !o.signers.find(y => y.id === x.id)?.signed_at) liveNotify({ kind: 'sign', title: `${x.name || x.label} signed`, sub: c.title, color: '#22c55e', go: 'contracts' });
+        if (o) for (const x of c.signers) if (x.signed_at && !o.signers.find(y => y.id === x.id)?.signed_at) liveNotify({ kind: 'sign', title: `${x.name || x.label} signed`, sub: ctShow(c), color: '#22c55e', go: 'contracts' });
       }
       if (!changed) { autoDrive(); return; }
       ctData = r; paintBadge(); autoDrive();
@@ -3516,8 +3532,8 @@
       : c.sent_at ? `Signed ${c.signers.filter(x => x.signed).length} of ${c.signers.length}` : 'Ready to send';
     const row = (c, i, rows) => `
         <li class="row ct${fresh.has(c.id) ? ' is-new' : ''}${anySort ? ' can-sort' : ''}" data-ctid="${esc(c.id)}">
-          ${sortable(rows) ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(c.title)}" title="Drag to reorder">${GRIP_SVG}</button>` : anySort ? '<span class="grip-gap"></span>' : ''}
-          <span class="meta"><b>${esc(c.title)}</b><span>${isTpl(c) ? `${c.signers.length} signer${c.signers.length > 1 ? 's' : ''}` : [c.release_cat, [c.artist, c.release_name || c.vars?.Track || c.vars?.track].filter(Boolean).join(' — ')].filter(Boolean).map(esc).join(' · ')}</span></span>
+          ${sortable(rows) ? `<button type="button" class="grip" aria-label="Drag to reorder ${esc(ctShow(c))}" title="Drag to reorder">${GRIP_SVG}</button>` : anySort ? '<span class="grip-gap"></span>' : ''}
+          <span class="meta"><b>${esc(ctShow(c))}</b><span>${isTpl(c) ? `${c.signers.length} signer${c.signers.length > 1 ? 's' : ''}` : [c.release_cat, ctWhose(c)].filter(Boolean).map(esc).join(' · ')}</span></span>
           ${isTpl(c) ? '<span class="tag off">Template</span>' : isDraft(c) ? '<span class="tag off">Draft</span>' : `<span class="tag ${CT_STATUS[c.status]?.[1] || ''}">${CT_STATUS[c.status]?.[0] || c.status}</span>`}
           <span class="muted sm-txt">${fresh.has(c.id) ? '<b class="ct-new">New signature</b> · ' : ''}${state(c)}</span>
           <span class="row-btns">${isTpl(c) && ed && c.pdf && (c.doc_url || isDraftTpl(c)) ? '<button type="button" class="btn primary sm" data-ct="use">Use</button>' : ''}${c.drive_url ? `<a class="btn ghost sm" href="${esc(c.drive_url)}" target="_blank" rel="noopener">Drive ↗</a>` : ''}<button type="button" class="btn ghost sm" data-ct="open">Open</button></span>
@@ -3766,7 +3782,7 @@
     return `
       <form id="ct-ed" class="editor ct-ed" novalidate>
         <button type="button" class="back" data-ct="back">← ${tpl ? 'Templates' : 'Contracts'}</button>
-        <div class="head"><div><p class="eyebrow">${tpl ? 'Template' : 'Contract'}</p><h1>${esc(c.title)}</h1></div>${tpl ? (ed && c.pdf && c.doc_url ? '<button type="button" class="btn primary" data-ct="use">Create contract from this template</button>' : '') : `<span class="tag big ${st[1]}">${st[0]}</span>`}</div>
+        <div class="head"><div><p class="eyebrow">${tpl ? 'Template' : 'Contract'}</p><h1>${esc(ctShow(c))}</h1></div>${tpl ? (ed && c.pdf && c.doc_url ? '<button type="button" class="btn primary" data-ct="use">Create contract from this template</button>' : '') : `<span class="tag big ${st[1]}">${st[0]}</span>`}</div>
         ${tpl || isDraft(c) ? '' : ctSteps(c)}
         ${!signed && ed ? `
           <div class="row2 wide"><div class="field"><label for="c-title">${tpl ? 'Template name' : 'Title'}</label><input id="c-title" name="title" value="${esc(c.title)}" maxlength="160" autocomplete="off"></div>
@@ -3816,7 +3832,7 @@
   function ctActivityAll() {
     if (!ctAct) { api('GET', '/api/contracts/activity').then(r => { ctAct = r.events; if (view === 'contracts' && !ctOpen && ctTab === 'activity') render(); }).catch(e => toast(e.message)); return '<p class="info">Loading…</p>'; }
     if (!ctAct.length) return '<ol class="list"><li class="empty">Nothing yet. When an artist opens their link, reads, signs or downloads a contract, it shows here.</li></ol>';
-    return `<div class="ct-log ct-log-all"><ol>${ctAct.map(e => `<li><time>${esc(fmtDate(e.at))}</time><b>${esc(e.label || e.email || 'Artist')}</b><span>${esc(evWhat(e.event))} · ${e.title ? `<button type="button" class="link" data-ct="act-open" data-id="${esc(e.contract_id)}">${esc(ctName(e))}</button>` : '<span class="muted">Deleted contract</span>'}</span></li>`).join('')}</ol></div>`;
+    return `<div class="ct-log ct-log-all"><ol>${ctAct.map(e => `<li><time>${esc(fmtDate(e.at))}</time><b>${esc(e.label || e.email || 'Artist')}</b><span>${esc(evWhat(e.event))} · ${e.title ? `<button type="button" class="link" data-ct="act-open" data-id="${esc(e.contract_id)}">${esc(ctShow(e))}</button>` : '<span class="muted">Deleted contract</span>'}</span></li>`).join('')}</ol></div>`;
   }
   // lo que hace cada artista con su enlace (abrir, leer, firmar, descargar)
   function ctActivity(evs, c) {
@@ -3893,7 +3909,7 @@
           const r = await api('POST', `/api/contracts/${encodeURIComponent(c.id)}/drive-save`, { auto: true });
           if (r.waiting) { autoDriveWait.set(c.id, Date.now() + 120e3); continue; }   // aún sin fecha en el calendario
           c.drive_url = r.drive_url;
-          if (!r.already) toast(`Saved in Drive: ${c.title}`);
+          if (!r.already) toast(`Saved in Drive: ${ctShow(c)}`);
           if (view === 'contracts' && (!ctOpen || ctOpen.id === c.id)) { if (ctOpen) ctRefresh(); else render(); }
         } catch (e) { if (e.status === 409) autoDriveWait.set(c.id, Date.now() + 30e3); else autoDriveFailed.add(c.id); console.warn('Drive', c.id, e.message); }
       }
@@ -3922,7 +3938,7 @@
     document.body.insertAdjacentHTML('beforeend', `
       <div class="doc-ov" id="doc-ov" role="dialog" aria-modal="true" aria-label="Google Doc">
         <div class="doc-ov-bar">
-          <b>${esc(c.title)}</b>
+          <b>${esc(ctShow(c))}</b>
           <span class="docbox-btns">
             <a class="btn ghost sm" href="${esc(docEditUrl(c.doc_url))}" target="_blank" rel="noopener">Open in a new window ↗</a>
             ${ed ? '<button type="button" class="btn primary sm" data-doc="done">Done · update PDF</button>' : ''}
@@ -4023,7 +4039,9 @@
     return [...map.values()];
   }
   const docParts = u => { const m = String(u).match(/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([\w-]{20,})/), t = String(u).match(/[?&#]tab=(t\.[\w]+)/); return m ? { id: m[1], tab: t ? t[1] : '' } : null; };
+  // quién firma, dónde y sus enlaces: solo owners (el equipo crea, revisa y envía; las firmas se colocan solas)
   function signersBlock(c, ed) {
+    if (!isOwnerNow()) return '';
     const act = ctOpen.placing ?? -1, tpl = isTpl(c);
     return `
       <div class="signers${act >= 0 ? ' is-placing' : ''}">
@@ -4101,9 +4119,9 @@
         if (await ctFit(c, ctOpen.bytes)) return;
         if (ctOpen?.contract !== c || !box.isConnected) return;
       }
-      ctOpen.view = await HZPDF.render(box, ctOpen.bytes, { marks: ctMarks(), maxWidth: 820, onPage: ed ? (page, x, y) => placeBox(page, x, y) : null });
+      ctOpen.view = await HZPDF.render(box, ctOpen.bytes, { marks: ctMarks(), maxWidth: 820, onPage: ed && isOwnerNow() ? (page, x, y) => placeBox(page, x, y) : null });
       if (ctCanEdit() && c.status === 'signed' && !c.signed_pdf) ensureSigned(c, ctOpen.bytes).catch(() => { /* se reintenta la próxima vez */ });
-      if (ed && !c.signers.some(x => x.signed)) { autoPlaceFor = null; autoPlace(c).catch(() => { /* se colocan a mano */ }); }
+      if (ed && !c.signers.some(x => x.signed)) { autoPlaceFor = null; autoPlace(c).catch(() => { /* se colocan a mano */ }).then(() => ctTeamNote(c)); }
       if (isTpl(c) && !ctOpen.fields) { ctOpen.fields = await pdfFields(ctOpen.bytes); const el = $('.tpl-fields'); if (el) el.innerHTML = tplFieldsHtml(ctOpen.fields); }
     } catch (e) { box.innerHTML = `<p class="login-error">${esc(e.message)}</p>`; }
   }
@@ -4218,6 +4236,13 @@
     }
     return null;
   }
+  // el equipo no ve «Who signs»: si algo de ahí impide enviar, se dice arriba
+  function ctTeamNote(c) {
+    const el = $('.ct-steps-note');
+    if (isOwnerNow() || !el || ctOpen?.contract !== c || isTpl(c) || isDraft(c) || c.status === 'void') return;
+    const left = c.signers.filter(x => !x.signed), miss = left.some(x => !x.box) ? 'place the signature' : left.some(x => !x.email) ? 'add the artist’s email' : '';
+    if (miss) el.textContent = `An owner has to ${miss} before this contract can be sent.`;
+  }
   async function autoPlace(c) {
     const spots = await signSpots(ctOpen.bytes);
     if (!spots.length) return;
@@ -4225,6 +4250,7 @@
     for (const [i, sg] of c.signers.entries()) {
       const sp = spots.find(x => x.n === i + 1) || (i === 0 ? spots.find(x => x.n === 1) : null) || free.shift();
       if (!sp || sg.signed || sg.box?.manual) continue;
+      if (!isOwnerNow() && sg.box?.auto && sg.box.auto === (c.pdf_hash || '').slice(0, 12)) continue;   // ya colocada en este PDF
       const b = sp.box, old = sg.box;
       if (old && Math.abs(old.page - b.page) + Math.abs(old.x - b.x) + Math.abs(old.y - b.y) + Math.abs(old.w - b.w) < 0.005) continue;
       await api('POST', `/api/contracts/${encodeURIComponent(c.id)}/box`, { signer: sg.id, box: b });
@@ -4233,7 +4259,7 @@
     if (!done.length || ctOpen?.contract !== c) return;
     ctOpen.placing = null;
     ctSoftUpdate();
-    toast(`Signature placed above “Signed By Artist” (${done.join(', ')}). Use Place signature to move it.`);
+    toast(`Signature placed above “Signed By Artist” (${done.join(', ')}).${isOwnerNow() ? ' Use Place signature to move it.' : ''}`);
   }
   // actualiza la lista de firmantes, los botones y los recuadros sin volver a pintar la página
   function ctSoftUpdate() {
@@ -4313,8 +4339,8 @@
       const n = Number(t.dataset.step), signed = c.status === 'signed';
       const go = el => { if (!el) return; el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400); };
       if (n === 1) { go($('.ct-data') || $('#c-title')?.closest('.row2')); $('#c-title')?.focus({ preventScroll: true }); }
-      else if (n === 2) go($('.signers'));
-      else if (n === 3) { if (signed) { ctOpen = null; ctTab = 'signed'; render(); loadContracts(); } else go($('.signers')); }
+      else if (n === 2) go($('.signers') || $('[data-ct=send]') || $('.ct-log'));
+      else if (n === 3) { if (signed) { ctOpen = null; ctTab = 'signed'; render(); loadContracts(); } else go($('.signers') || $('.ct-log')); }
       else if (c.drive_url) window.open(c.drive_url, '_blank', 'noopener');
       else if (signed) go($('[data-ct="drive-one"]'));
       else toast('It can be saved in Drive when everyone has signed.');
@@ -4362,8 +4388,8 @@
       // guarda antes los emails escritos y luego envía a cada firmante su enlace por correo
       const f = $('#ct-ed'), signers = $$('.signer', f).map(el => ({ id: el.dataset.sg, label: el.querySelector('.sg-label')?.value, email: el.querySelector('.sg-email')?.value })).filter(x => x.label !== undefined);
       try {
-        if (signers.length) await ctAction(() => api('POST', '/api/contracts', { id: c.id, title: f.elements.title?.value ?? c.title, artist: f.elements.artist?.value ?? c.artist, email: signers[0]?.email ?? c.email, notes: f.elements.notes.value, signers }));
-        if (!await confirmBox(isDraft(c) ? `Send this draft to ${signers[0]?.email || c.signers[0]?.email || 'the artist'}? They can only read it online.` : `Send “${c.title}” to sign? ${c.signers.length > 1 ? 'Each signer gets' : 'The artist gets'} an email with a private link.`, 'Send')) return;
+        if (signers.length || !isOwnerNow()) await ctAction(() => api('POST', '/api/contracts', { id: c.id, title: f.elements.title?.value ?? c.title, artist: f.elements.artist?.value ?? c.artist, email: signers[0]?.email ?? c.email, notes: f.elements.notes.value, signers }));
+        if (!await confirmBox(isDraft(c) ? `Send this draft to ${signers[0]?.email || c.signers[0]?.email || 'the artist'}? They can only read it online.` : `Send “${ctShow(c)}” to sign? ${c.signers.length > 1 ? 'Each signer gets' : 'The artist gets'} an email with a private link.`, 'Send')) return;
         const r = await ctAction(() => api('POST', `/api/contracts/${encodeURIComponent(c.id)}/send`));
         toast(r?.ok ? `Sent: ${r.sent} email${r.sent === 1 ? '' : 's'}` : r?.error || 'The email could not be sent');
         if (r?.ok) { ctOpen = null; ctTab = 'contracts'; ctData = null; render(); loadContracts(); } else ctRefresh();
@@ -4373,7 +4399,7 @@
       if (a === 'void' && !await confirmBox('Cancel this contract? The signing links will stop working (you can reactivate it).', 'Cancel contract')) return;
       try { await ctAction(() => api('POST', `/api/contracts/${encodeURIComponent(c.id)}/${a}`), a === 'void' ? 'Contract cancelled' : 'Contract reactivated'); ctRefresh(); } catch { /* aviso ya mostrado */ }
     } else if (a === 'del') {
-      if (!await confirmBox(`Delete “${c.title}”${c.status === 'signed' ? ' (SIGNED)' : ''}? Its PDF is deleted too. This can’t be undone.`, 'Delete')) return;
+      if (!await confirmBox(`Delete “${ctShow(c)}”${c.status === 'signed' ? ' (SIGNED)' : ''}? Its PDF is deleted too. This can’t be undone.`, 'Delete')) return;
       try { await ctAction(() => api('DELETE', `/api/contracts/${encodeURIComponent(c.id)}`), 'Contract deleted'); ctOpen = null; ctData = null; render(); } catch { /* aviso ya mostrado */ }
     } else if (a === 'dl-orig') { if (!ctOpen.bytes) { toast('The PDF is still loading. Try again in a moment.'); return; } HZPDF.download(ctOpen.bytes, pdfName(c, ' (not signed)')); }
     else if (a === 'dl-file') { try { const r = await authFetch(`/api/contracts/${encodeURIComponent(c.id)}/file`); HZPDF.download(new Uint8Array(await r.arrayBuffer()), pdfName(c, ' (signed on paper)')); } catch (err) { toast(err.message); } }
@@ -4424,6 +4450,7 @@
       if (f.id === 'ct-new') {
         const file = f.elements.file.files[0];
         if (!file) return fail('Choose the contract PDF.');
+        if (!isOwnerNow() && !f.elements.email.value.trim()) return fail('Write the artist email.');
         const r = await ctAction(() => api('POST', '/api/contracts', { title: f.elements.title.value, artist: f.elements.artist.value, email: f.elements.email.value }));
         await ctAction(() => uploadPdf(r.id, file), 'Contract created');
         openContract(r.id); loadContracts();
@@ -4466,6 +4493,8 @@
           return v;
         };
         if (people.some(p => !p.name)) return fail(`Write the name of ${n > 1 ? 'each artist' : 'the artist'}.`);
+        const noMail = !isOwnerNow() && people.find(p => !p.email);   // el equipo no puede añadirlo después
+        if (noMail) return fail(`Write the email of ${noMail.name}.`);
         const bad = people.find(p => p.email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(p.email));
         if (bad) return fail(`The email of ${bad.name} is not valid.`);
         const artist = people.map(p => p.name).join(' & ');
@@ -4514,7 +4543,7 @@
           ...(f.elements.release_cat ? { release_cat: f.elements.release_cat.value, release_name: f.elements.release_name.value } : {}) }), 'Saved');
         // se queda todo como está; solo se ponen al día los datos y el título
         const r = await api('GET', `/api/contracts/${encodeURIComponent(c.id)}`).catch(() => null);
-        if (r && ctOpen?.id === c.id) { ctOpen.contract = r.contract; ctOpen.events = r.events || []; const h = $('.ct-ed .head h1'); if (h) h.textContent = r.contract.title; }
+        if (r && ctOpen?.id === c.id) { ctOpen.contract = r.contract; ctOpen.events = r.events || []; const h = $('.ct-ed .head h1'); if (h) h.textContent = ctShow(r.contract); }
       }
     } catch { /* aviso ya mostrado */ }
   }, true);
@@ -4633,7 +4662,7 @@
       ${todo.length ? `<h2 class="ct-group-h">Signed contracts without a date <span>${todo.length}</span></h2>
         <ol class="list">${todo.map(c => `
           <li class="row cal-todo" data-ctid="${esc(c.id)}">
-            <span class="meta"><b>${esc(c.artist || '')}${c.release_name ? ' - ' + esc(c.release_name) : ''}</b><span>${[c.release_cat, 'Signed ' + fmtDate(c.signed_at)].filter(Boolean).map(esc).join(' · ')}</span></span>
+            <span class="meta"><b>${esc(ctShow(c))}</b><span>${[c.release_cat, 'Signed ' + fmtDate(c.signed_at)].filter(Boolean).map(esc).join(' · ')}</span></span>
             <input type="date" class="cal-pick" aria-label="Release date" min="${today}">
             <span class="row-btns"><button type="button" class="btn primary sm" data-cal-act="schedule">Add to calendar</button></span>
           </li>`).join('')}</ol>` : ''}

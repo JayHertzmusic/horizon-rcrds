@@ -50,7 +50,7 @@ function box(v) {
   const b = typeof v === 'string' ? parse(v) : v;
   if (!b) return null;
   const n = x => Math.min(1, Math.max(0, Number(x) || 0));
-  return { page: Math.max(0, Math.floor(Number(b.page) || 0)), x: n(b.x), y: n(b.y), w: Math.max(0.03, n(b.w)), h: Math.max(0.02, n(b.h)), ...(b.manual ? { manual: 1 } : {}) };
+  return { page: Math.max(0, Math.floor(Number(b.page) || 0)), x: n(b.x), y: n(b.y), w: Math.max(0.03, n(b.w)), h: Math.max(0.02, n(b.h)), ...(b.manual ? { manual: 1 } : {}), ...(/^[0-9a-f]{12}$/.test(b.auto || '') ? { auto: b.auto } : {}) };
 }
 const signerOut = (r, full) => ({
   id: r.id, idx: r.idx, label: r.label || `Artist ${r.idx + 1}`, email: r.email || '', box: box(r.box), token: r.token || '',
@@ -58,6 +58,8 @@ const signerOut = (r, full) => ({
   emailed_at: r.emailed_at || null, email_error: r.email_error || '',
   ...(full ? { signature: r.signature || '' } : {}),
 });
+// al equipo (no owners) no le llegan ni el enlace del Google Doc (solo si lo hay) ni los enlaces de firma
+const forTeam = o => ({ ...o, doc_url: !!o.doc_url, signers: o.signers.map(x => ({ ...x, token: '' })) });
 const out = (c, signers, full) => ({
   id: c.id, title: c.title, artist: c.artist || '', email: c.email || '', status: c.status, notes: c.notes || '',
   pdf: !!c.pdf, pdf_state: c.pdf ? '' : c.pdf_state || '', pdf_hash: c.pdf_hash || '', pdf_pages: c.pdf_pages || 0, pdf_size: c.pdf_size || 0, file: !!c.file, doc_url: c.doc_url || '',
@@ -180,6 +182,8 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   const DB = env.DB, m = req.method, p = url.pathname;
   if (!can('view')) throw new ContractError(403, 'You have no Contracts access.');
   const edit = () => { if (!can('edit') || s.sync) throw new ContractError(403, 'You can only view contracts.'); };
+  // quién firma, dónde firma cada uno y el texto (Google Doc): solo los owners
+  const ownerOnly = () => { if (!s.owner) throw new ContractError(403, 'Only owners can change who signs, the signature positions or the contract text.'); };
 
   if (p === '/api/contracts' && m === 'GET') {
     const [{ results: rows }, { results: sg }, cal] = await Promise.all([DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all(), DB.prepare('SELECT * FROM contract_signers ORDER BY idx').all(),
@@ -187,7 +191,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     const cats = cal.results.map(r => r.cat);
     const order = {};
     for (const r of (await DB.prepare("SELECT key, value FROM panel_settings WHERE key LIKE 'contracts_order_%'").all()).results) order[r.key.slice(16)] = parse(r.value)?.ids || [];
-    return { contracts: rows.map(c => out(c, sg.filter(r => r.contract_id === c.id), false)), cats, order, canEdit: can('edit') && !s.sync };
+    return { contracts: rows.map(c => out(c, sg.filter(r => r.contract_id === c.id), false)).map(o => s.owner ? o : forTeam(o)), cats, order, canEdit: can('edit') && !s.sync };
   }
   // orden a mano de cada lista (solo owners). Se guarda por lista: al firmarse, un contrato pasa a otra y allí entra el primero
   if (p === '/api/contracts/order' && m === 'POST') {
@@ -221,7 +225,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   }
   // contrato nuevo desde una plantilla: copia del Google Doc (en el Drive de Horizon) con los datos puestos
   if (p === '/api/contracts/make-doc' && m === 'POST') {
-    edit();
+    edit(); ownerOnly();
     const b = parse(await req.text()) || {};
     const tpl = await DB.prepare(`SELECT doc_url FROM contracts WHERE id = ? AND kind = 'template'`).bind(String(b.template || '')).first();
     if (!tpl?.doc_url) throw new ContractError(404, 'That template has no Google Doc.');
@@ -317,6 +321,11 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
         if ('release_cat' in b) await DB.prepare('UPDATE contracts SET release_cat = ?, release_name = ? WHERE id = ?').bind(clean(b.release_cat, 40) || null, clean(b.release_name, 160) || null, String(b.id)).run();
         return { ok: true, id: b.id };
       }
+      if (!s.owner && Array.isArray(b.signers) && b.signers.length) {
+        const cur = (await DB.prepare('SELECT * FROM contract_signers WHERE contract_id = ?').bind(String(b.id)).all()).results.map(r => signerOut(r));
+        if (b.signers.some(x => { const r = cur.find(y => y.id === String(x?.id || '')); return !r || clean(x.label, 60) !== r.label || clean(x.email, 160).toLowerCase() !== r.email.toLowerCase(); })) ownerOnly();
+        b.signers = [];
+      }
       await DB.prepare('UPDATE contracts SET title = ?, artist = ?, email = ?, notes = ?, updated_at = ? WHERE id = ?')
         .bind(title, clean(b.artist, 160), email, clean(b.notes, 2000), now(), String(b.id)).run();
       if ('release_cat' in b || 'release_name' in b) await DB.prepare('UPDATE contracts SET release_cat = ?, release_name = ? WHERE id = ?').bind(clean(b.release_cat, 40) || null, clean(b.release_name, 160) || null, String(b.id)).run();
@@ -359,7 +368,8 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
 
   if (!mm[2] && m === 'GET') {
     const events = (await DB.prepare('SELECT e.at, e.event, e.ip, e.ua, s.label, s.email FROM contract_events e LEFT JOIN contract_signers s ON s.id = e.signer_id WHERE e.contract_id = ? ORDER BY e.id DESC LIMIT 200').bind(c.id).all()).results;
-    return { contract: out(c, sg, true), events };
+    const o = out(c, sg, true);
+    return { contract: s.owner ? o : forTeam(o), events };
   }
   if (!mm[2] && m === 'DELETE') {
     edit();
@@ -391,6 +401,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   if (mm[2] === 'doc' && m === 'POST') {
     // pestaña del Google Doc de la que sale este contrato
     edit();
+    if (c.kind !== 'template' || c.doc_url) ownerOnly();   // (el equipo solo al crear una plantilla)
     const u = String((parse(await req.text()) || {}).url || '').trim();
     if (u && !parseDoc(u)) throw new ContractError(400, 'Paste the Google Doc tab link (docs.google.com/document/d/…?tab=…).');
     await DB.prepare('UPDATE contracts SET doc_url = ?, updated_at = ? WHERE id = ?').bind(u || null, now(), c.id).run();
@@ -400,6 +411,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     // el PDF lo genera Google desde la pestaña del Doc (idéntico). El token de Google lo da el navegador del owner
     // en ese momento (no se guarda).
     edit();
+    if (c.pdf) ownerOnly();   // (el equipo solo si aún no hay PDF: plantilla nueva o «Try again»)
     if (signed || anySigned) throw new ContractError(409, 'Someone already signed this contract: the PDF can’t be changed.');
     const buf = await exportDocPdf(env, c.doc_url, String((parse(await req.text()) || {}).token || ''));
     const hash = await sha256(buf), pages = pdfPages(buf);
@@ -459,11 +471,15 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     if (r.signed_at) throw new ContractError(409, 'That person has already signed.');
     const b = box(body.box || body);
     if (!b || b.page >= (c.pdf_pages || 1)) throw new ContractError(400, 'Invalid signature position.');
+    // el panel coloca la firma solo sobre «Signed By Artist», también con el equipo: una vez por PDF. Moverla, solo los owners
+    const pdfKey = (c.pdf_hash || '').slice(0, 12), old = box(r.box);
+    if (b.manual || old?.manual || (old?.auto && old.auto === pdfKey)) ownerOnly();
+    delete b.auto; if (!b.manual && pdfKey) b.auto = pdfKey;
     await DB.prepare('UPDATE contract_signers SET box = ? WHERE id = ?').bind(JSON.stringify(b), r.id).run();
     return { ok: true, box: b };
   }
   if (mm[2] === 'signers' && m === 'POST') {
-    edit();
+    edit(); ownerOnly();
     if (signed) throw new ContractError(409, 'This contract is already signed.');
     const body = parse(await req.text()) || {};
     if (body.action === 'add') {
@@ -503,9 +519,10 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     const missing = isDraftRow(c) ? [] : sg.filter(r => !r.box);
     if (missing.length) throw new ContractError(400, `Signature spot not set for: ${missing.map(r => r.label || `Artist ${r.idx + 1}`).join(', ')}.`);
     const noMail = sg.filter(r => !r.signed_at && !EMAIL.test(r.email || ''));
-    if (noMail.length) throw new ContractError(400, `Write the email of: ${noMail.map(r => r.label || `Artist ${r.idx + 1}`).join(', ')}.`);
+    if (noMail.length) throw new ContractError(400, `${s.owner ? 'Write' : 'An owner has to add'} the email of: ${noMail.map(r => r.label || `Artist ${r.idx + 1}`).join(', ')}.`);
     const body = parse(await req.text()) || {};
     // a quién: uno concreto (reenviar) o todos los que aún no lo han recibido
+    if (body.signer) ownerOnly();   // reenviar a una persona
     const to = body.signer ? sg.filter(r => r.id === String(body.signer) && !r.signed_at) : sg.filter(r => !r.signed_at && !r.emailed_at);
     const errors = await sendInvites(env, c, sg, to, url.origin);
     const sent = to.length - errors.length;

@@ -3996,7 +3996,7 @@
         ${signed && !tpl ? ctDoneBlock(c, ed) : ''}
         ${c.remix ? rxBlock(c, ed) : !tpl && vars.length ? ctDataBlock(vars) : ''}
         ${docBlock(c, ed && !signed)}
-        ${c.pdf ? signersBlock(c, ed && !signed) : ''}
+        ${c.pdf && !tpl ? signersBlock(c, ed && !signed) : ''}
         ${tpl ? '' : ctActivity(ctOpen.events, c)}
         ${c.pdf ? `
           <div class="pdf-viewer" id="pdf-viewer"><p class="info">Loading PDF…</p></div>` : c.pdf_state === 'making' ? '<div class="pdf-viewer" id="pdf-viewer"><p class="info">Making the PDF… (a few seconds)</p></div>'
@@ -4178,21 +4178,15 @@
     return `
       <div class="docbox">
         <div class="docbox-head">
-          <b>${tpl ? 'Template text' : 'Contract text'}</b>
+          <b>${tpl ? 'Google Doc' : 'Contract text'}</b>
           ${ed && tpl ? `<input class="doc-url" value="${esc(c.doc_url)}" placeholder="Google Doc tab link (docs.google.com/document/d/…?tab=…)" aria-label="Google Doc tab link" spellcheck="false">` : '<span></span>'}
           <span class="docbox-btns">
             ${c.doc_url ? '<button type="button" class="btn ghost sm" data-ct="doc-open">Edit in Google Docs</button>' : ''}
             ${ed && c.doc_url ? '<button type="button" class="btn primary sm" data-ct="doc-pdf">Update PDF from Doc</button>' : ''}
           </span>
         </div>
-        ${tpl ? `<div class="tpl-fields">${tplFieldsHtml(ctOpen.fields)}</div>` : c.doc_url && ed ? '<p class="info">Only if you need to change the wording of this contract: edit it in Google Docs (it opens here), then press <b>Done · update PDF</b>.</p>' : ''}
+        ${!tpl && c.doc_url && ed ? '<p class="info">Only if you need to change the wording of this contract: edit it in Google Docs (it opens here), then press <b>Done · update PDF</b>.</p>' : ''}
       </div>`;
-  }
-  function tplFieldsHtml(fields) {
-    if (!fields) return '<p class="info">Reading the template…</p>';
-    return fields.length
-      ? `<p class="info">When you create a contract from this template you fill in:</p><div class="chips">${fields.map(f => `<span class="chip" title="${esc(f.current)}">${esc(f.name)}</span>`).join('')}</div>`
-      : '<p class="info">No details found in this template. Write <b>{{Name}}</b> in the Doc where a detail goes and press <b>Update PDF from Doc</b>.</p>';
   }
 
   /* Datos de una plantilla: se reconocen solos en el texto (XXXXXXXX, ____, o lo que ya ponga) y cada contrato los cambia */
@@ -4325,7 +4319,6 @@
       ctOpen.view = await HZPDF.render(box, ctOpen.bytes, { marks: ctMarks(), maxWidth: 820, onPage: ed && isOwnerNow() ? (page, x, y) => placeBox(page, x, y) : null });
       if (ctCanEdit() && c.status === 'signed' && !c.signed_pdf) ensureSigned(c, ctOpen.bytes).catch(() => { /* se reintenta la próxima vez */ });
       if (ed && !c.signers.some(x => x.signed)) { autoPlaceFor = null; autoPlace(c).catch(() => { /* se colocan a mano */ }).then(() => ctTeamNote(c)); }
-      if (isTpl(c) && !ctOpen.fields) { ctOpen.fields = await pdfFields(ctOpen.bytes); const el = $('.tpl-fields'); if (el) el.innerHTML = tplFieldsHtml(ctOpen.fields); }
     } catch (e) { box.innerHTML = `<p class="login-error">${esc(e.message)}</p>`; }
   }
   /* Datos que en el PDF que hace Google no caben en su línea (p. ej. una dirección larga tras «Street Address, Zip Code:»):
@@ -4459,7 +4452,7 @@
       await api('POST', `/api/contracts/${encodeURIComponent(c.id)}/box`, { signer: sg.id, box: b });
       sg.box = b; done.push(sg.label || `Artist ${i + 1}`);
     }
-    if (!done.length || ctOpen?.contract !== c) return;
+    if (!done.length || ctOpen?.contract !== c || isTpl(c)) return;
     ctOpen.placing = null;
     ctSoftUpdate();
     toast(`Signature placed above “Signed By Artist” (${done.join(', ')}).${isOwnerNow() ? ' Use Place signature to move it.' : ''}`);

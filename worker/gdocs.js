@@ -116,6 +116,8 @@ export async function docFromTemplate(env, docUrl, values, title, { flow = false
     throw new Error(`Missing in the contract: ${missing.join(', ')}. Fill them in and try again.`);
   }
   const requests = [];
+  // títulos («6. ECONOMIC TERMS»): nunca solos al final de una página (van antes que los datos: usan las posiciones de la plantilla)
+  if (flow) for (const m of text.matchAll(/^\d+\. [A-Z][A-Z ]+\n\s*?\n/gm)) requests.push({ updateParagraphStyle: { range: { startIndex: idx[m.index], endIndex: idx[m.index + m[0].length - 1] + 1, tabId: tab }, paragraphStyle: { keepWithNext: true }, fields: 'keepWithNext' } });
   for (const b of findBlanks(text).reverse()) {
     // cláusula 1.2 («Artista, also known as Nombre legal»): con varias copias lleva a todos los artistas; si no, el del contrato
     const v = valueOf(b.name);

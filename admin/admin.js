@@ -3734,17 +3734,35 @@
   }
   const rfLabel = r => { const o = rfRead(r); return `#${r.n} · ${o.artist || '—'} — ${o.track || '—'}${r.collab ? ` (with ${(r.collab.with || []).join(' & ')})` : ''} · ${new Date(r.at).toLocaleDateString('en-GB')}`; };
   const splitNames = v => String(v || '').split(/\s*(?:,|&|\/|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
-  async function rfLoad() {
-    try {
+  // las respuestas del Release Form: se guardan en memoria (por sesión) y se piden al pulsar «New contract», para que el formulario salga ya completo
+  let rfMem = null, rfBusy = null;
+  const rfNow = () => rfMem && rfMem.tok === auth?.token ? rfMem.rf : null;
+  function rfFetch() {
+    const tok = auth?.token;
+    if (rfBusy?.tok === tok) return rfBusy.p;
+    const p = (async () => {
       const fs = await api('GET', '/api/forms');
       const forms = (fs.forms || []).filter(f => /^release-form/.test(f.slug));
-      if (!forms.length) return;
+      if (!forms.length) return null;
       const lists = await Promise.all(forms.map(f => api('GET', `/api/forms/${encodeURIComponent(f.id)}/responses`).then(r => r.responses).catch(() => [])));
-      if (ctOpen?.mode !== 'use') return;
-      ctOpen.rf = { fields: forms.flatMap(f => f.fields || []), list: lists.flat().sort((a, b) => b.at - a.at).slice(0, 100) };
+      const rf = { fields: forms.flatMap(f => f.fields || []), list: lists.flat().sort((a, b) => b.at - a.at).slice(0, 100) };
+      rfMem = { tok, rf };
+      return rf;
+    })().finally(() => { rfBusy = null; });
+    rfBusy = { tok, p };
+    return p;
+  }
+  async function rfLoad() {
+    try {
+      const rf = await rfFetch();
+      if (!rf || ctOpen?.mode !== 'use') return;
+      if (ctOpen.rf && JSON.stringify(ctOpen.rf) === JSON.stringify(rf)) return;   // ya estaba pintado así
+      ctOpen.rf = rf;
       if (ctOpen.rx) { rxDraw(document.activeElement?.id); return; }
-      const keep = ctFormValues();
+      const keep = ctFormValues(), from = $$('.u-from').map(x => [x.id, x.value]), focus = document.activeElement?.id;
       render(); ctFormRestore(keep);
+      for (const [id, v] of from) { const x = document.getElementById(id); if (x && v) x.value = v; }
+      if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
     } catch { /* sin acceso a formularios: se rellena a mano */ }
   }
   const ctFormValues = () => { const f = $('#ct-use'); return f ? [...f.elements].filter(x => x.name).map(x => [x.name, x.value]) : []; };
@@ -3910,7 +3928,7 @@
     else if (a === 'edit') {
       const tpl = ctData?.contracts.find(x => x.id === c.template_id && isRemixTpl(x)) || ctData?.contracts.find(isRemixTpl);
       if (!tpl) { toast('The remix template no longer exists.'); return; }
-      ctOpen = { mode: 'use', tpl, fields: [], rx: rxFrom(c), replace: c.id }; render(); rxTotal(); scrollTo(0, 0); rfLoad();
+      ctOpen = { mode: 'use', tpl, fields: [], rx: rxFrom(c), rf: rfNow(), replace: c.id }; render(); rxTotal(); scrollTo(0, 0); rfLoad();
     } else if (a === 'permit') { ctOpen.permit = b.dataset.id; $('#rx-file')?.click(); }
     else if (a === 'permit-view') {
       const w = window.open('', '_blank');   // (se abre ya: si no, el iPhone lo bloquea)
@@ -4234,6 +4252,23 @@
     }
     return [...map.values()];
   }
+  // los datos de cada plantilla se leen de su PDF una sola vez: quedan guardados hasta que cambie el PDF (o la forma de leerlo)
+  const tplBusy = {};
+  const tplSig = () => { let h = 5381; for (const ch of BLANK_RULES.map(([re, fn]) => re.source + fn).join('') + pdfFields + findBlanks) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+  function tplKnown(t) { try { const x = JSON.parse(localStorage.getItem('hz_tpl_' + t.id)); return t.pdf_hash && x?.hash === t.pdf_hash && x.sig === tplSig() ? x.fields : null; } catch { return null; } }
+  function tplRead(t, bytes) {
+    const known = tplKnown(t), key = t.id + t.pdf_hash;
+    if (known) return Promise.resolve(known);
+    return tplBusy[key] ||= (async () => {
+      const fields = await pdfFields(bytes || new Uint8Array(await (await authFetch(`/api/contracts/${encodeURIComponent(t.id)}/pdf`)).arrayBuffer()));
+      if (t.pdf_hash) try { localStorage.setItem('hz_tpl_' + t.id, JSON.stringify({ hash: t.pdf_hash, sig: tplSig(), fields: fields.map(f => ({ ...f, current: fieldDefault(f) ? f.current : '' })) })); } catch { /* sin sitio: se lee otra vez */ }
+      return fields;
+    })().finally(() => { tplBusy[key] = null; });
+  }
+  // mientras eliges la plantilla se va preparando todo
+  async function ctWarm() {
+    for (const t of ctSort('templates', (ctData?.contracts || []).filter(c => isTpl(c) && c.pdf && c.doc_url && !isRemixTpl(c) && !isDraftTpl(c)))) { try { await tplRead(t); } catch { return; } }
+  }
   const docParts = u => { const m = String(u).match(/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([\w-]{20,})/), t = String(u).match(/[?&#]tab=(t\.[\w]+)/); return m ? { id: m[1], tab: t ? t[1] : '' } : null; };
   // quién firma, dónde y sus enlaces: solo owners (el equipo crea, revisa y envía; las firmas se colocan solas)
   function signersBlock(c, ed) {
@@ -4524,7 +4559,7 @@
     if (!t || busy) return;
     const a = t.dataset.ct, c = ctOpen?.contract;
     if (a === 'back') { ctOpen = null; render(); loadContracts(); }
-    else if (a === 'new') { ctOpen = { mode: 'new' }; render(); }
+    else if (a === 'new') { ctOpen = { mode: 'new' }; render(); rfFetch().catch(() => {}); loadContracts().then(ctWarm); }
     else if (a === 'new-tpl') { ctOpen = { mode: 'new-tpl' }; render(); $('#tp-title')?.focus(); }
     else if (a === 'copy-add' || a === 'copy-del') { const keep = ctFormValues(); ctOpen.copies = Math.max(tplArtists(ctOpen.tpl), Math.min(8, copiesOf() + (a === 'copy-add' ? 1 : -1))); render(); ctFormRestore(keep); }
     else if (a === 'tab-contracts' || a === 'tab-templates' || a === 'tab-signed' || a === 'tab-activity') { ctTab = a.slice(4); if (a === 'tab-activity') ctAct = null; render(); }
@@ -4550,14 +4585,15 @@
     else if (a === 'use') {
       const id = t.closest('[data-ctid]')?.dataset.ctid || c?.id;
       const tpl = ctData.contracts.find(x => x.id === id) || c;
-      const bytes = c?.id === id ? ctOpen.bytes : null, known = c?.id === id ? ctOpen.fields : null;
+      const bytes = c?.id === id ? ctOpen.bytes : null, known = (c?.id === id && ctOpen.fields) || (isRemixTpl(tpl) || isDraftTpl(tpl) ? null : tplKnown(tpl));
       const used = ctData.contracts.filter(x => x.release_cat).map(x => ({ catalog: x.release_cat })).concat((ctData.cats || []).map(x => ({ catalog: x })));
-      ctOpen = { mode: 'use', tpl, fields: known, cat: nextCatalog([...(repo?.releases || []), ...used]) };
+      ctOpen = { mode: 'use', tpl, fields: known, rf: rfNow(), cat: nextCatalog([...(repo?.releases || []), ...used]) };
       if (isRemixTpl(tpl)) { ctOpen.fields = []; ctOpen.rx = { ...rxNew(), cat: ctOpen.cat || '' }; render(); rfLoad(); return; }
       render(); rfLoad();
       if (!known) try {
-        const b = bytes || new Uint8Array(await (await authFetch(`/api/contracts/${encodeURIComponent(id)}/pdf`)).arrayBuffer());
-        ctOpen.fields = await pdfFields(b);
+        const fields = await tplRead(tpl, bytes);
+        if (ctOpen?.mode !== 'use' || ctOpen.tpl.id !== tpl.id) return;   // ya se ha ido a otra pantalla
+        ctOpen.fields = fields;
         if (ctOpen?.mode === 'use') { const keep = ctFormValues(); render(); ctFormRestore(keep.filter(([n]) => !/^f\d+$/.test(n))); $('#u-artist')?.focus(); }
       } catch (err) { toast(err.message); }
     }

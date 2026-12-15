@@ -3471,7 +3471,7 @@
     if (isTpl(c)) return c.title;
     const norm = x => String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), artist = String(c.artist || '').trim();
     // los nombres tal cual se pusieron (uno puede llevar «&» dentro); si no cuadran con el artista, se separa el texto
-    const lists = [(c.signers || []).map(x => x.label), String(c.vars?.['Artists clause name'] || '').split(', ')].map(l => l.map(x => String(x || '').trim()).filter(Boolean));
+    const lists = [(c.remix?.originals || []).map(x => x.name), (c.signers || []).map(x => x.label), String(c.vars?.['Artists clause name'] || '').split(', ')].map(l => l.map(x => String(x || '').trim()).filter(Boolean));
     const who = joinArtists(lists.find(l => l.length && norm(l.join('')) === norm(artist)) || artist.split(/\s*,\s*|\s+&\s+/).filter(Boolean));
     const rest = String(c.title || '').split(/\s+[—–|-]\s+/).map(x => x.trim()).filter(x => x && norm(x) !== norm(artist)
       && !/^(horizon rcrds\s+)?((official\s+)?(release|remix|draft)\s+(contract|authorization)|contract(\s+draft)?|draft|trio|duo|\d+\+?\s*artists?|hrz\s*#?\s*\d+)$/i.test(x));
@@ -3525,10 +3525,10 @@
     // si una lista de la pestaña lleva asa, las demás dejan su hueco: todos los títulos alineados
     const anySort = sortable(tab === 'templates' ? tpls : tab === 'signed' ? done : []) || (tab === 'contracts' && [c => isDraft(c), ...['sent', 'draft', 'void'].map(st => c => !isDraft(c) && c.status === st)].some(f => sortable(list.filter(f))));
     const ol = (key, rows) => `<ol class="list" data-ctlist="${key}" data-was="${esc(rows.map(c => c.id).join())}">${rows.map(row).join('')}</ol>`;
-    const state = c => isTpl(c) ? (!c.pdf ? 'PDF missing' : !c.doc_url ? 'No Google Doc' : c.signers.some(x => !x.box) ? 'Signatures not placed' : 'Ready')
+    const state = c => isTpl(c) ? (!c.pdf ? 'PDF missing' : !c.doc_url ? 'No Google Doc' : !isRemixTpl(c) && c.signers.some(x => !x.box) ? 'Signatures not placed' : 'Ready')
       : isDraft(c) ? (c.sent_at ? `Sent for review · ${esc(fmtDate(c.sent_at))}` : 'Not sent')
       : c.status === 'signed' ? 'Signed ' + esc(fmtDate(c.signed_at)) + (c.drive_url ? ' · In Drive' : '')
-      : c.status === 'void' ? 'Links don’t work' : !c.pdf ? (c.pdf_state === 'making' ? 'Making the PDF…' : 'PDF missing') : c.signers.some(x => !x.box) ? 'Signatures not placed'
+      : c.status === 'void' ? 'Links don’t work' : !c.pdf ? (c.pdf_state === 'making' ? 'Making the PDF…' : 'PDF missing') : c.signers.some(x => !x.box) ? 'Signatures not placed' : c.status === 'draft' && rxNeeds(c).length ? 'Permission missing'
       : c.sent_at ? `Signed ${c.signers.filter(x => x.signed).length} of ${c.signers.length}` : 'Ready to send';
     const row = (c, i, rows) => `
         <li class="row ct${fresh.has(c.id) ? ' is-new' : ''}${anySort ? ' can-sort' : ''}" data-ctid="${esc(c.id)}">
@@ -3558,7 +3558,6 @@
         <button type="button" role="tab" class="${tab === 'activity' ? 'on' : ''}" data-ct="tab-activity">Activity</button>
       </div>
       ${tab === 'signed' ? driveBox(ed, noDrive) : ''}
-      ${tab === 'templates' ? `<p class="info lead">Templates are your Google Docs contracts. The panel finds the artist details by itself (names, track, date…), or write a name between double braces in the Doc: <b>{{Nombre real}}</b>, <b>{{Nombre artístico}}</b>, <b>{{Track}}</b>, <b>{{Fecha}}</b>… When you create a contract the panel asks for those details and Google puts them in place (the text reflows by itself).</p>` : ''}
       ${body}`;
   }
   // elegir plantilla para un contrato nuevo
@@ -3620,6 +3619,7 @@
   const fieldDefault = f => /date/i.test(f.name) && !/original/i.test(f.name) ? today() : /^label (representative|signatory)$/i.test(f.name) ? f.current : '';
   function ctUse() {
     const t = ctOpen.tpl, fields = ctOpen.fields, rf = ctOpen.rf;
+    if (ctOpen.rx) { setTimeout(rxTotal, 0); return rxForm(); }
     if (isDraftTpl(t)) return `
       <form id="ct-use" class="editor ct-ed ct-draft" novalidate>
         <button type="button" class="back" data-ct="back">← Contracts</button>
@@ -3734,6 +3734,7 @@
       const lists = await Promise.all(forms.map(f => api('GET', `/api/forms/${encodeURIComponent(f.id)}/responses`).then(r => r.responses).catch(() => [])));
       if (ctOpen?.mode !== 'use') return;
       ctOpen.rf = { fields: forms.flatMap(f => f.fields || []), list: lists.flat().sort((a, b) => b.at - a.at).slice(0, 100) };
+      if (ctOpen.rx) { rxDraw(document.activeElement?.id); return; }
       const keep = ctFormValues();
       render(); ctFormRestore(keep);
     } catch { /* sin acceso a formularios: se rellena a mano */ }
@@ -3772,6 +3773,236 @@
     if (names.length && track) f.elements.title.value = `${ctOpen.tpl.title} — ${names.join(' & ')} — ${track}`;
     if (!quiet) toast(`Artist ${k}: details filled from the Release Form — check them`);
   }
+  /* ---- Remix Authorization: un documento que firman los artistas originales y el remixer (servidor: worker/remix.js) ----
+     El formulario se dibuja desde ctOpen.rx y cada cambio se guarda ahí (se puede redibujar sin perder nada). */
+  const isRemixTpl = t => isTpl(t) && /remix/i.test(t.title || '');
+  const rxNeeds = c => (c.remix?.rights || []).filter(x => !x.file);
+  const rxPct = h => `${+(h / 100).toFixed(2)}%`;
+  const rxSum = l => l.reduce((a, b) => a + b, 0);
+  const rxEqual = (pool, n) => Array.from({ length: n }, (_, i) => Math.floor(pool / n) + (i < pool % n ? 1 : 0));   // centésimas: siempre suma exacto
+  // el reparto que toca: el de la ficha (repartido otra vez si cambia el número de artistas) o 50/25/25
+  function rxSplit(rx) {
+    const n = rx.originals.length, s = rx.split;
+    if (!s) return { label: 5000, originals: rxEqual(2500, n), remixer: 2500 };
+    return s.originals.length === n ? s : { ...s, originals: rxEqual(rxSum(s.originals), n) };
+  }
+  const rxBlank = () => ({ name: '', legal: '', email: '', address: '', city: '', minor: false, guardian: '', guardian_email: '' });
+  const rxNew = () => ({ original_id: '', track: '', remix_title: '', original_date: '', date: today(), cat: '', originals: [rxBlank()], remixer: rxBlank(), all_authors: '', composition: [], third_party: '', master: [], split: null, meta: {} });
+  const rxYes = v => v === 'yes' ? true : v === 'no' ? false : null;
+  const rxMinor = age => /^\d{1,2}$/.test(String(age || '').trim()) && Number(age) < 18;
+  // participantes de un contrato que ya existe (sus datos legales)
+  function rxPeopleOf(c) {
+    if (c.remix) return [...c.remix.originals, c.remix.remixer].map(p => ({ ...rxBlank(), ...p }));
+    const low = Object.fromEntries(Object.entries(c.vars || {}).map(([k, v]) => [k.toLowerCase(), String(v || '').trim()])), many = c.signers.length > 1;
+    return c.signers.map((s, i) => {
+      const g = k => (many ? low[`artist ${i + 1} ${k}`] : low[k]) || '';
+      return { ...rxBlank(), name: g('name') || (many ? '' : low['artist name']) || s.label || '', legal: g('legal name'), email: g('email') || s.email || '', address: g('address & zip code'), city: g('city & country'), minor: rxMinor(g('age')) };
+    });
+  }
+  const rxContracts = () => (ctData?.contracts || []).filter(c => !isTpl(c) && !isDraft(c) && c.status === 'signed');
+  // personas que ya conocemos: Release Forms y contratos firmados (la misma persona, una vez)
+  function rxPeople() {
+    const out = [], seen = new Set(), add = (p, from, extra) => { const k = (p.name + '|' + p.email).toLowerCase(); if (!p.name || seen.has(k)) return; seen.add(k); out.push({ p, from, extra }); };
+    for (const r of ctOpen.rf?.list || []) {
+      const o = rfRead(r), f = re => { const x = ctOpen.rf.fields.find(y => re.test(y.label || '') && r.data?.[y.id]); return x ? String(r.data[x.id]).trim() : ''; };
+      add({ ...rxBlank(), name: o.artist || '', legal: titleCase(o.legal), email: o.email || '', address: titleCase(o.address), city: titleCase([o.city, o.country].filter(Boolean).join(', ')), minor: rxMinor(o.age) }, 'Release Form',
+        { track: o.track || '', meta: { genre: f(/^genre/i).slice(0, 80), spotify: f(/^spotify artist/i), apple: f(/^apple music artist/i), files: f(/^link to the track files/i) } });
+    }
+    for (const c of rxContracts()) for (const p of rxPeopleOf(c)) if (p.legal) add(p, 'contract');
+    return out.sort((a, b) => a.p.name.localeCompare(b.p.name));
+  }
+  // «Track (REMIXER Remix)» mientras no se escriba otro título a mano
+  function rxAutoTitle() {
+    const rx = ctOpen.rx, t = rx.track.trim() && rx.remixer.name.trim() ? `${rx.track.trim()} (${rx.remixer.name.trim()} Remix)` : '';
+    if (!rx.remix_title || rx.remix_title === rx.auto) { rx.remix_title = t; rx.auto = t; }
+  }
+  // contrato original elegido → track, fecha y todos sus artistas (en los de una copia por artista, se juntan todas)
+  function rxPickOriginal(id) {
+    const rx = ctOpen.rx, c = rxContracts().find(x => x.id === id);
+    rx.original_id = c ? id : '';
+    if (!c) return;
+    let l = [c];
+    if (c.signers.length === 1 && ctWhose(c)) {
+      const names = splitNames(c.artist).map(norm1), at = x => names.indexOf(norm1(x.signers[0].label));
+      l = rxContracts().filter(x => x.signers.length === 1 && x.artist === c.artist && x.release_name === c.release_name).sort((a, b) => at(a) - at(b));
+    }
+    rx.originals = l.flatMap(rxPeopleOf).slice(0, 7);
+    rx.track = c.release_name || c.vars?.Track || '';
+    rx.original_date = /^\d\d\.\d\d\.\d{4}$/.test(c.vars?.Date || '') ? c.vars.Date : '';
+    rxAutoTitle();
+  }
+  const rxFrom = c => ({ ...rxNew(), ...JSON.parse(JSON.stringify(c.remix)), cat: c.release_cat || '', all_authors: c.remix.all_authors ? 'yes' : 'no', third_party: c.remix.third_party ? 'yes' : 'no',
+    composition: c.remix.rights.filter(x => x.side === 'composition').map(x => ({ ...x })), master: c.remix.rights.filter(x => x.side === 'master').map(x => ({ ...x })) });
+  function rxForm() {
+    const rx = ctOpen.rx, t = ctOpen.tpl, own = isOwnerNow(), n = rx.originals.length, people = ctOpen.people = rxPeople(), sp = rxSplit(rx), idOf = p => 'rx-' + p.replace(/\./g, '-');
+    const inp = (path, label, v, o = {}) => `<div class="field"><label for="${idOf(path)}">${label}</label><input id="${idOf(path)}" data-rx="${path}" value="${esc(v)}" maxlength="${o.max || 160}" ${o.type ? `type="${o.type}"` : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} autocomplete="off"></div>`;
+    const sel = (path, label, v, opts) => `<div class="field"><label for="${idOf(path)}">${label}</label><select id="${idOf(path)}" data-rx="${path}" data-redraw="1">${opts.map(([k, x]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+    const card = (path, title, p) => `
+        <fieldset class="ct-artist">
+          <legend>${title}</legend>
+          ${people.length ? `<div class="field"><label for="rx-from-${path.replace('.', '-')}">Fill with someone we already have</label><select id="rx-from-${path.replace('.', '-')}" class="rx-from" data-to="${path}"><option value="">Choose a person…</option>${people.map((x, i) => `<option value="${i}">${esc(`${x.p.name} · ${x.p.legal || '—'} (${x.from}${x.extra?.track ? ': ' + x.extra.track : ''})`)}</option>`).join('')}</select></div>` : ''}
+          <div class="ct-fields">
+            ${inp(path + '.name', 'Artist name', p.name, { max: 60 })}${inp(path + '.legal', 'Legal name', p.legal, { max: 120 })}
+            ${inp(path + '.email', p.minor ? 'Artist’s email' : 'Email (the signing link goes here)', p.email, { type: 'email' })}
+            ${inp(path + '.address', 'Address & zip code', p.address, { max: 200 })}${inp(path + '.city', 'City & country', p.city, { max: 120 })}
+            ${sel(path + '.minor', 'Age', p.minor ? 'yes' : 'no', [['no', '18 or older'], ['yes', 'Under 18: the legal guardian signs']])}
+            ${p.minor ? inp(path + '.guardian', 'Guardian’s legal name', p.guardian, { max: 120 }) + inp(path + '.guardian_email', 'Guardian’s email (the link goes here)', p.guardian_email, { type: 'email' }) : ''}
+          </div>
+        </fieldset>`;
+    const rightsRows = (k, add) => `${rx[k].map((x, i) => `
+          <div class="rx-right">${inp(`${k}.${i}.name`, k === 'composition' ? 'Name' : 'Who owns it', x.name, { max: 120 })}
+            ${k === 'composition' ? sel(`${k}.${i}.role`, 'What they are', x.role, [['', 'Choose…'], ['Author', 'Author'], ['Publisher', 'Publisher']]) : inp(`${k}.${i}.role`, 'What the remix uses', x.role, { max: 120, ph: 'e.g. vocal sample from “…”' })}
+            <button type="button" class="ic danger" data-rxa="right-del" data-k="${k}" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}
+          <div class="copy-btns"><button type="button" class="btn ghost sm" data-rxa="right-add" data-k="${k}">${add}</button></div>
+          <p class="info">Their written permission is attached on the next screen. Without it, the contract can’t be sent to sign.</p>`;
+    const share = (path, label, h) => `<div class="field"><label for="rx-${path}">${label}</label><input id="rx-${path}" data-pc="${path}" value="${+(h / 100).toFixed(2)}" inputmode="decimal" maxlength="6" autocomplete="off"></div>`;
+    const nameOf = i => rx.originals[i].name || `Original artist ${i + 1}`;
+    return `
+      <form id="ct-rx" class="editor ct-ed" novalidate>
+        <button type="button" class="back" data-ct="back">← Contracts</button>
+        <p class="eyebrow">${ctOpen.replace ? 'Remix authorization' : `New contract · template “${esc(t.title)}”`}</p>
+        <h1>${ctOpen.replace ? 'EDIT DETAILS' : 'REMIX DETAILS'}</h1>
+        <p class="info lead">One document that the original artists and the remixer sign, each with their own private link.</p>
+        <h2 class="ct-sub">Original track</h2>
+        ${sel('original_id', 'Original contract (fills in the track and its artists)', rx.original_id, [['', 'Not in the panel: write it by hand'], ...rxContracts().filter(c => !c.remix).map(c => [c.id, [ctShow(c), ctWhose(c), c.release_cat].filter(Boolean).join(' · ')])])}
+        <div class="ct-fields">${inp('track', 'Original track', rx.track)}${inp('original_date', 'Date of the original contract', rx.original_date, { max: 10, ph: 'DD.MM.YYYY' })}</div>
+        <h2 class="ct-sub">Remix</h2>
+        <div class="ct-fields">${inp('remix_title', 'Remix title', rx.remix_title)}${inp('date', 'Date of this authorization', rx.date, { max: 10, ph: 'DD.MM.YYYY' })}${inp('cat', 'Release number (panel and Drive only)', rx.cat, { max: 40 })}</div>
+        <h2 class="ct-sub">Who signs</h2>
+        ${rx.originals.map((p, i) => card(`originals.${i}`, n > 1 ? `Original artist ${i + 1}` : 'Original artist', p)).join('')}
+        <div class="copy-btns">${n < 7 ? '<button type="button" class="btn ghost sm" data-rxa="artist-add">+ Add original artist</button>' : ''}${n > 1 ? '<button type="button" class="btn ghost sm" data-rxa="artist-del">Remove last</button>' : ''}</div>
+        ${card('remixer', 'Remixer', rx.remixer)}
+        <h2 class="ct-sub">Song rights (composition)</h2>
+        ${sel('all_authors', 'Do all the authors and publishers of the song sign this contract?', rx.all_authors, [['', 'Choose…'], ['yes', 'Yes, all of them sign'], ['no', 'No, there are other authors or a publisher']])}
+        ${rx.all_authors === 'no' ? rightsRows('composition', '+ Add author or publisher') : ''}
+        <h2 class="ct-sub">Recording rights (master)</h2>
+        ${sel('third_party', 'Does the remix use samples or vocals owned by someone else?', rx.third_party, [['', 'Choose…'], ['no', 'No'], ['yes', 'Yes']])}
+        ${rx.third_party === 'yes' ? rightsRows('master', '+ Add owner') : ''}
+        <h2 class="ct-sub">Revenue split</h2>
+        ${own ? `<div class="ct-fields">${share('label', 'Label %', sp.label)}${share('pool', n > 1 ? 'Original artists together %' : 'Original artist %', rxSum(sp.originals))}${share('remixer', 'Remixer %', sp.remixer)}</div>
+        ${n > 1 ? `<div class="ct-fields">${sp.originals.map((h, i) => share(`o${i}`, `${esc(nameOf(i))} %`, h)).join('')}</div>` : ''}
+        <p class="info" id="rx-total"></p>` : `<p class="info">${esc([`Label ${rxPct(sp.label)}`, ...sp.originals.map((h, i) => `${nameOf(i)} ${rxPct(h)}`), `${rx.remixer.name || 'Remixer'} ${rxPct(sp.remixer)}`].join(' · '))}. Only owners can change it.</p>`}
+        <p class="info">The label keeps the first $50 USD of the remix before the split. The contract says so.</p>
+        <p class="ed-error" id="ed-error" role="alert" hidden></p>
+        <div class="ed-actions"><button type="submit" class="btn primary">${ctOpen.replace ? 'Save and remake the contract' : 'Create contract'}</button><button type="button" class="btn ghost" data-ct="back">Cancel</button></div>
+      </form>`;
+  }
+  const rxPut = (o, path, v) => { const k = path.split('.'), last = k.pop(), t = k.reduce((a, x) => a?.[x], o); if (t) t[last] = v; };
+  function rxTotal() {
+    const el = $('#rx-total'); if (!el || !ctOpen?.rx) return;
+    const s = rxSplit(ctOpen.rx), t = s.label + s.remixer + rxSum(s.originals);
+    el.textContent = t === 10000 ? 'Total: 100%' : `Total: ${rxPct(t)} — it must be exactly 100%.`;
+    el.classList.toggle('rx-bad', t !== 10000);
+  }
+  const rxDraw = focus => { const y = scrollY; render(); scrollTo(0, y); rxTotal(); if (focus) document.getElementById(focus)?.focus({ preventScroll: true }); };
+  document.addEventListener('input', e => {
+    const rx = ctOpen?.rx, t = e.target;
+    if (!rx || !t.closest?.('#ct-rx')) return;
+    if (t.dataset.rx && t.tagName === 'INPUT') {
+      rxPut(rx, t.dataset.rx, t.value);
+      if (t.dataset.rx === 'track' || t.dataset.rx === 'remixer.name') { rxAutoTitle(); const x = $('#rx-remix_title'); if (x) x.value = rx.remix_title; }
+      const o = t.dataset.rx.match(/^originals\.(\d)\.name$/), l = o && $(`label[for="rx-o${o[1]}"]`); if (l) l.textContent = `${t.value || `Original artist ${+o[1] + 1}`} %`;
+    } else if (t.dataset.pc && isOwnerNow()) {
+      const h = Math.round((parseFloat(t.value.replace(',', '.')) || 0) * 100), s = rx.split = JSON.parse(JSON.stringify(rxSplit(rx))), k = t.dataset.pc, show = (id, v) => { const x = $('#rx-' + id); if (x) x.value = +(v / 100).toFixed(2); };
+      if (k === 'pool') { s.originals = rxEqual(h, rx.originals.length); s.originals.forEach((v, i) => show('o' + i, v)); }
+      else if (/^o\d$/.test(k)) { s.originals[+k[1]] = h; show('pool', rxSum(s.originals)); }
+      else s[k] = h;
+      rxTotal();
+    }
+  });
+  document.addEventListener('change', e => {
+    const rx = ctOpen?.rx, t = e.target;
+    if (!rx || !t.closest?.('#ct-rx')) return;
+    if (t.matches('.rx-from')) {
+      const x = ctOpen.people[Number(t.value)]; if (!t.value || !x) return;
+      rxPut(rx, t.dataset.to, { ...rxBlank(), ...x.p });
+      if (t.dataset.to === 'remixer') {
+        if (x.extra) { rx.meta = { ...x.extra.meta }; if (/remix/i.test(x.extra.track) && (!rx.remix_title || rx.remix_title === rx.auto)) { rx.remix_title = x.extra.track; rx.auto = ''; } }
+        rxAutoTitle();
+      }
+      rxDraw(); toast(`${x.p.name}: details filled in — check them`);
+    } else if (t.dataset.redraw) {
+      const k = t.dataset.rx;
+      if (k === 'original_id') { rxPickOriginal(t.value); if (t.value) toast('Filled in from the original contract — check it'); }
+      else rxPut(rx, k, /\.minor$/.test(k) ? t.value === 'yes' : t.value);
+      if (k === 'all_authors' && t.value === 'no' && !rx.composition.length) rx.composition.push({ name: '', role: '' });
+      if (k === 'third_party' && t.value === 'yes' && !rx.master.length) rx.master.push({ name: '', role: '' });
+      rxDraw(t.id);
+    }
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-rxa]'), rx = ctOpen?.rx, c = ctOpen?.contract;
+    if (!b || busy || view !== 'contracts') return;
+    const a = b.dataset.rxa, k = b.dataset.k;
+    if (a === 'artist-add') { rx.originals.push(rxBlank()); rxDraw(`rx-originals-${rx.originals.length - 1}-name`); }
+    else if (a === 'artist-del') { rx.originals.pop(); rxDraw(); }
+    else if (a === 'right-add') { rx[k].push({ name: '', role: '' }); rxDraw(`rx-${k}-${rx[k].length - 1}-name`); }
+    else if (a === 'right-del') { rx[k].splice(Number(b.dataset.i), 1); rxDraw(); }
+    else if (a === 'edit') {
+      const tpl = ctData?.contracts.find(x => x.id === c.template_id && isRemixTpl(x)) || ctData?.contracts.find(isRemixTpl);
+      if (!tpl) { toast('The remix template no longer exists.'); return; }
+      ctOpen = { mode: 'use', tpl, fields: [], rx: rxFrom(c), replace: c.id }; render(); rxTotal(); scrollTo(0, 0); rfLoad();
+    } else if (a === 'permit') { ctOpen.permit = b.dataset.id; $('#rx-file')?.click(); }
+    else if (a === 'permit-view') {
+      const w = window.open('', '_blank');   // (se abre ya: si no, el iPhone lo bloquea)
+      authFetch(`/api/contracts/${encodeURIComponent(c.id)}/permit?right=${encodeURIComponent(b.dataset.id)}`).then(r => r.blob()).then(x => { const u = URL.createObjectURL(x); if (w) w.location = u; else location.href = u; setTimeout(() => URL.revokeObjectURL(u), 60e3); })
+        .catch(err => { w?.close(); toast(err.message); });
+    }
+  });
+  document.addEventListener('change', async e => {
+    if (e.target.id !== 'rx-file' || busy) return;
+    const f = e.target.files?.[0], id = ctOpen?.id, right = ctOpen?.permit;
+    if (!f || !right) return;
+    const body = await f.arrayBuffer(); e.target.value = '';
+    try {
+      await ctAction(() => api('POST', `/api/contracts/${encodeURIComponent(id)}/meta`, rxMetaRead()));   // lo que se esté escribiendo en la ficha no se pierde
+      await ctAction(() => authFetch(`/api/contracts/${encodeURIComponent(id)}/permit?right=${encodeURIComponent(right)}&name=${encodeURIComponent(f.name)}`, { method: 'POST', body }), 'Permission attached');
+      ctRefresh();
+    } catch { /* aviso ya mostrado */ }
+  });
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'ct-rx') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (busy) return;
+    const rx = ctOpen.rx, tpl = ctOpen.tpl, rep = ctOpen.replace, btn = $('#ct-rx [type=submit]'), was = btn.textContent;
+    $('#ed-error').hidden = true;
+    btn.disabled = true; btn.textContent = 'Making the contract…';
+    const remix = { original_id: rx.original_id, track: rx.track, remix_title: rx.remix_title, original_date: rx.original_date, date: rx.date, originals: rx.originals, remixer: rx.remixer,
+      all_authors: rxYes(rx.all_authors), third_party: rxYes(rx.third_party), composition: rx.composition, master: rx.master, ...(isOwnerNow() ? { split: rxSplit(rx) } : {}) };
+    // al crearlo, los datos de distribución que ya se saben (se completan en la ficha)
+    const m = rx.meta, link = v => /^https?:\/\/\S+$/i.test(v || '') ? v : '';
+    const first = rep ? {} : { meta: { genre: m.genre || '', files: m.files || '', spotify: link(m.spotify), apple: link(m.apple), writers: [...rx.originals.map(p => p.legal), ...(rx.all_authors === 'no' ? rx.composition.filter(x => x.role === 'Author').map(x => x.name) : [])].filter(Boolean).join(', ') } };
+    try {
+      const r = await ctAction(() => api('POST', '/api/contracts/make', { template: tpl.id, remix, release_cat: rx.cat, ...first, ...(rep ? { replace: rep } : {}) }), rep ? 'Contract remade with the new details' : 'Contract created');
+      ctTab = 'contracts'; ctData = null; autoPlaceFor = r.ids[0]; openContract(r.ids[0]); loadContracts();
+    } catch { btn.disabled = false; btn.textContent = was; }
+  }, true);
+  /* Ficha del remix: lo legal (va en el contrato), los permisos y lo de distribución (solo aquí) */
+  const RX_META = [['genre', 'Genre'], ['language', 'Language'], ['explicit', 'Explicit lyrics'], ['writers', 'Songwriters (legal names)'], ['producers', 'Producers (legal names)'], ['isrc_original', 'ISRC of the original'], ['isrc', 'ISRC of the remix'], ['upc', 'UPC'], ['spotify', 'Remixer’s Spotify profile'], ['apple', 'Remixer’s Apple Music profile'], ['files', 'Link to the files'], ['release_date', 'Planned release date']];
+  function rxBlock(c, ed) {
+    const r = c.remix, m = r.meta || {}, free = ed && c.status === 'draft';
+    const dl = l => `<dl>${l.filter(x => x[1]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+    const who = (t, p) => `<div class="ct-group"><p class="mini">${esc(t)}</p>${dl([['Name', p.name], ['Legal name', p.legal], ['Email', p.email], ['Address', p.address], ['City', p.city], ['Guardian', p.minor ? `${p.guardian} · ${p.guardian_email}` : '']])}</div>`;
+    const list = k => r.rights.filter(x => x.side === k);
+    const perm = (k, title, none) => `<div class="rx-perm"><p class="mini">${title}</p>${list(k).length ? list(k).map(x => `
+        <div class="rx-row"><span><b>${esc(x.name)}</b> <span class="muted">${esc(x.role)}</span><br><span class="sm-txt ${x.file ? 'muted' : 'rx-bad'}">${x.file ? `Permission attached · ${esc(x.file_name || '')}` : 'Written permission missing'}</span></span>
+          <span class="docbox-btns">${x.file ? `<button type="button" class="btn ghost sm" data-rxa="permit-view" data-id="${esc(x.id)}">View</button>` : ''}${free ? `<button type="button" class="btn ${x.file ? 'ghost' : 'primary'} sm" data-rxa="permit" data-id="${esc(x.id)}">${x.file ? 'Replace' : 'Attach permission'}</button>` : ''}</span></div>`).join('') : `<p class="info">${none}</p>`}</div>`;
+    const miss = RX_META.slice(0, 5).filter(([k]) => !m[k]).map(x => x[1].replace(/ \(.*/, ''));
+    const field = ([k, l]) => `<div class="field"><label for="m-${k}">${l}</label>${k === 'explicit' ? `<select id="m-${k}" data-meta="${k}" ${ed ? '' : 'disabled'}>${[['', 'Choose…'], ['no', 'No'], ['yes', 'Yes']].map(([v, t]) => `<option value="${v}" ${m[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : `<input id="m-${k}" data-meta="${k}" value="${esc(m[k] || '')}" ${k === 'release_date' ? 'type="date"' : 'maxlength="600"'} ${ed ? '' : 'readonly'} autocomplete="off">`}</div>`;
+    return `
+      <div class="rx-head"><h2 class="ct-sub">In the contract</h2>${free ? '<button type="button" class="btn ghost sm" data-rxa="edit">Edit details</button>' : ''}</div>
+      <div class="ct-data rx-data">
+        <div class="ct-group"><p class="mini">Track</p>${dl([['Original', r.track], ['Original contract', r.original_date], ['Remix', r.remix_title], ['Date', r.date]])}</div>
+        ${r.originals.map((p, i) => who(r.originals.length > 1 ? `Original artist ${i + 1}` : 'Original artist', p)).join('')}${who('Remixer', r.remixer)}
+        <div class="ct-group"><p class="mini">Revenue split</p>${dl([['First $50 USD', 'Label'], ['Label', rxPct(r.split.label)], ...r.originals.map((p, i) => [p.name, rxPct(r.split.originals[i])]), [r.remixer.name, rxPct(r.split.remixer)]])}</div>
+      </div>
+      <div class="docbox">${perm('composition', 'Song rights (composition)', 'All its authors and publishers sign this contract.')}${perm('master', 'Recording rights (master)', 'The remix uses nothing owned by someone else.')}</div>
+      ${free ? '<input type="file" id="rx-file" class="sr-only" accept="application/pdf,image/png,image/jpeg" aria-label="Permission file" tabindex="-1">' : ''}
+      <h2 class="ct-sub">For distribution and the team <span class="rx-note">not in the contract</span></h2>
+      ${miss.length ? `<p class="info">Still missing to distribute it: ${esc(miss.join(', '))}.</p>` : ''}
+      <div class="ct-fields">${RX_META.map(field).join('')}</div>`;
+  }
+  const rxMetaRead = () => Object.fromEntries($$('[data-meta]').map(x => [x.dataset.meta, x.value.trim()]));
   function ctDetail() {
     const c = ctOpen.contract;
     if (!c) return '<p class="info">Loading…</p>';
@@ -3792,7 +4023,7 @@
             <div class="field"><label for="c-rel">Release name</label><input id="c-rel" name="release_name" value="${esc(c.release_name)}" maxlength="160" autocomplete="off"></div></div>
           <p class="info sm-txt ct-help">Release number and name are only used to file the signed contract in Drive: Year → Release number - Name.</p>` : ''}
         ${signed && !tpl ? ctDoneBlock(c, ed) : ''}
-        ${!tpl && vars.length ? ctDataBlock(vars) : ''}
+        ${c.remix ? rxBlock(c, ed) : !tpl && vars.length ? ctDataBlock(vars) : ''}
         ${docBlock(c, ed && !signed)}
         ${c.pdf ? signersBlock(c, ed && !signed) : ''}
         ${tpl ? '' : ctActivity(ctOpen.events, c)}
@@ -3804,7 +4035,7 @@
         <p class="ed-error" id="ed-error" role="alert" hidden></p>
         <div class="ed-actions">
           ${ed ? '<button type="submit" class="btn primary">Save changes</button>' : ''}
-          ${!tpl && ed && !signed && c.status !== 'void' && c.pdf && (isDraft(c) || c.signers.every(x => x.box)) && c.signers.some(x => !x.emailed_at && !x.signed) ? sendBtn(c) : ''}
+          ${!tpl && ed && !signed && c.status !== 'void' && c.pdf && (isDraft(c) || c.signers.every(x => x.box)) && !rxNeeds(c).length && c.signers.some(x => !x.emailed_at && !x.signed) ? sendBtn(c) : ''}
           ${c.signers.some(x => x.signed) && !(signed && c.file && !c.signed_pdf) ? `<button type="button" class="btn ghost" data-ct="dl-signed">${signed ? 'Download signed PDF' : 'Download PDF (signatures so far)'}</button>` : c.pdf ? '<button type="button" class="btn ghost" data-ct="dl-orig">Download PDF</button>' : ''}
           ${!tpl && signed && ed ? (c.drive_url ? `<a class="btn ghost" href="${esc(c.drive_url)}" target="_blank" rel="noopener">Open in Drive ↗</a>` : '<button type="button" class="btn ghost" data-ct="drive-one" title="Saves the signed PDF in Drive: Year → Release number - Name">Save to Drive</button>') : ''}
           ${ctMoreMenu(c, ed, signed, tpl)}
@@ -3821,6 +4052,7 @@
     const note = c.status === 'void' ? 'Cancelled: the signing links don’t work. Reactivate it from “More”.'
       : signed ? (c.drive_url ? 'Done: signed by everyone and saved in Drive. It is in Contracts → Signed.' : 'Signed by everyone. It is in Contracts → Signed. Press “Save to Drive” to keep a copy in your Drive.')
       : sent ? `Waiting for signatures: ${done} of ${n} signed. When everyone signs, it moves to Contracts → Signed and each artist gets their copy by email.`
+      : rxNeeds(c).length ? `Before sending it, attach the written permission of ${esc(rxNeeds(c).map(x => x.name).join(', '))}.`
       : 'Check the details and where each artist signs (the boxes on the document), then press “Send to sign”: each artist gets an email with their private link.';
     return `<ol class="ct-steps">${steps.map((t, i) => `<li class="${i + 1 < at ? 'done' : i + 1 === at ? 'on' : ''}"><button type="button" data-ct="step" data-step="${i + 1}"><span>${i + 1 < at ? '✓' : i + 1}</span>${t}</button></li>`).join('')}</ol>
       <p class="info ct-steps-note">${note}</p>`;
@@ -4057,10 +4289,10 @@
               ${ed && !x.signed && !isDraft(c) ? (i === act ? '<button type="button" class="btn primary sm" data-ct="sg-cancel">Cancel</button>' : `<button type="button" class="btn ghost sm" data-ct="sg-pick" ${act >= 0 ? 'disabled' : ''}>${x.box ? 'Move signature' : 'Place signature'}</button>`) : ''}
               ${x.token && !x.signed && c.status !== 'void' ? `<button type="button" class="btn ghost sm" data-ct="sg-copy" title="${esc(signerUrl(x))}">Copy link</button>${ed ? `<button type="button" class="btn ghost sm" data-ct="sg-mail">${x.emailed_at ? 'Resend email' : 'Send email'}</button>` : ''}` : ''}
               ${x.signed && x.token ? `<a class="btn ghost sm" href="${esc(signerUrl(x))}" target="_blank" rel="noopener">View</a>` : ''}
-              ${ed && !x.signed && c.signers.length > 1 ? '<button type="button" class="ic danger" data-ct="sg-del" aria-label="Remove signer">✕</button>' : ''}
+              ${ed && !x.signed && !c.remix && c.signers.length > 1 ? '<button type="button" class="ic danger" data-ct="sg-del" aria-label="Remove signer">✕</button>' : ''}
             </span>
           </div>`).join('')}
-        ${ed ? '<button type="button" class="btn ghost sm" data-ct="sg-add">+ Add signer</button>' : ''}
+        ${ed && !c.remix ? '<button type="button" class="btn ghost sm" data-ct="sg-add">+ Add signer</button>' : ''}
       </div>`;
   }
   // datos del contrato, ordenados en grupos
@@ -4272,7 +4504,7 @@
     if (el) el.outerHTML = signersBlock(c, ed);
     if (ctOpen.view) HZPDF.drawMarks(ctOpen.view.pages, ctMarks());
     $('#pdf-viewer')?.classList.toggle('placing', ctOpen.placing != null);
-    const send = $('[data-ct=send]'), canSend = ed && !isTpl(c) && c.status !== 'void' && c.pdf && c.signers.every(x => x.box) && c.signers.some(x => !x.emailed_at && !x.signed);
+    const send = $('[data-ct=send]'), canSend = ed && !isTpl(c) && c.status !== 'void' && c.pdf && c.signers.every(x => x.box) && !rxNeeds(c).length && c.signers.some(x => !x.emailed_at && !x.signed);
     if (canSend && !send) { const at = $('.ed-actions [type=submit]'); const html = sendBtn(c); if (at) at.insertAdjacentHTML('afterend', html); else $('.ed-actions')?.insertAdjacentHTML('afterbegin', html); }
   }
   function ctMarks() {
@@ -4358,6 +4590,7 @@
       const bytes = c?.id === id ? ctOpen.bytes : null, known = c?.id === id ? ctOpen.fields : null;
       const used = ctData.contracts.filter(x => x.release_cat).map(x => ({ catalog: x.release_cat })).concat((ctData.cats || []).map(x => ({ catalog: x })));
       ctOpen = { mode: 'use', tpl, fields: known, cat: nextCatalog([...(repo?.releases || []), ...used]) };
+      if (isRemixTpl(tpl)) { ctOpen.fields = []; ctOpen.rx = { ...rxNew(), cat: ctOpen.cat || '' }; render(); rfLoad(); return; }
       render(); rfLoad();
       if (!known) try {
         const b = bytes || new Uint8Array(await (await authFetch(`/api/contracts/${encodeURIComponent(id)}/pdf`)).arrayBuffer());
@@ -4389,6 +4622,7 @@
       const f = $('#ct-ed'), signers = $$('.signer', f).map(el => ({ id: el.dataset.sg, label: el.querySelector('.sg-label')?.value, email: el.querySelector('.sg-email')?.value })).filter(x => x.label !== undefined);
       try {
         if (signers.length || !isOwnerNow()) await ctAction(() => api('POST', '/api/contracts', { id: c.id, title: f.elements.title?.value ?? c.title, artist: f.elements.artist?.value ?? c.artist, email: signers[0]?.email ?? c.email, notes: f.elements.notes.value, signers }));
+        if (c.remix) await ctAction(() => api('POST', `/api/contracts/${encodeURIComponent(c.id)}/meta`, rxMetaRead()));
         if (!await confirmBox(isDraft(c) ? `Send this draft to ${signers[0]?.email || c.signers[0]?.email || 'the artist'}? They can only read it online.` : `Send “${ctShow(c)}” to sign? ${c.signers.length > 1 ? 'Each signer gets' : 'The artist gets'} an email with a private link.`, 'Send')) return;
         const r = await ctAction(() => api('POST', `/api/contracts/${encodeURIComponent(c.id)}/send`));
         toast(r?.ok ? `Sent: ${r.sent} email${r.sent === 1 ? '' : 's'}` : r?.error || 'The email could not be sent');
@@ -4540,7 +4774,8 @@
         const c = ctOpen.contract;
         const signers = $$('.signer', f).map(el => ({ id: el.dataset.sg, label: el.querySelector('.sg-label')?.value, email: el.querySelector('.sg-email')?.value })).filter(x => x.label !== undefined);
         await ctAction(() => api('POST', '/api/contracts', { id: c.id, title: f.elements.title?.value ?? c.title, artist: f.elements.artist?.value ?? c.artist, email: signers[0]?.email ?? c.email, notes: f.elements.notes.value, signers,
-          ...(f.elements.release_cat ? { release_cat: f.elements.release_cat.value, release_name: f.elements.release_name.value } : {}) }), 'Saved');
+          ...(f.elements.release_cat ? { release_cat: f.elements.release_cat.value, release_name: f.elements.release_name.value } : {}) }), c.remix ? '' : 'Saved');
+        if (c.remix) await ctAction(() => api('POST', `/api/contracts/${encodeURIComponent(c.id)}/meta`, rxMetaRead()), 'Saved');
         // se queda todo como está; solo se ponen al día los datos y el título
         const r = await api('GET', `/api/contracts/${encodeURIComponent(c.id)}`).catch(() => null);
         if (r && ctOpen?.id === c.id) { ctOpen.contract = r.contract; ctOpen.events = r.events || []; const h = $('.ct-ed .head h1'); if (h) h.textContent = ctShow(r.contract); }

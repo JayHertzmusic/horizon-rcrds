@@ -90,7 +90,8 @@ const LX = {
 };
 // letra sin tabla (acentos, otros alfabetos…): la de su letra base, o una ancha
 const glyphW = (ch, bold) => { const t = bold ? LX.b : LX.r; return t[ch] ?? t[ch.normalize('NFD')[0]] ?? (/\p{Lu}/u.test(ch) ? .8 : .7); };
-export async function docFromTemplate(env, docUrl, values, title) {
+// flow: los datos son párrafos enteros (Remix Authorization): fluyen como texto normal, sin encoger la letra
+export async function docFromTemplate(env, docUrl, values, title, { flow = false } = {}) {
   const tok = await horizonToken(env);
   const d = docParts(docUrl);
   if (!d) throw new Error('The template’s Google Doc link is not valid.');
@@ -132,6 +133,11 @@ export async function docFromTemplate(env, docUrl, values, title) {
       const fields = ['underline', 'italic', 'smallCaps', 'strikethrough', 'bold', 'weightedFontFamily', 'fontSize', 'foregroundColor'];
       for (const f of ['weightedFontFamily', 'fontSize', 'foregroundColor']) if (ls[f]) style[f] = ls[f];
       requests.push({ updateTextStyle: { range: { startIndex: startIndex + pre.length, endIndex: startIndex + pre.length + v.length, tabId: tab }, textStyle: style, fields: fields.join(',') } });
+    }
+    if (flow) {
+      // cada raya de firma va siempre en la misma página que su nombre (y alineada con la primera)
+      if (b.name === 'Other signatures') requests.push({ updateParagraphStyle: { range: { startIndex, endIndex: startIndex + v.length, tabId: tab }, paragraphStyle: { keepWithNext: true, keepLinesTogether: true, indentStart: { magnitude: 10.5, unit: 'PT' }, indentFirstLine: { magnitude: 10.5, unit: 'PT' } }, fields: 'keepWithNext,keepLinesTogether,indentStart,indentFirstLine' } });
+      continue;
     }
     // dato largo (p. ej. una dirección): se reduce SOLO la letra de ese dato lo justo para que su línea siga siendo una
     // (si saltara a otra, bajaría todo el texto y las firmas se irían a otra página). Mínimo 5 pt. Vale para cualquier hueco

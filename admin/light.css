@@ -146,8 +146,6 @@ html.light .ct-group dt { color: var(--muted, #656565); }
 html.light .ct-group dd { color: #000000; }
 html.light .sg-f > span { color: var(--muted, #656565); }
 html.light .signers.is-placing .signers-head .muted { color: #000000; }
-html.light .ct-artist { background: #f4f4f4; }
-html.light .ct-artist legend { color: #000000; }
 html.light .cal-date b { color: #000000; }
 html.light .cal-pick { background: #ededed; }
 html.light .ct-log .link { color: #000000; }
@@ -467,6 +465,8 @@ html.light .bp { background: rgba(0, 0, 0, 0.03); }
 html.light .bp:hover { background: rgba(0, 0, 0, 0.08); }
 html.light .bp.on { border-color: #000000; background: rgba(0, 0, 0, 0.08); }
 html.light .row.ct.dragging { background: rgba(0, 0, 0, 0.06); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.022); }
+html.light .cd { background: #f2f2f2; }
+html.light .cd-t h2 { color: #000000; }
 
 html.light .cm-dots i { box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, .35); }
 html.light .cm-dots i.sent { box-shadow: 0 0 6px rgba(34, 197, 94, .6); }

@@ -3617,6 +3617,21 @@
   // el nombre y el email de cada artista se escriben una vez (arriba de su bloque) y van también al contrato
   const isDupField = name => /^artist( \d)? name$|^(artist \d )?e-?mail$/i.test(name);
   const fieldDefault = f => /date/i.test(f.name) && !/original/i.test(f.name) ? today() : /^label (representative|signatory)$/i.test(f.name) ? f.current : '';
+  // tarjeta de un bloque del formulario: icono, título, para qué es y, a la derecha, lo que la rellena sola
+  const CD_IC = {
+    form: '<path d="M8 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H16"/><rect x="8" y="3" width="8" height="3.5" rx="1"/><path d="M8.5 11.5h7M8.5 15.5h4.5"/>',
+    disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6.2A5.8 5.8 0 0 1 17.8 12"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/>',
+    label: '<path d="M5 21V5.500A1.500 1.500 0 0 1 6.500 4h7A1.500 1.500 0 0 1 15 5.500V21M15 10h2.500A1.500 1.500 0 0 1 19 11.500V21M3 21h18M8.500 8h3M8.500 12h3M8.500 16h3"/>',
+    rights: '<path d="M12 3l7.500 3v5.500c0 4.500-3.100 7.900-7.500 9.500-4.400-1.600-7.500-5-7.500-9.500V6z"/><path d="M9 12l2.200 2.200L15.200 10"/>',
+    split: '<circle cx="7.500" cy="7.500" r="2.500"/><circle cx="16.500" cy="16.500" r="2.500"/><path d="M18 6L6 18"/>',
+  };
+  const cdCard = (ic, title, sub, inner, { from = '', cls = '' } = {}) => `
+        <section class="cd ${cls}">
+          <div class="cd-h"><span class="cd-ic"><svg viewBox="0 0 24 24" aria-hidden="true">${CD_IC[ic]}</svg></span><div class="cd-t"><h2>${title}</h2><p>${sub}</p></div>${from}</div>
+          ${inner}
+        </section>`;
+  const cdGrid = (l, cls = '') => l.length ? `<div class="cd-g ${cls}">${l.join('')}</div>` : '';
   function ctUse() {
     const t = ctOpen.tpl, fields = ctOpen.fields, rf = ctOpen.rf;
     if (ctOpen.rx) { setTimeout(rxTotal, 0); return rxForm(); }
@@ -3632,56 +3647,49 @@
         <div class="ed-actions"><button type="submit" class="btn primary">Send draft</button><button type="button" class="btn ghost" data-ct="back">Cancel</button></div>
       </form>`;
     const n = artistsOf(t), copies = isCopies(t);
-    const label = f => esc(f.name.replace(/^Artist \d /i, '').replace(/^./, x => x.toUpperCase()));
+    const label = f => esc(f.name.replace(/^(Artist \d|Label) /i, '').replace(/^./, x => x.toUpperCase()));
     const fieldHtml = (f, i, k = 0) => { const nm = fieldInput(i, fieldArtist(f.name, n, copies), k); return `<div class="field"><label for="u-${nm}">${label(f)}</label><input id="u-${nm}" name="${nm}" maxlength="500" value="${esc(fieldDefault(f))}" autocomplete="off"></div>`; };
     const all = (fields || []).map((f, i) => [f, i, fieldArtist(f.name, n, copies)]);
     const isLabel = f => /^label /i.test(f.name);
     const general = all.filter(([f, , w]) => w === 0 && !isLabel(f)), labelF = all.filter(([f, , w]) => w === 0 && isLabel(f)), mine = k => all.filter(([f, , w]) => (w === k || w === 'each') && !isDupField(f.name));
-    const picker = k => rf?.list?.length ? `<div class="field"><label for="u-from${k}">${n > 1 ? 'Fill from this artist’s Release Form' : 'Fill from a Release Form response'}</label><select id="u-from${k}" class="u-from" data-k="${k}"><option value="">Choose a response…</option>${rfOptions(n).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></div>` : '';
-    const who = k => `<div class="row2 wide"><div class="field"><label for="u-cn${k - 1}">Artist name</label><input id="u-cn${k - 1}" name="cn${k - 1}" maxlength="60" autocomplete="off"></div>
-          <div class="field"><label for="u-em${k - 1}">Email (the signing link goes here)</label><input id="u-em${k - 1}" name="em${k - 1}" type="email" maxlength="160" autocomplete="off"></div></div>`;
-    const grid = l => l.length ? `<div class="ct-fields">${l.join('')}</div>` : '';
+    const picker = k => rf?.list?.length ? `<div class="cd-from"><label class="sr-only" for="u-from${k}">${n > 1 ? `Fill artist ${k} from a Release Form` : 'Fill from a Release Form'}</label><select id="u-from${k}" class="u-from" data-k="${k}"><option value="">${n > 1 ? 'Fill from a Release Form…' : 'Choose a response…'}</option>${rfOptions(n).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></div>` : '';
+    // nombre y nombre legal, email y edad, dirección y ciudad: de dos en dos
+    const artist = k => {
+      const own = mine(k).map(([f, i]) => [/legal/i.test(f.name), fieldHtml(f, i, k)]);
+      return cdGrid([`<div class="field"><label for="u-cn${k - 1}">Artist name</label><input id="u-cn${k - 1}" name="cn${k - 1}" maxlength="60" autocomplete="off"></div>`, ...own.filter(x => x[0]).map(x => x[1]),
+        `<div class="field"><label for="u-em${k - 1}">Email · signing link goes here</label><input id="u-em${k - 1}" name="em${k - 1}" type="email" maxlength="160" autocomplete="off"></div>`, ...own.filter(x => !x[0]).map(x => x[1])]);
+    };
     const head = `
         <button type="button" class="back" data-ct="back">← Contracts</button>
         <p class="eyebrow">New contract · template “${esc(t.title)}”</p>
         <h1>CONTRACT DETAILS</h1>`;
-    // la fecha va al lado del número de release y el nombre del release en su sitio (junto a Track)
+    // la fecha va al lado del número de release y el nombre del release junto a Track
     const relName = '<div class="field"><label for="u-rel">Release name</label><input id="u-rel" name="release_name" maxlength="160" autocomplete="off" placeholder="Track title"></div>';
     const dateF = general.find(([f]) => /^date$/i.test(f.name));
-    const generalHtml = general.map(([f, i]) => dateF && f === dateF[0] ? relName : fieldHtml(f, i));
-    const release = `
-        <div class="row2 wide"><div class="field"><label for="u-cat">Release number</label><input id="u-cat" name="release_cat" maxlength="40" value="${esc(ctOpen.cat || '')}" autocomplete="off"></div>
-          ${dateF ? fieldHtml(dateF[0], dateF[1]) : relName}</div>
-        <div class="field"><label for="u-title">Contract title</label><input id="u-title" name="title" maxlength="160" value="${esc(t.title)} — " autocomplete="off"></div>`;
+    const release = cdCard('disc', 'Release', 'What is being signed', cdGrid([
+      `<div class="field"><label for="u-cat">Release number</label><input id="u-cat" name="release_cat" maxlength="40" value="${esc(ctOpen.cat || '')}" autocomplete="off"></div>`,
+      ...(dateF ? [fieldHtml(dateF[0], dateF[1])] : []), ...general.filter(x => x !== dateF).map(([f, i]) => fieldHtml(f, i)), relName])
+      + `<div class="field"><label for="u-title">Contract title</label><input id="u-title" name="title" maxlength="160" value="${esc(t.title)} — " autocomplete="off"></div>${fields ? '' : '<p class="info">Reading the template…</p>'}`);
+    const labelCard = labelF.length ? cdCard('label', 'Label', 'Already filled in', cdGrid(labelF.map(([f, i]) => fieldHtml(f, i)))) : '';
+    const note = fields ? '<p class="info">Everything goes into the contract in every place it appears. Every detail is needed.</p>' : '';
     const end = `
         <p class="ed-error" id="ed-error" role="alert" hidden></p>
         <div class="ed-actions"><button type="submit" class="btn primary" ${fields ? '' : 'disabled'}>Create contract</button><button type="button" class="btn ghost" data-ct="back">Cancel</button></div>`;
-    const reading = !fields ? '<p class="info">Reading the template…</p>' : '';
-    // 1 artista: todo seguido, sin recuadros
+    // 1 artista: el Release Form arriba, porque rellena casi todo
     if (n === 1) return `
-      <form id="ct-use" class="editor ct-ed" novalidate>${head}
-        ${picker(1)}
-        <h2 class="ct-sub">Release</h2>
-        ${release}${reading}${grid(generalHtml)}
-        ${labelF.length ? `<h2 class="ct-sub">Label</h2>${grid(labelF.map(([f, i]) => fieldHtml(f, i)))}` : ''}
-        <h2 class="ct-sub">Artist</h2>
-        ${who(1)}${grid(mine(1).map(([f, i]) => fieldHtml(f, i, 1)))}
-        ${fields ? '<p class="info">Everything goes into the contract in every place it appears. Every detail is needed.</p>' : ''}${end}
+      <form id="ct-use" class="editor ct-ed cd-form" novalidate>${head}
+        ${picker(1) ? cdCard('form', 'Fill from a Release Form', 'Fills in the track and the artist', '', { from: picker(1), cls: 'cd-fill' }) : ''}
+        ${release}
+        ${cdCard('user', 'Artist', 'Who signs the contract', artist(1))}
+        ${labelCard}${note}${end}
       </form>`;
-    // varios artistas: un recuadro por artista con su Release Form, su nombre, su email y sus datos
+    // varios artistas: una tarjeta por artista con su Release Form, su nombre, su email y sus datos
     return `
-      <form id="ct-use" class="editor ct-ed" novalidate>${head}
-        <h2 class="ct-sub">Release</h2>
-        ${release}${reading}${grid(generalHtml)}
-        ${labelF.length ? `<h2 class="ct-sub">Label</h2>${grid(labelF.map(([f, i]) => fieldHtml(f, i)))}` : ''}
-        <h2 class="ct-sub">Artists · ${copies ? 'each one gets their own copy, with their own details, and signs it' : 'all of them sign this contract'}</h2>
-        ${Array.from({ length: n }, (_, x) => `
-        <fieldset class="ct-artist">
-          <legend>Artist ${x + 1}</legend>
-          ${picker(x + 1)}${who(x + 1)}${grid(mine(x + 1).map(([f, i]) => fieldHtml(f, i, x + 1)))}
-        </fieldset>`).join('')}
+      <form id="ct-use" class="editor ct-ed cd-form" novalidate>${head}
+        ${release}
+        ${Array.from({ length: n }, (_, x) => cdCard('user', `Artist ${x + 1}`, copies ? 'Gets their own copy and signs it' : 'Signs this contract', artist(x + 1), { from: picker(x + 1) })).join('')}
         ${copies && (n < 8 || n > tplArtists(t)) ? `<div class="copy-btns">${n < 8 ? '<button type="button" class="btn ghost sm" data-ct="copy-add">+ Add artist</button>' : ''}${n > tplArtists(t) ? '<button type="button" class="btn ghost sm" data-ct="copy-del">Remove last</button>' : ''}</div>` : ''}
-        ${fields ? '<p class="info">Everything goes into the contract in every place it appears. Every detail is needed.</p>' : ''}${end}
+        ${labelCard}${note}${end}
       </form>`;
   }
   /* Un contrato, una copia por artista (p. ej. «4+ Artists»: 4 o más): mismos datos, cada uno firma la suya */
@@ -3811,18 +3819,12 @@
     const rx = ctOpen.rx, t = ctOpen.tpl, own = isOwnerNow(), n = rx.originals.length, people = ctOpen.people = rxPeople(), sp = rxSplit(rx), idOf = p => 'rx-' + p.replace(/\./g, '-');
     const inp = (path, label, v, o = {}) => `<div class="field"><label for="${idOf(path)}">${label}</label><input id="${idOf(path)}" data-rx="${path}" value="${esc(v)}" maxlength="${o.max || 160}" ${o.type ? `type="${o.type}"` : ''} ${o.ph ? `placeholder="${esc(o.ph)}"` : ''} autocomplete="off"></div>`;
     const sel = (path, label, v, opts) => `<div class="field"><label for="${idOf(path)}">${label}</label><select id="${idOf(path)}" data-rx="${path}" data-redraw="1">${opts.map(([k, x]) => `<option value="${esc(k)}" ${k === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
-    const card = (path, title, p) => `
-        <fieldset class="ct-artist">
-          <legend>${title}</legend>
-          ${path === 'remixer' && people.length ? `<div class="field"><label for="rx-from">Release Form (fills in everything below)</label><select id="rx-from" class="rx-from"><option value="">Choose the remixer’s form…</option>${people.map((x, i) => `<option value="${i}">${esc([x.p.name, x.extra.track].filter(Boolean).join(' – '))}</option>`).join('')}</select></div>` : ''}
-          <div class="ct-fields">
-            ${inp(path + '.name', 'Artist name', p.name, { max: 60 })}${inp(path + '.legal', 'Legal name', p.legal, { max: 120 })}
-            ${inp(path + '.email', p.minor ? 'Artist’s email' : 'Email (the signing link goes here)', p.email, { type: 'email' })}
-            ${inp(path + '.address', 'Address & zip code', p.address, { max: 200 })}${inp(path + '.city', 'City & country', p.city, { max: 120 })}
-            ${sel(path + '.minor', 'Age', p.minor ? 'yes' : 'no', [['no', '18 or older'], ['yes', 'Under 18: the legal guardian signs']])}
-            ${p.minor ? inp(path + '.guardian', 'Guardian’s legal name', p.guardian, { max: 120 }) + inp(path + '.guardian_email', 'Guardian’s email (the link goes here)', p.guardian_email, { type: 'email' }) : ''}
-          </div>
-        </fieldset>`;
+    const card = (path, title, p) => cdCard('user', title, path === 'remixer' ? 'Made the remix and signs' : 'Owns the original and signs', cdGrid([
+      inp(path + '.name', 'Artist name', p.name, { max: 60 }), inp(path + '.legal', 'Legal name', p.legal, { max: 120 }),
+      inp(path + '.email', p.minor ? 'Artist’s email' : 'Email · signing link goes here', p.email, { type: 'email' }), sel(path + '.minor', 'Age', p.minor ? 'yes' : 'no', [['no', '18 or older'], ['yes', 'Under 18: the legal guardian signs']]),
+      ...(p.minor ? [inp(path + '.guardian', 'Guardian’s legal name', p.guardian, { max: 120 }), inp(path + '.guardian_email', 'Guardian’s email · signing link goes here', p.guardian_email, { type: 'email' })] : []),
+      inp(path + '.address', 'Address & zip code', p.address, { max: 200 }), inp(path + '.city', 'City & country', p.city, { max: 120 })]),
+      { from: path === 'remixer' && people.length ? `<div class="cd-from"><label class="sr-only" for="rx-from">Fill the remixer from a Release Form</label><select id="rx-from" class="rx-from"><option value="">Fill from a Release Form…</option>${people.map((x, i) => `<option value="${i}">${esc([x.p.name, x.extra.track].filter(Boolean).join(' – '))}</option>`).join('')}</select></div>` : '' });
     const rightsRows = (k, add) => `${rx[k].map((x, i) => `
           <div class="rx-right">${inp(`${k}.${i}.name`, k === 'composition' ? 'Name' : 'Who owns it', x.name, { max: 120 })}
             ${k === 'composition' ? sel(`${k}.${i}.role`, 'What they are', x.role, [['', 'Choose…'], ['Author', 'Author'], ['Publisher', 'Publisher']]) : inp(`${k}.${i}.role`, 'What the remix uses', x.role, { max: 120, ph: 'e.g. vocal sample from “…”' })}
@@ -3832,30 +3834,26 @@
     const share = (path, label, h) => `<div class="field"><label for="rx-${path}">${label}</label><input id="rx-${path}" data-pc="${path}" value="${+(h / 100).toFixed(2)}" inputmode="decimal" maxlength="6" autocomplete="off"></div>`;
     const nameOf = i => rx.originals[i].name || `Original artist ${i + 1}`;
     return `
-      <form id="ct-rx" class="editor ct-ed" novalidate>
+      <form id="ct-rx" class="editor ct-ed cd-form" novalidate>
         <button type="button" class="back" data-ct="back">← Contracts</button>
         <p class="eyebrow">${ctOpen.replace ? 'Remix authorization' : `New contract · template “${esc(t.title)}”`}</p>
         <h1>${ctOpen.replace ? 'EDIT DETAILS' : 'REMIX DETAILS'}</h1>
         <p class="info lead">One document that the original artists and the remixer sign, each with their own private link.</p>
-        <h2 class="ct-sub">Original track</h2>
-        <div class="ct-fields">${inp('track', 'Original track', rx.track)}${inp('original_date', 'Date of the original contract', rx.original_date, { max: 10, ph: 'DD.MM.YYYY' })}</div>
-        <h2 class="ct-sub">Remix</h2>
-        <div class="ct-fields">${inp('remix_title', 'Remix title', rx.remix_title)}${inp('date', 'Date of this authorization', rx.date, { max: 10, ph: 'DD.MM.YYYY' })}${inp('cat', 'Release number (panel and Drive only)', rx.cat, { max: 40 })}</div>
-        <h2 class="ct-sub">Who signs</h2>
+        ${cdCard('disc', 'Original track', 'The song that was remixed', cdGrid([inp('track', 'Original track', rx.track), inp('original_date', 'Date of the original contract', rx.original_date, { max: 10, ph: 'DD.MM.YYYY' })]))}
+        ${cdCard('disc', 'Remix', 'What is being signed', inp('remix_title', 'Remix title', rx.remix_title) + cdGrid([inp('date', 'Date of this authorization', rx.date, { max: 10, ph: 'DD.MM.YYYY' }), inp('cat', 'Release number · panel and Drive only', rx.cat, { max: 40 })]))}
         ${rx.originals.map((p, i) => card(`originals.${i}`, n > 1 ? `Original artist ${i + 1}` : 'Original artist', p)).join('')}
         <div class="copy-btns">${n < 7 ? '<button type="button" class="btn ghost sm" data-rxa="artist-add">+ Add original artist</button>' : ''}${n > 1 ? '<button type="button" class="btn ghost sm" data-rxa="artist-del">Remove last</button>' : ''}</div>
         ${card('remixer', 'Remixer', rx.remixer)}
-        <h2 class="ct-sub">Song rights (composition)</h2>
+        ${cdCard('rights', 'Rights', 'The song (composition) and the recording (master)', `
         ${sel('all_authors', 'Do all the authors and publishers of the song sign this contract?', rx.all_authors, [['', 'Choose…'], ['yes', 'Yes, all of them sign'], ['no', 'No, there are other authors or a publisher']])}
         ${rx.all_authors === 'no' ? rightsRows('composition', '+ Add author or publisher') : ''}
-        <h2 class="ct-sub">Recording rights (master)</h2>
         ${sel('third_party', 'Does the remix use samples or vocals owned by someone else?', rx.third_party, [['', 'Choose…'], ['no', 'No'], ['yes', 'Yes']])}
-        ${rx.third_party === 'yes' ? rightsRows('master', '+ Add owner') : ''}
-        <h2 class="ct-sub">Revenue split</h2>
-        ${own ? `<div class="ct-fields">${share('label', 'Label %', sp.label)}${share('pool', n > 1 ? 'Original artists together %' : 'Original artist %', rxSum(sp.originals))}${share('remixer', 'Remixer %', sp.remixer)}</div>
-        ${n > 1 ? `<div class="ct-fields">${sp.originals.map((h, i) => share(`o${i}`, `${esc(nameOf(i))} %`, h)).join('')}</div>` : ''}
+        ${rx.third_party === 'yes' ? rightsRows('master', '+ Add owner') : ''}`)}
+        ${cdCard('split', 'Revenue split', 'What each one earns', `
+        ${own ? `${cdGrid([share('label', 'Label %', sp.label), share('pool', n > 1 ? 'Original artists %' : 'Original artist %', rxSum(sp.originals)), share('remixer', 'Remixer %', sp.remixer)], 'cd-g3')}
+        ${n > 1 ? cdGrid(sp.originals.map((h, i) => share(`o${i}`, `${esc(nameOf(i))} %`, h)), 'cd-g3') : ''}
         <p class="info" id="rx-total"></p>` : `<p class="info">${esc([`Label ${rxPct(sp.label)}`, ...sp.originals.map((h, i) => `${nameOf(i)} ${rxPct(h)}`), `${rx.remixer.name || 'Remixer'} ${rxPct(sp.remixer)}`].join(' · '))}. Only owners can change it.</p>`}
-        <p class="info">The label keeps the first $50 USD of the remix before the split. The contract says so.</p>
+        <p class="info">The label keeps the first $50 USD of the remix before the split. The contract says so.</p>`)}
         <p class="ed-error" id="ed-error" role="alert" hidden></p>
         <div class="ed-actions"><button type="submit" class="btn primary">${ctOpen.replace ? 'Save and remake the contract' : 'Create contract'}</button><button type="button" class="btn ghost" data-ct="back">Cancel</button></div>
       </form>`;

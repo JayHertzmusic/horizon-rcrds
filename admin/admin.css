@@ -995,8 +995,6 @@ html, body, * { scrollbar-width: none; }
 .row.ct.is-new { border-color: rgba(255, 59, 71, .55); }
 .ct-new { color: #ff6b74; font-weight: 700; }
 .ct-tabs .ct-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: #ff3b47; vertical-align: 2px; }
-.ct-artist { margin: 0 0 16px; padding: 14px 16px 2px; border: 1px solid var(--line-2); border-radius: 8px; background: #0b0b0b; min-width: 0; }
-.ct-artist legend { padding: 0 8px; margin-left: -8px; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #fff; }
 .ct-draft { max-width: 560px; }
 /* calendario */
 .row.cal { grid-template-columns: 58px minmax(0, 1fr) auto auto; gap: 18px; padding: 14px 8px; }
@@ -2581,7 +2579,7 @@ html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-selec
 @media (max-width: 640px) { .row.ct.can-sort { grid-template-areas: none; } .row.ct.can-sort .grip { width: 38px; } }
 .row.ct .meta b { white-space: normal; overflow-wrap: anywhere; }   /* «Artistas – Track» entero: si no cabe, baja a otra línea */
 /* Remix Authorization: formulario y ficha */
-#ct-rx .ct-artist, #ct-rx .field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+#ct-rx .field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 #ct-rx select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .rx-right { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; gap: 0 16px; align-items: end; }
 .rx-right .ic { margin-bottom: 18px; }
@@ -2596,3 +2594,39 @@ html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-selec
 .rx-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
 .rx-note { margin-left: 6px; font: 400 13px/1 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
 @media (max-width: 640px) { .rx-right { grid-template-columns: minmax(0, 1fr) 36px; } .rx-right .field:first-child { grid-column: 1 / -1; } }
+/* Contract details: una tarjeta por bloque (Release, Artist, Label…) */
+.cd-form { max-width: 900px; }
+.cd-form h1 { margin-bottom: 20px; }
+.cd { margin: 0 0 14px; padding: 18px 20px 4px; background: #0d0d0d; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.cd-h { display: flex; align-items: center; gap: 13px; margin: 0 0 16px; }
+.cd-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; background: rgba(91, 141, 239, .13); color: #5b8def; }
+.cd-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.cd-t { min-width: 0; }
+.cd-t h2 { margin: 0; font: 600 17px/1.25 'Barlow', sans-serif; letter-spacing: 0; text-transform: none; color: #fff; }
+.cd-t p { margin: 1px 0 0; font-size: 13.5px; line-height: 1.35; color: var(--muted); }
+.cd-from { flex: 0 1 300px; min-width: 0; margin-left: auto; }
+.cd-from select { width: 100%; text-overflow: ellipsis; border-color: rgba(91, 141, 239, .45); background-color: rgba(91, 141, 239, .08); }
+.cd-from select:focus { border-color: #5b8def; }
+.cd-fill { padding: 14px 20px; background: rgba(91, 141, 239, .07); border-color: rgba(91, 141, 239, .32); }
+.cd-fill .cd-h { margin: 0; }
+.cd-fill .cd-from { flex-basis: 52%; }
+.cd-fill .cd-from select { min-height: 44px; background-color: var(--panel-2); }
+.cd-g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.cd-g > .field:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.cd-g.cd-g3 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.cd-g.cd-g3 > .field:last-child { grid-column: auto; }
+.cd .field { gap: 6px; margin-bottom: 14px; grid-template-columns: minmax(0, 1fr); align-content: end; }
+.cd .field label { font-weight: 600; letter-spacing: .1em; }
+.cd .field input, .cd select { border-radius: 6px; }
+.cd .field select { width: 100%; min-height: 46px; text-overflow: ellipsis; }
+.cd > .info { margin: 0 0 14px; }
+.cd .copy-btns { margin-bottom: 12px; }
+.cd .rx-right .ic { margin-bottom: 22px; }
+@media (max-width: 640px) {
+  .cd { padding: 16px 14px 2px; }
+  .cd-g { grid-template-columns: minmax(0, 1fr); }
+  .cd-h { flex-wrap: wrap; }
+  .cd-t { flex: 1; }
+  .cd-from, .cd-fill .cd-from { flex: 1 0 100%; margin: 0; }
+  .cd-fill { padding: 14px; }
+}

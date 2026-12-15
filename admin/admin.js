@@ -4001,7 +4001,7 @@
         ${c.pdf ? `
           <div class="pdf-viewer" id="pdf-viewer"><p class="info">Loading PDF…</p></div>` : c.pdf_state === 'making' ? '<div class="pdf-viewer" id="pdf-viewer"><p class="info">Making the PDF… (a few seconds)</p></div>'
           : /^error/.test(c.pdf_state || '') ? `<p class="login-error" role="alert">The PDF could not be made (${esc(c.pdf_state.replace(/^error:\s*/, ''))}).${ed && c.doc_url ? ' <button type="button" class="btn ghost sm" data-ct="doc-pdf">Try again</button>' : ''}</p>`
-          : `<p class="ct-step">Upload the contract PDF (downloaded from Google Docs).</p>`}
+          : `<p class="ct-step">Upload the contract PDF (downloaded from Google Docs).${ed && !signed && !isOwnerNow() ? ' <label class="btn ghost sm" for="ct-pdf">Upload the PDF</label>' : ''}</p>`}
         <div class="field" style="margin-top:18px"><label for="c-notes">Internal notes (the artist can’t see them)</label><textarea id="c-notes" name="notes" rows="2" maxlength="2000" ${ed ? '' : 'readonly'}>${esc(c.notes)}</textarea></div>
         <p class="ed-error" id="ed-error" role="alert" hidden></p>
         <div class="ed-actions">
@@ -4020,7 +4020,7 @@
     const n = c.signers.length, done = c.signers.filter(x => x.signed).length, sent = !!c.sent_at || c.signers.some(x => x.emailed_at), signed = c.status === 'signed';
     const at = signed ? (c.drive_url ? 5 : 4) : sent ? 3 : 1;
     const steps = ['Details', 'Send to sign', 'Signed', 'Saved in Drive'];
-    const note = c.status === 'void' ? 'Cancelled: the signing links don’t work. Reactivate it from “More”.'
+    const note = c.status === 'void' ? 'Cancelled: the signing links don’t work. ' + (isOwnerNow() ? 'Reactivate it from “More”.' : 'An owner can reactivate it.')
       : signed ? (c.drive_url ? 'Done: signed by everyone and saved in Drive. It is in Contracts → Signed.' : 'Signed by everyone. It is in Contracts → Signed. Press “Save to Drive” to keep a copy in your Drive.')
       : sent ? `Waiting for signatures: ${done} of ${n} signed. When everyone signs, it moves to Contracts → Signed and each artist gets their copy by email.`
       : rxNeeds(c).length ? `Before sending it, attach the written permission of ${esc(rxNeeds(c).map(x => x.name).join(', '))}.`
@@ -4161,13 +4161,14 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#doc-ov')) { $('#doc-ov').remove(); document.body.style.overflow = ''; } });
   // opciones que casi no se usan, explicadas
   function ctMoreMenu(c, ed, signed, tpl) {
+    if (!isOwnerNow()) return '';   // solo owners (el servidor también lo exige)
     const items = [];
     if (ed && !signed) items.push(`<label class="ct-mi" for="ct-pdf"><b>${c.pdf ? 'Upload a different PDF' : 'Upload the PDF'}</b><span>${c.pdf ? 'Replaces the contract document with a PDF from your computer.' : 'The contract document, exported from Google Docs.'}</span></label>`);
     if (c.pdf && c.signers.some(x => x.signed)) items.push('<button type="button" class="ct-mi" data-ct="dl-orig"><b>Download PDF without signatures</b><span>The document as it was sent to sign.</span></button>');
     if (c.file) items.push('<button type="button" class="ct-mi" data-ct="dl-file"><b>View the copy signed on paper</b><span>The signed PDF you uploaded.</span></button>');
-    if (!tpl && ed && !signed && isOwnerNow() && !c.signers.some(x => x.signed)) items.push('<label class="ct-mi" for="ct-arch"><b>Upload a copy signed on paper</b><span>If the artist signed outside the web, upload that PDF: the contract is marked as signed.</span></label>');
+    if (!tpl && ed && !signed && !c.signers.some(x => x.signed)) items.push('<label class="ct-mi" for="ct-arch"><b>Upload a copy signed on paper</b><span>If the artist signed outside the web, upload that PDF: the contract is marked as signed.</span></label>');
     if (!tpl && ed && !signed) items.push(`<button type="button" class="ct-mi" data-ct="${c.status === 'void' ? 'unvoid' : 'void'}"><b>${c.status === 'void' ? 'Reactivate contract' : 'Cancel contract'}</b><span>${c.status === 'void' ? 'The signing links work again.' : 'The signing links stop working. You can reactivate it later.'}</span></button>`);
-    if (ed && (!signed || auth.user.owner)) items.push(`<button type="button" class="ct-mi danger" data-ct="del"><b>Delete ${tpl ? 'template' : 'contract'}</b><span>Deletes it and its PDF for good.</span></button>`);
+    if (ed) items.push(`<button type="button" class="ct-mi danger" data-ct="del"><b>Delete ${tpl ? 'template' : 'contract'}</b><span>Deletes it and its PDF for good.</span></button>`);
     return items.length ? `<details class="ct-more"><summary class="btn ghost">More ▾</summary><div class="ct-menu">${items.join('')}</div></details>` : '';
   }
   /* El texto del contrato se edita en su pestaña del Google Doc, dentro del panel; el PDF lo genera Google. */

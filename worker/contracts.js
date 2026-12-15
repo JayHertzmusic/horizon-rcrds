@@ -189,7 +189,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   if (!can('view')) throw new ContractError(403, 'You have no Contracts access.');
   const edit = () => { if (!can('edit') || s.sync) throw new ContractError(403, 'You can only view contracts.'); };
   // quién firma, dónde firma cada uno y el texto (Google Doc): solo los owners
-  const ownerOnly = () => { if (!s.owner) throw new ContractError(403, 'Only owners can change who signs, the signature positions or the contract text.'); };
+  const ownerOnly = (msg = 'Only owners can change who signs, the signature positions or the contract text.') => { if (!s.owner) throw new ContractError(403, msg); };
 
   if (p === '/api/contracts' && m === 'GET') {
     const [{ results: rows }, { results: sg }, cal] = await Promise.all([DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all(), DB.prepare('SELECT * FROM contract_signers ORDER BY idx').all(),
@@ -450,7 +450,8 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   }
   if (!mm[2] && m === 'DELETE') {
     edit();
-    if ((signed || anySigned) && !s.owner) throw new ContractError(403, 'Only owners can delete a signed contract.');
+    // (el equipo no borra: solo se deshacen solas las copias recién creadas cuando falla la creación de alguna)
+    if (!(!c.kind && c.status === 'draft' && !anySigned && c.created_by === s.email && now() - c.created_at < 5 * 60e3)) ownerOnly('Only owners can delete contracts and templates.');
     // (lo que hicieron los artistas se queda en Activity como «Deleted contract»; la fecha del calendario deja de apuntar a él)
     await DB.batch([DB.prepare('DELETE FROM contract_signers WHERE contract_id = ?').bind(c.id), DB.prepare('DELETE FROM contracts WHERE id = ?').bind(c.id),
       DB.prepare('UPDATE calendar SET contract_id = NULL WHERE contract_id = ?').bind(c.id)]);
@@ -461,6 +462,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   if (mm[2] === 'pdf' && m === 'POST') {
     // el PDF exacto exportado de Google Docs. La huella SHA-256 la calcula el navegador del owner al subirlo.
     edit();
+    if (c.pdf) ownerOnly('Only owners can replace the PDF of a contract.');   // (el equipo solo al crearlo)
     if (signed || anySigned) throw new ContractError(409, 'Someone already signed this contract: the PDF can’t be changed.');
     const pages = Math.max(1, Math.min(500, Number(url.searchParams.get('pages')) || 1));
     const buf = await pdfBody(req);
@@ -610,6 +612,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   }
   if ((mm[2] === 'void' || mm[2] === 'unvoid') && m === 'POST') {
     edit();
+    ownerOnly('Only owners can cancel or reactivate a contract.');
     if (signed) throw new ContractError(409, 'A signed contract can’t be voided from here.');
     const st = mm[2] === 'void' ? 'void' : (sg.some(r => r.token) ? 'sent' : 'draft');
     await DB.prepare('UPDATE contracts SET status = ?, updated_at = ? WHERE id = ?').bind(st, now(), c.id).run();

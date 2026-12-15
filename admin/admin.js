@@ -3617,6 +3617,8 @@
   const fieldInput = (i, who, k) => who === 'each' ? `f${i}_${k}` : `f${i}`;
   // el nombre y el email de cada artista se escriben una vez (arriba de su bloque) y van también al contrato
   const isDupField = name => /^artist( \d)? name$|^(artist \d )?e-?mail$/i.test(name);
+  // el track del contrato es el «Track name» del formulario (no se pide dos veces)
+  const isTrackField = name => /^track$/i.test(name);
   const fieldDefault = f => /date/i.test(f.name) && !/original/i.test(f.name) ? today() : /^label (representative|signatory)$/i.test(f.name) ? f.current : '';
   // tarjeta de un bloque del formulario: icono, título, para qué es y, a la derecha, lo que la rellena sola
   const CD_IC = {
@@ -3664,12 +3666,13 @@
         <button type="button" class="back" data-ct="back">← Contracts</button>
         <p class="eyebrow">New contract · template “${esc(t.title)}”</p>
         <h1>CONTRACT DETAILS</h1>`;
-    // la fecha va al lado del número de release y el nombre del release junto a Track
-    const relName = '<div class="field"><label for="u-rel">Release name</label><input id="u-rel" name="release_name" maxlength="160" autocomplete="off" placeholder="Track title"></div>';
+    // número y fecha; artistas (salen solos de sus tarjetas) y track: se escribe una vez y va al contrato, al título y a Drive
+    const relWho = `<div class="field"><label for="u-who">${n > 1 ? 'Artists' : 'Artist'}</label><input id="u-who" name="release_artist" readonly tabindex="-1" placeholder="Fills in from below"></div>`;
+    const relName = '<div class="field"><label for="u-rel">Track name</label><input id="u-rel" name="release_name" maxlength="160" autocomplete="off"></div>';
     const dateF = general.find(([f]) => /^date$/i.test(f.name));
     const release = cdCard('disc', 'Release', 'What is being signed', cdGrid([
       `<div class="field"><label for="u-cat">Release number</label><input id="u-cat" name="release_cat" maxlength="40" value="${esc(ctOpen.cat || '')}" autocomplete="off"></div>`,
-      ...(dateF ? [fieldHtml(dateF[0], dateF[1])] : []), ...general.filter(x => x !== dateF).map(([f, i]) => fieldHtml(f, i)), relName])
+      ...(dateF ? [fieldHtml(dateF[0], dateF[1])] : []), relWho, relName, ...general.filter(x => x !== dateF && !isTrackField(x[0].name)).map(([f, i]) => fieldHtml(f, i))])
       + `<div class="field"><label for="u-title">Contract title</label><input id="u-title" name="title" maxlength="160" value="${esc(t.title)} — " autocomplete="off"></div>${fields ? '' : '<p class="info">Reading the template…</p>'}`);
     const labelCard = labelF.length ? cdCard('label', 'Label', 'Already filled in', cdGrid(labelF.map(([f, i]) => fieldHtml(f, i)))) : '';
     const note = fields ? '<p class="info">Everything goes into the contract in every place it appears. Every detail is needed.</p>' : '';
@@ -3773,7 +3776,17 @@
     } catch { /* sin acceso a formularios: se rellena a mano */ }
   }
   const ctFormValues = () => { const f = $('#ct-use'); return f ? [...f.elements].filter(x => x.name).map(x => [x.name, x.value]) : []; };
-  const ctFormRestore = vals => { const f = $('#ct-use'); if (f) for (const [n, v] of vals) if (f.elements[n] && n !== 'from') f.elements[n].value = v; };
+  const ctFormRestore = vals => { const f = $('#ct-use'); if (f) for (const [n, v] of vals) if (f.elements[n] && n !== 'from') f.elements[n].value = v; ctSync(); };
+  // «Artist» y el título del contrato se escriben solos con los nombres y el track (el título, mientras no lo cambies a mano)
+  function ctSync(force) {
+    const f = $('#ct-use'), T = ctOpen?.tpl?.title;
+    if (!f?.elements.release_artist) return;
+    const names = Array.from({ length: artistsOf(ctOpen.tpl) }, (_, i) => (f.elements['cn' + i]?.value || '').trim()).filter(Boolean).join(' & '), track = f.elements.release_name.value.trim();
+    f.elements.release_artist.value = names;
+    const auto = !names ? `${T} — ` : !track ? `${T} — ${names} — ` : `${T} — ${names} — ${track}`, el = f.elements.title;
+    if ((force && names && track) || el.value === (ctOpen.autoTitle ?? `${T} — `)) { el.value = auto; ctOpen.autoTitle = auto; }
+  }
+  document.addEventListener('input', e => { if (e.target.closest?.('#ct-use') && /^(cn\d|release_name)$/.test(e.target.name)) ctSync(); });
   // la respuesta del Release Form de un artista → sus datos (bloque «Artist k») y los del release si faltan
   function rfFill(k, id, quiet = false) {
     const r = ctOpen.rf?.list.find(x => String(x.id) === String(id)), f = $('#ct-use');
@@ -3799,11 +3812,9 @@
         const v = /legal/.test(nm) ? o.legal : /e-?mail/.test(nm) ? o.email : /\bage\b/.test(nm) ? o.age : /address/.test(nm) ? o.address
           : /city/.test(nm) ? [o.city, o.country].filter(Boolean).join(', ') : /country/.test(nm) ? o.country : /name/.test(nm) ? o.artist : undefined;
         if (v !== undefined) el.value = needsCaps(x.name) ? titleCase(v || '') : v || '';
-      } else if (!who && /^track$/.test(nm) && ((k === 1 && o.track) || !el.value.trim())) el.value = o.track || '';
+      }
     });
-    const names = Array.from({ length: n }, (_, i) => (f.elements['cn' + i]?.value || '').trim()).filter(Boolean);
-    const track = f.elements.release_name.value.trim();
-    if (names.length && track) f.elements.title.value = `${ctOpen.tpl.title} — ${names.join(' & ')} — ${track}`;
+    ctSync(true);
     if (!quiet) toast(`Artist ${k}: details filled from the Release Form — check them`);
   }
   /* ---- Remix Authorization: un documento que firman los artistas originales y el remixer (servidor: worker/remix.js) ----
@@ -4015,8 +4026,8 @@
             ${tpl ? '' : catF}</div>
           ` : ''}
         ${!tpl && ed ? `<div class="row2 wide">${signed ? catF : artistF}
-            <div class="field"><label for="c-rel">Release name</label><input id="c-rel" name="release_name" value="${esc(c.release_name)}" maxlength="160" autocomplete="off"></div></div>
-          <p class="info sm-txt ct-help">Release number and name are only used to file the signed contract in Drive: Year → Release number - Name.</p>` : ''}
+            <div class="field"><label for="c-rel">Track name</label><input id="c-rel" name="release_name" value="${esc(c.release_name)}" maxlength="160" autocomplete="off"></div></div>
+          <p class="info sm-txt ct-help">Release number and track name are only used here to file the signed contract in Drive: Year → Release number - Name.</p>` : ''}
         ${signed && !tpl ? ctDoneBlock(c, ed) : ''}
         ${c.remix ? rxBlock(c, ed) : !tpl && vars.length ? ctDataBlock(vars) : ''}
         ${docBlock(c, ed && !signed)}
@@ -4743,7 +4754,6 @@
         }
         const n = artistsOf(tpl), copiesMode = isCopies(tpl);
         const title = f.elements.title.value.trim().replace(/\d+\+(?=\s*artists)/i, n);   // «4+ Artists» → los que son («5 Artists»)
-        if (!title || /—\s*$/.test(title)) return fail('Complete the contract title.');
         const people = Array.from({ length: n }, (_, i) => ({ name: (f.elements['cn' + i]?.value || '').trim(), email: (f.elements['em' + i]?.value || '').trim() }));
         const valuesFor = k => {
           const v = {};
@@ -4751,12 +4761,14 @@
             const who = fieldArtist(x.name, n, copiesMode);
             if (who === 'each' && !k) return;
             const a = who === 'each' ? k : who;
-            const raw = a && isDupField(x.name) ? (people[a - 1]?.[/mail/i.test(x.name) ? 'email' : 'name'] || '') : (f.elements[fieldInput(i, who, k)]?.value || '').trim();
+            const raw = isTrackField(x.name) && !a ? f.elements.release_name.value.trim() : a && isDupField(x.name) ? (people[a - 1]?.[/mail/i.test(x.name) ? 'email' : 'name'] || '') : (f.elements[fieldInput(i, who, k)]?.value || '').trim();
             v[x.name] = needsCaps(x.name) ? titleCase(raw) : raw;
           });
           return v;
         };
         if (people.some(p => !p.name)) return fail(`Write the name of ${n > 1 ? 'each artist' : 'the artist'}.`);
+        if (!f.elements.release_name.value.trim()) { f.elements.release_name.setAttribute('aria-invalid', 'true'); f.elements.release_name.focus(); return fail('Write the track name.'); }
+        if (!title || /—\s*$/.test(title)) return fail('Complete the contract title.');
         const noMail = !isOwnerNow() && people.find(p => !p.email);   // el equipo no puede añadirlo después
         if (noMail) return fail(`Write the email of ${noMail.name}.`);
         const bad = people.find(p => p.email && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(p.email));

@@ -2630,3 +2630,6 @@ html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-selec
   .cd-from, .cd-fill .cd-from { flex: 1 0 100%; margin: 0; }
   .cd-fill { padding: 14px; }
 }
+.cd-form .cd .field input[readonly] { background: transparent; border-style: dashed; cursor: default; }
+.cd-form .cd .field input[readonly]:focus { border-color: var(--line-2); box-shadow: none; }
+.cd-form > .copy-btns { margin: 0 0 14px; }

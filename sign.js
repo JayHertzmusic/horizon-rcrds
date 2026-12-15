@@ -9,6 +9,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = t => new Date(t).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
   // letras de firma (Google Fonts, cargadas en sign.html)
+  let typedName = null;   // el nombre escrito en «Type» (se recuerda si vuelve a abrir la ventana)
   const FONTS = ["'Mrs Saint Delafield', cursive", "'Herr Von Muellerhoff', cursive", "'Great Vibes', cursive", "'Allura', cursive", "'Dancing Script', cursive", "'Sacramento', cursive"];
   let data = null, pdfBytes = null, hash = '', view = null, adopted = null, drawn = false, font = 0;
   // sesión (se recuerda en esta pestaña)
@@ -129,7 +130,7 @@
     window.scrollTo({ top: 0 });
   }
 
-  /* «Adopt your signature»: dibujada (primero) o escrita, a nombre del nombre legal del contrato */
+  /* «Adopt your signature»: dibujada (primero) o escrita: escribe su nombre (sale ya puesto el nombre legal del contrato) y elige la letra */
   function openAdopt() {
     if (data.me.signed || data.draft) return;
     const name = data.me.name || data.me.label || '';
@@ -145,7 +146,8 @@
           <p class="pad-hint">Draw your signature with your finger or mouse.</p>
         </div>
         <div class="ds-pane" data-pane="type" hidden>
-          <div class="ds-styles">${FONTS.map((f, i) => `<button type="button" class="ds-style${i === font ? ' on' : ''}" data-font="${i}" style="font-family:${f}">${esc(name)}</button>`).join('')}</div>
+          <div class="field"><label for="a-name">Your name</label><input id="a-name" type="text" value="${esc(typedName ?? name)}" maxlength="80" placeholder="Write your full name" autocomplete="name" autocapitalize="words" spellcheck="false"></div>
+          <div class="ds-styles">${FONTS.map((f, i) => `<button type="button" class="ds-style${i === font ? ' on' : ''}" data-font="${i}" style="font-family:${f}"></button>`).join('')}</div>
         </div>
         <label class="agree"><input type="checkbox" name="agree"><span>I have read the whole contract and I agree to it. This is my electronic signature, legally the same as signing on paper.</span></label>
         <p class="err" id="a-err" role="alert" hidden></p>
@@ -154,12 +156,23 @@
     document.body.appendChild(m);
     const f = m.querySelector('form');
     let tab = 'draw';
+    const nameIn = m.querySelector('#a-name'), typed = () => nameIn.value.replace(/\s+/g, ' ').trim();
+    // el nombre, entero, en cada letra (se mide otra vez cuando la letra termina de cargar)
+    const ruler = document.createElement('canvas').getContext('2d');
+    const fit = b => { ruler.font = `26px ${FONTS[b.dataset.font]}`; const w = ruler.measureText(b.textContent).width, room = b.clientWidth - 26; b.style.fontSize = room > 0 && w > room ? `${Math.max(10, Math.floor(260 * room / w) / 10)}px` : ''; };
+    const paint = () => m.querySelectorAll('[data-font]').forEach(b => {
+      b.textContent = typed() || 'Your name'; b.classList.toggle('empty', !typed()); fit(b);
+      document.fonts?.load(`26px ${FONTS[b.dataset.font]}`, b.textContent).then(() => fit(b)).catch(() => { /* letra del sistema */ });
+    });
+    nameIn.addEventListener('input', () => { typedName = nameIn.value; m.querySelector('#a-err').hidden = true; paint(); });
+    paint();
     setupPad(m.querySelector('#pad'));
     m.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
       tab = b.dataset.tab;
       m.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
       m.querySelectorAll('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== tab; });
       if (tab === 'draw') setupPad(m.querySelector('#pad'));
+      else { paint(); if (matchMedia('(pointer: fine)').matches) nameIn.focus(); }   // en el móvil no se abre el teclado solo: taparía las letras
     }));
     m.querySelectorAll('[data-font]').forEach(b => b.addEventListener('click', () => { font = Number(b.dataset.font); m.querySelectorAll('[data-font]').forEach(x => x.classList.toggle('on', x === b)); }));
     const close = () => m.remove();
@@ -170,9 +183,10 @@
       e.preventDefault();
       const err = m.querySelector('#a-err'), show = t => { err.textContent = t; err.hidden = false; };
       if (tab === 'draw' && !drawn) return show('Please draw your signature, or choose Type.');
+      if (tab === 'type' && !typed()) { nameIn.focus(); return show('Please write your name.'); }
       if (!f.elements.agree.checked) return show('Please confirm that you have read and agree to the contract.');
-      if (tab === 'type') try { await document.fonts.load(`64px ${FONTS[font]}`, name); } catch { /* letra del sistema */ }
-      adopted = { signature: tab === 'draw' ? trimmed(m.querySelector('#pad')) : typedImage(name, FONTS[font]) };
+      if (tab === 'type') try { await document.fonts.load(`64px ${FONTS[font]}`, typed()); } catch { /* letra del sistema */ }
+      adopted = { signature: tab === 'draw' ? trimmed(m.querySelector('#pad')) : typedImage(typed(), FONTS[font]) };
       close();
       refresh();
       document.getElementById('end').scrollIntoView({ behavior: 'smooth', block: 'center' });

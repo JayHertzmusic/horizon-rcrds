@@ -24,7 +24,8 @@
   async function render(container, bytes, opts = {}) {
     const pdf = await load(bytes);
     container.innerHTML = '';
-    const width = Math.min(opts.maxWidth || 900, container.clientWidth || 900);
+    const cs = getComputedStyle(container), room = container.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);   // sin sus márgenes: si no, en el móvil se sale por la derecha
+    const width = Math.min(opts.maxWidth || 900, room > 0 ? room : 900);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pages = [];
     for (let i = 1; i <= pdf.numPages; i++) {

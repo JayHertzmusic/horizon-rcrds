@@ -96,7 +96,6 @@ const BASE_SCHEMA = [
     `CREATE TABLE IF NOT EXISTS panel_members (email TEXT PRIMARY KEY, role_id TEXT, name TEXT, picture TEXT, added_by TEXT, added_at INTEGER, last_login INTEGER)`,
     `CREATE TABLE IF NOT EXISTS panel_sessions (hash TEXT PRIMARY KEY, email TEXT NOT NULL, area TEXT NOT NULL, name TEXT, picture TEXT, created_at INTEGER, expires_at INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS panel_sessions_email ON panel_sessions (email)`,
-    `CREATE TABLE IF NOT EXISTS chat_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, email TEXT NOT NULL, name TEXT, picture TEXT, text TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)`,
     `CREATE TABLE IF NOT EXISTS panel_profiles (email TEXT PRIMARY KEY, avatar TEXT, updated_at INTEGER)`,
     `CREATE TABLE IF NOT EXISTS panel_presence (email TEXT PRIMARY KEY, at INTEGER NOT NULL, st TEXT)`,   // quién tiene el panel abierto ahora (los bichos)
     `CREATE TABLE IF NOT EXISTS panel_settings (key TEXT PRIMARY KEY, value TEXT)`,

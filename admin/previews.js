@@ -192,14 +192,14 @@
         <div class="pvw-who"><label>Artist<input name="artist" maxlength="80" autocomplete="off" spellcheck="false"></label><label>Track<input name="track" maxlength="80" autocomplete="off" spellcheck="false"></label>
           <div class="pvw-n"><span id="pvw-n">People</span><div class="pvw-seg" role="group" aria-labelledby="pvw-n">${[1, 2, 3, 4].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div></div></div>
         <nav class="pvw-nav" aria-label="Screens">${GROUPS.map(g => `<details name="pvw"><summary>${esc(g.t)}<small>${g.list.length}</small>${ico('down')}</summary>${g.list.map(x => `<button type="button" data-scene="${x.id}">${esc(x.t)}</button>`).join('')}</details>`).join('')}</nav></section>
-      <section class="pvw-stage"><header class="pvw-bar"><div class="pvw-tt"><b></b><small></small></div>
+      <section class="pvw-stage none"><header class="pvw-bar"><div class="pvw-tt"><b></b><small></small></div>
         <div class="pvw-seg" role="group" aria-label="Screen size">${btn('pc', 'pc', 'Computer')}${btn('phone', 'phone', 'Phone')}</div>
         <div class="pvw-acts">${btn('again', 'again', 'Play again')}${btn('full', 'full', 'Full screen')}${btn('close', 'close', 'Close')}</div></header>
-        <div class="pvw-view"><div class="pvw-fit"></div></div></section>`;
+        <div class="pvw-view"><div class="pvw-fit"><p class="pvw-msg">Open a section and choose a screen.</p></div></div></section>`;
     box.querySelector('.pvw-list').addEventListener('click', e => { const b = e.target.closest('[data-scene]'); if (b) pick(b.dataset.scene, true); });
     box.querySelector('.pvw-n').addEventListener('click', e => { const n = Number(e.target.closest('[data-n]')?.dataset.n); if (n && n !== data?.n) { people = n; paintN(n); load(); } });
     box.querySelector('.pvw-nav').addEventListener('keydown', e => {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !e.target.dataset.scene) return;
       const i = ALL.indexOf(cur) + (e.key === 'ArrowDown' ? 1 : -1); e.preventDefault(); if (ALL[i]) { pick(ALL[i].id); box.querySelector('.on[data-scene]').focus(); }
     });
     box.querySelector('.pvw-bar').addEventListener('click', e => {
@@ -215,7 +215,7 @@
   }
   function pick(id, tap) {
     cur = ALL.find(x => x.id === id) || ALL[0];
-    try { sessionStorage.setItem('hz_preview', cur.id); } catch { /* nada */ }
+    box.querySelector('.pvw-stage').classList.remove('none');
     box.querySelectorAll('[data-scene]').forEach(b => { const on = b.dataset.scene === cur.id; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'true'); b.closest('details').open = true; if (!tap) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current'); });
     const pn = box.querySelector('.pvw-n'), off = !cur.many && !small();   // (en el móvil se elige antes de abrir la pantalla)
     pn.classList.toggle('off', off); pn.title = off ? 'This screen is the same with any number of people' : ''; pn.querySelectorAll('button').forEach(b => { b.disabled = off; });
@@ -265,8 +265,7 @@
       ctx = c; const el = document.querySelector('#main .pvw'); if (!el || el === box) return;
       box = el; full = false; mode ||= small() ? 'phone' : 'pc'; mount();
       for (const k of ['artist', 'track']) box.querySelector(`[name=${k}]`).value = names[k];
-      let id = ''; try { id = sessionStorage.getItem('hz_preview') || ''; } catch { /* nada */ }
-      pick(id || 'rf-sent'); load();
+      cur = null; load();   // (todo cerrado hasta que se elige una pantalla)
     },
     leave() { if (!box) return; clearTimeout(timer); loadN++; if (full) document.documentElement.classList.remove('pvw-open'); box = null; full = false; data = null; pdfs = {}; },
   };

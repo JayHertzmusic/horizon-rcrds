@@ -143,7 +143,7 @@
 
   /* ---------------- Avisos ---------------- */
   let toastTimer = 0;
-  /* Avisos en directo (lista animada): cuando llega un formulario o firman un contrato, entra una tarjeta arriba a la
+  /* Avisos en directo (lista animada): cuando firman un contrato o llega un correo, entra una tarjeta arriba a la
      derecha y empuja a las demás hacia abajo; se van solas a los 9 s; al pulsarla te lleva a su sección. */
   const LIVE_ICO = {
     forms: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
@@ -2546,11 +2546,7 @@
       paintBadge();
       const first = !unseenReady; unseenReady = true;
       if (!grew || first) return;
-      // aviso en pantalla, aunque estés en otra sección
-      const names = grown.map(id => formsData?.forms.find(f => f.id === id)?.title).filter(Boolean);
-      const demo = grown.includes('f_demosubmissi') && (r.latest || [])[0];
-      const rest = grown.filter(id => !(demo && id === 'f_demosubmissi')).map(id => formsData?.forms.find(f => f.id === id)?.title || 'a form');
-      if (rest.length || !demo) liveNotify({ kind: 'forms', title: 'New response', sub: rest.length ? rest.join(', ') : names.join(', '), color: '#3b82f6', go: 'forms' });
+      // sin tarjeta en pantalla (quitada a petición, 2026-12-16): basta el número rojo del menú
       if (view === 'home') render();
       if (!formsData) return;
       // los datos de los formularios (números) se refrescan por detrás, sin «Loading…» ni redibujar (no parpadea)

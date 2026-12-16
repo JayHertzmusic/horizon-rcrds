@@ -693,7 +693,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   // lo obligatorio de un paso, antes de pasar al siguiente
   function stepMissing(i) {
     const a = answers(document.getElementById('f'));
-    return steps[i].fields.find(x => x.required && (!a[x.id] || (Array.isArray(a[x.id]) && !a[x.id].length)));
+    return !window.HZ_FREE && steps[i].fields.find(x => x.required && (!a[x.id] || (Array.isArray(a[x.id]) && !a[x.id].length)));
   }
   function markMissing(x) {
     const f = document.getElementById('f'), q = f.querySelector(`[data-q="${CSS.escape(x.id)}"]`), err = document.getElementById('err');
@@ -1248,7 +1248,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     const f = e.target, err = document.getElementById('err'), btn = f.querySelector('.send');
     const a = answers(f);
     f.querySelectorAll('.q.bad').forEach(q => q.classList.remove('bad'));
-    const missing = form.fields.find(x => x.required && (!a[x.id] || (Array.isArray(a[x.id]) && !a[x.id].length)));
+    const missing = !window.HZ_FREE && form.fields.find(x => x.required && (!a[x.id] || (Array.isArray(a[x.id]) && !a[x.id].length)));
     if (missing && EXCL()) { const k = steps.findIndex(st => st.fields.includes(missing)); if (k >= 0 && k !== cur) goStep(k, false); markMissing(missing); return; }
     const coMiss = !missing && form.multi && coMode === 'collab' ? [...f.querySelectorAll('.q.x-co input')].find(i => i.dataset.coField === 'email' ? !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(i.value.trim()) : !i.value.trim()) : null;
     if (coMiss) {
@@ -1288,7 +1288,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     document.getElementById('bar').style.opacity = 0;   // (la barra de progreso ya no pinta nada)
     // Release Form: el final es el cartel plateado con el título del track (form-end.js). Sin título, o si no se pudo cargar, la tarjeta de siempre
     const ansOf = re => { const x = form.fields.find(y => y.type === 'text' && re.test(y.label.trim())); return x ? String(a[x.id] ?? '').replace(/\s+/g, ' ').trim() : ''; };
-    const poster = () => { const track = EXCL() && window.HZFormEnd ? ansOf(/^track (title|name)/i) : ''; if (!track) return false; HZFormEnd.show(root, { track, name: ansOf(/^artist name/i) || form.note || '' }); return true; };
+    const poster = () => { const track = EXCL() && window.HZFormEnd ? ansOf(/^track (title|name)/i) || window.HZ_FREE?.track || '' : ''; if (!track) return false; HZFormEnd.show(root, { track, name: ansOf(/^artist name/i) || form.note || '' }); return true; };
     const thanks = () => {
       if (!poster()) root.innerHTML = EXCL()
         ? `<div class="x-end"><a class="xa-brand x-end-brand" href="/"><img src="/assets/logo.png" alt=""><span>HORIZON RCRDS</span></a><div class="done"><span class="x-badge"><i></i>Received</span><h2 style="margin-top:22px">Thank you${form.note ? ', ' + esc(form.note) : ''}!</h2><p>Your details are with HORIZON RCRDS.<br>We’ll prepare everything for your release and be in touch soon.</p><a href="/">Back to the website</a></div></div>`

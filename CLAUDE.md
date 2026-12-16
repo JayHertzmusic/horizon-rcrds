@@ -23,7 +23,7 @@ Responder siempre en español. Web + panel en un Cloudflare Worker (`horizon-web
 - `admin/admin.js` (~500 KB) e `index.html` (~140 KB) son enormes: buscar con Grep y leer solo el trozo necesario, nunca enteros.
 - Al cambiar un archivo del panel, subir su `?v=` en `admin/index.html` **y** `team/index.html`. Es obligatorio: esos archivos (y `contract-pdf.js`, también en `sign.html`) se guardan un año en el navegador (`_headers`).
 - Tras tocar `admin/admin.css`: `node scripts/light-theme.mjs` (regenera `admin/light.css`, no editar a mano) y subir `?v=` de `light.css`.
-- Al tocar `form.html`: pasar `node scripts/test-demo-form.mjs <url>` y con `mobile` (no envía nada).
+- Al tocar la lógica o el diseño compartido de `form.html`: pasar `node scripts/test-demo-form.mjs <url>` y con `mobile` (no envía nada). Para un texto o estilo suelto no hace falta.
 - Sección nueva del panel: añadirla a `SECTIONS` en `worker/index.js` (aparece sola en Roles).
 - `.dev.vars` y `private/` tienen secretos: no leerlos ni copiarlos.
 - `admin/LEEME.md` está parcialmente desfasado (la parte de GitHub Pages ya no aplica).

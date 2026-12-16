@@ -148,6 +148,7 @@
     const sc = cur;
     if (!sc?.page || !data || w.frameElement !== box?.querySelector('iframe')) throw new Error('no preview');
     const answer = sc.api || (sc.page === 'sign' ? signer(sc) : () => ({ status: 404, json: {} }));
+    w.HZ_FREE = { track: data.track };   // (los formularios dejan pasar de página sin rellenar)
     w.history.replaceState(null, '', sc.url);
     for (const k of ['localStorage', 'sessionStorage']) {   // los borradores y sesiones de esta página no tocan los del navegador
       const m = new Map(); if (k === 'sessionStorage' && sc.page === 'sign' && !sc.gate) m.set('hz_sign_' + TOKEN, 'preview');

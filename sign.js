@@ -75,12 +75,21 @@
   });
 
   // el contrato: se monta una vez; después solo cambian la barra, las firmas y el botón de enviar
+  // el título, siempre en una línea: la letra baja lo justo para que quepa. En el móvil, si quedaría muy pequeña, se quita
+  // «HORIZON RCRDS» (ya está arriba, junto al logo)
+  function fitTitle() {
+    const el = root.querySelector('h1.doc-title'); if (!el) return;
+    const fit = t => { el.textContent = t; el.style.fontSize = ''; const k = el.clientWidth / el.scrollWidth, px = parseFloat(getComputedStyle(el).fontSize) * Math.min(1, k * .995); if (k < 1) el.style.fontSize = Math.max(10, px) + 'px'; return px; };
+    if (fit(data.title) < 18 && fit(data.title.replace(/^HORIZON RCRDS /, '')) < 12) fit(data.title.replace(/^[^|]*\|\s*/, ''));   // larguísimo: solo artistas y track
+  }
+  addEventListener('resize', fitTitle);
   async function build() {
     root.innerHTML = `
       <div class="ds-bar" id="bar"></div>
-      <h1 class="doc-title">${esc(data.title)}</h1>
+      <h1 class="doc-title" title="${esc(data.title)}">${esc(data.title)}</h1>
       <div class="viewer" id="viewer"><p class="msg">Loading the contract…</p></div>
       <div class="ds-end" id="end"></div>`;
+    fitTitle(); document.fonts?.load("40px 'Bebas Neue'").then(fitTitle, () => {});
     view = await HZPDF.render(document.getElementById('viewer'), pdfBytes, { marks: marks() });
     refresh();
     // «leído hasta el final» (para el registro del sello), una vez

@@ -58,7 +58,7 @@
   .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
   .gate { width: min(460px, 100%); margin: 8vh auto 0; }
   .gate .actions .btn { width: 100%; }
-  h1.doc-title { font-size: clamp(28px, 5vw, 44px); line-height: 1; margin-bottom: 18px; }
+  h1.doc-title { font-size: clamp(28px, 5vw, 44px); line-height: 1; margin-bottom: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* al final del contrato: solo el botón de enviar (sin recuadro) */
   .ds-end { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 30px auto 0; text-align: center; }
   .ds-end:empty { display: none; }
@@ -138,6 +138,6 @@
 <script src="/assets/vendor/pdf/pdf-lib.min.js"></script>
 <script src="/contract-pdf.js?v=14"></script>
 <script src="/sign-pass.js?v=8"></script>
-<script src="/sign.js?v=19"></script>
+<script src="/sign.js?v=21"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@
    - Si está configurado el correo (binding MAIL), llega un aviso al Gmail de Horizon en cada firma.
    Permiso: sección «contracts» de los roles (ver / editar). Los owners siempre. */
 
-import { inviteMail, doneMail, mailName } from './contract-mail.js';
+import { inviteMail, doneMail, mailName, mailTrack } from './contract-mail.js';
 import { horizonToken, docFromTemplate, saveToDrive, docValues, shrinkValues } from './gdocs.js';
 import { notifyLater, contractMessage } from './push.js';
 import { isRemixTpl, remixInput, remixSigners, remixVars, remixValues, remixNeeds, remixOut, metaInput, permitType, signLead } from './remix.js';
@@ -136,6 +136,13 @@ async function sendInvites(env, c, sg, list, origin) {
   return errors;
 }
 
+// nombre artístico de cada firmante (para su pase): su etiqueta; si es «Artist 2», el que pone el contrato en su posición
+function artistName(c, r, i, sg) {
+  if (r.label && !/^Artista?\s*\d*$/i.test(r.label)) return r.label;
+  const v = parse(c.vars) || {}, re = new RegExp('^artist ' + (i + 1) + ' name$', 'i'), k = Object.keys(v).find(n => re.test(n));
+  const one = String(c.artist || '').trim(), list = one.split(/\s*(?:,|&)\s*/).filter(Boolean);
+  return String((k && v[k]) || '').trim() || (sg.length === 1 ? one : list.length === sg.length ? list[i] : '');
+}
 // nombre legal del firmante, sacado de los datos del contrato (no lo escribe el artista)
 function legalName(c, me, sg) {
   const v = parse(c.vars) || {}, get = re => { const k = Object.keys(v).find(n => re.test(n)); return k ? String(v[k] || '').trim() : ''; };
@@ -773,11 +780,11 @@ export async function signApi(req, env, url, mail, ctx) {
     return pdfResponse(f, signedName(c).replace(/[^\w\- .()]+/g, ''));
   }
   const view = () => ({
-    title: mailName(c), status: c.status, draft, pdf_hash: c.pdf_hash, email: me.email || '', signed_pdf: !!c.signed_pdf,
+    title: mailName(c), track: mailTrack(c), status: c.status, draft, pdf_hash: c.pdf_hash, email: me.email || '', signed_pdf: !!c.signed_pdf,
     me: { index: sg.findIndex(x => x.id === me.id), label: me.label || 'Artist', name: legalName(c, me, sg), box: box(me.box), signed: !!me.signed_at },
     // firmas de todos (las que ya existen), para verlas en su sitio y crear el PDF firmado
     // (email, IP y dispositivo de los demás solo cuando han firmado todos: van en el certificado del PDF firmado)
-    signers: sg.map(r => ({ label: r.label || '', box: box(r.box), signed: r.signed_at ? { at: r.signed_at, name: r.name, signature: r.signature, ...(r.id === me.id || sg.every(x => x.signed_at) ? { email: r.signer_email, ip: r.ip, ua: r.ua } : {}) } : null })),
+    signers: sg.map((r, i) => ({ label: r.label || '', artist: artistName(c, r, i, sg), box: box(r.box), signed: r.signed_at ? { at: r.signed_at, name: r.name, signature: r.signature, ...(r.id === me.id || sg.every(x => x.signed_at) ? { email: r.signer_email, ip: r.ip, ua: r.ua } : {}) } : null })),
   });
   if (req.method === 'GET') return view();
   if (req.method !== 'POST') throw new ContractError(405, 'Not allowed.');

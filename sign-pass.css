@@ -1,0 +1,83 @@
+/* HORIZON RCRDS — pase dorado de la pantalla final de la firma (/sign/<token>, ya firmado). Lo monta sign-pass.js.
+   Se abre una vez; al girarlo, el oro es una lámina grande que solo se desliza (no se repinta). */
+body.has-pass{background:#050505}body.has-pass .top{display:none}body.has-pass main{width:auto;max-width:none;padding:0;margin:0}
+.pg{--h:1vh;--w:1vw;
+ --gold:linear-gradient(112deg,#8f6118,#c8962f 9%,#f4d98a 17%,#fffbe3 21%,#eccb70 26%,#cc9a3a 37%,#a87424 45%,#d2a544 54%,#f7e3a0 62%,#fffdf0 65.5%,#e9c566 71%,#b37d22 83%,#8f6118);
+ --metal:linear-gradient(90deg,#6b470f,#d9ad4e 18%,#fff3c4 32%,#b17d24 54%,#f1d384 74%,#6f4a10);
+ --ph:clamp(290px,calc(var(--h)*56),620px);--pw:calc(var(--ph)*.69);--u:calc(var(--pw)/100);--top:clamp(52px,calc(var(--h)*12),130px);--ink:#1f1402;
+ position:relative;height:calc(var(--h)*100);min-height:500px;overflow:hidden;display:flex;flex-direction:column;align-items:center}
+@supports(height:1svh){.pg{--h:1svh}}
+.hang{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;width:var(--pw);height:calc(var(--top) + var(--ph));perspective:1300px;position:relative;z-index:2}
+.swing{position:absolute;inset:0;transform-origin:50% -120px;transform-style:preserve-3d;will-change:transform}
+
+/* cordón: cinta → pinza → anilla → tira con broche que entra por la ranura */
+.band,.crimp,.ring{position:absolute;left:50%;transform:translateX(-50%)}
+.band{width:calc(var(--u)*11);height:700px;top:calc(var(--top) - var(--u)*19 - 700px);background:linear-gradient(90deg,#0006,transparent 14%,transparent 86%,#0006),#24211b}
+.band span{position:absolute;inset:0;background:#e9c566;-webkit-mask:url(/assets/logo.png) 50% 100%/calc(var(--u)*11) calc(var(--u)*11) repeat-y;mask:url(/assets/logo.png) 50% 100%/calc(var(--u)*11) calc(var(--u)*11) repeat-y}
+.ring{width:calc(var(--u)*14);height:calc(var(--u)*10.5);top:calc(var(--top) - var(--u)*15.5);border-radius:calc(var(--u)*2.2) calc(var(--u)*2.2) calc(var(--u)*5) calc(var(--u)*5);background:var(--metal)}
+.ring:after{content:'';position:absolute;inset:calc(var(--u)*1.7);border-radius:calc(var(--u)*1) calc(var(--u)*1) calc(var(--u)*3.5) calc(var(--u)*3.5);background:#050505}
+.crimp{width:calc(var(--u)*13.5);height:calc(var(--u)*7);top:calc(var(--top) - var(--u)*20);border-radius:calc(var(--u)*.9);background:linear-gradient(#fff6,transparent 22%,transparent 78%,#0005),var(--metal)}
+.loop{position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*8);height:calc(var(--u)*15.6);margin-left:calc(var(--u)*-4);transform:translateZ(4px);backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:calc(var(--u)*1.6) calc(var(--u)*1.6) 0 0;background:linear-gradient(transparent 80%,#000c),linear-gradient(90deg,#0006,transparent 18%,transparent 82%,#0006),linear-gradient(#0004,transparent 14%),#2b2720}
+.loop.bk2{transform:rotateY(180deg) translateZ(4px)}
+.loop i{position:absolute;left:50%;top:calc(var(--u)*2.2);width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);margin-left:calc(var(--u)*-2.2);border-radius:50%;background:radial-gradient(circle at 36% 30%,#fffbe3,#e3b95a 45%,#7d5413)}
+
+/* pase */
+.pass{position:absolute;left:0;top:var(--top);width:var(--pw);height:var(--ph);padding:0;border:0;background:none;font:inherit;text-align:inherit;cursor:grab;touch-action:none;transform-style:preserve-3d;transform-origin:50% 0;-webkit-tap-highlight-color:transparent;will-change:transform}
+.pass:active{cursor:grabbing}.pass:focus-visible{outline:2px solid #fff;outline-offset:6px;border-radius:18px}
+.edge,.face{position:absolute;inset:0;border-radius:calc(var(--pw)*.055)}.edge{background:#7a5213}
+.face{backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;color:var(--ink);user-select:none;-webkit-user-select:none;background:#cc9a3a}
+.face.fr{transform:translateZ(2.5px)}.face.bk{transform:rotateY(180deg) translateZ(2.5px)}
+/* lámina de oro: solo se mueve (no se repinta), así va fina también en equipos justos */
+.gold{position:absolute;left:0;top:0;width:230%;height:230%;background:var(--gold);will-change:transform}
+/* logos grabados: sombra arriba, luz abajo */
+.logos{position:absolute;inset:0;-webkit-mask:linear-gradient(#000 30%,transparent 47%);mask:linear-gradient(#000 30%,transparent 47%)}.logos:before,.logos:after{content:'';position:absolute;inset:-6%;-webkit-mask:url(/assets/logo.png) 0 0/calc(var(--u)*15) calc(var(--u)*15);mask:url(/assets/logo.png) 0 0/calc(var(--u)*15) calc(var(--u)*15)}
+.logos:before{background:rgba(255,252,230,.5);transform:translate(.8px,1px)}.logos:after{background:rgba(96,60,4,.3)}
+.rim{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px rgba(255,248,214,.8),inset 0 0 0 calc(var(--u)*2.6) transparent;z-index:6;pointer-events:none}
+.rim:after{content:'';position:absolute;inset:calc(var(--u)*2.6);border-radius:calc(var(--pw)*.035);border:1px solid rgba(70,42,0,.5);box-shadow:0 1px 0 rgba(255,250,220,.6),inset 0 1px 0 rgba(255,250,220,.6)}
+.hole{position:absolute;top:calc(var(--u)*5);left:50%;width:calc(var(--u)*17);height:calc(var(--u)*5);margin-left:calc(var(--u)*-8.5);border-radius:calc(var(--u)*3);background:#050505;box-shadow:inset 0 calc(var(--u)*.6) calc(var(--u)*.8) #000,0 0 0 calc(var(--u)*.7) #8a5d17,0 0 0 calc(var(--u)*1.1) rgba(255,248,214,.7);z-index:7}
+.in{position:absolute;inset:0;padding:calc(var(--u)*14) calc(var(--u)*8.5) calc(var(--u)*7.5);display:flex;flex-direction:column;z-index:3;
+ /* letras y firmas trabajadas sobre el metal, sin tinta: --fill es el oro de la pieza y --cut su filo de luz y de sombra */
+ --dark:linear-gradient(105deg,#4a2b05,#7a4e10 38%,#573607 58%,#845714);--hollow:drop-shadow(0 -.7px .2px rgba(45,24,0,.75)) drop-shadow(0 1px 0 rgba(255,247,212,.9));
+ --fill:var(--dark);--cut:var(--hollow)}
+.lg,.mark,.nm,.sgw,.ft,.sgs,.tt{filter:var(--cut)}
+.lg,.nm span,.ft small,.ft .v,.tt .fit,.is-text{background:var(--fill);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.lg{font:400 calc(var(--u)*7.8)/1 'Bebas Neue';letter-spacing:.07em;text-align:center}
+.mark{width:calc(var(--u)*33);height:calc(var(--u)*33);margin:0 auto}.mark:before{content:'';display:block;height:100%;background:var(--fill);-webkit-mask:url(/assets/logo.png) center/100% no-repeat;mask:url(/assets/logo.png) center/100% no-repeat}
+.nm{font:400 10px/.84 'Bebas Neue';text-align:center;white-space:nowrap;margin-top:auto}.nm span{display:inline-block;padding:.06em 0}
+/* la firma del artista, la suya: se usa su imagen como plantilla y se tiñe con la tinta del pase */
+.sg{background:var(--fill);-webkit-mask:var(--s) center/contain no-repeat;mask:var(--s) center/contain no-repeat}
+.sg.is-text{background:var(--fill);-webkit-background-clip:text;background-clip:text;-webkit-mask:none;mask:none;font:400 calc(var(--u)*14)/calc(var(--u)*20) Allura,cursive;text-align:center;white-space:nowrap;overflow:hidden}
+.sg{height:calc(var(--u)*22)}.sgw{margin:calc(var(--u)*2.5) 0 auto}
+.ft{display:flex;justify-content:space-between;gap:calc(var(--u)*6);border-top:1.5px solid #5d3a09;padding-top:calc(var(--u)*2.4)}
+.ft small,.ft .v{display:block;white-space:nowrap}.ft small{font:600 calc(var(--u)*4.2)/1.25 Barlow}.ft .v{font:400 calc(var(--u)*8)/calc(var(--u)*8) 'Bebas Neue';letter-spacing:.015em;overflow:hidden}
+.ft .tk{flex:1;min-width:0}.ft .dt{flex:none;text-align:right}
+/* track muy largo: ocupa todo el ancho y la fecha baja a su propia línea */
+.ft.stack{display:block}.ft.stack .dt{text-align:left;margin-top:calc(var(--u)*1.4)}.has-stack .mark{width:calc(var(--u)*26);height:calc(var(--u)*26)}.has-stack .sg{height:calc(var(--u)*18)}.has-stack .sgw{margin-top:calc(var(--u)*1.5)}
+.fit{overflow:hidden;white-space:nowrap}
+/* dorso */
+.bk .in{align-items:center}
+.eng{position:relative;flex:none;height:calc(var(--u)*var(--eh,78));aspect-ratio:286.4/330.6;margin:auto}.eng svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sat{position:absolute;inset:0;overflow:hidden;opacity:.8;-webkit-mask:url(/assets/logo.svg) center/100% 100%;mask:url(/assets/logo.svg) center/100% 100%}
+.gold2{position:absolute;left:0;top:0;width:230%;height:230%;will-change:transform;background:linear-gradient(68deg,#96671c,#b98530 16%,#d9b052 27%,#a87522 40%,#8a5b14 52%,#b98530 64%,#e0ba60 75%,#a87522 88%,#96671c)}
+.sgs{width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*3) calc(var(--u)*4.99)}
+.sgs b{display:block;flex:none;width:calc(var(--u)*var(--sw,39));height:calc(var(--u)*var(--sh,17));background:var(--fill);-webkit-mask:var(--s) center/contain no-repeat;mask:var(--s) center/contain no-repeat}
+.sgs b.is-text{background:var(--fill);-webkit-background-clip:text;background-clip:text;-webkit-mask:none;mask:none;font:400 calc(var(--u)*8)/calc(var(--u)*var(--sh,17)) Allura,cursive;text-align:center;white-space:nowrap;overflow:hidden}
+.bk{--room:87}.bk .tt{width:100%;margin-top:calc(var(--u)*4)}.tt .fit{display:block;text-align:center;font:400 calc(var(--u)*19)/calc(var(--u)*17) 'Bebas Neue';letter-spacing:.05em;text-indent:.05em;height:calc(var(--u)*17)}
+
+/* bienvenida */
+.txt{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(12px,calc(var(--h)*3),30px) 20px 0;animation:up .8s cubic-bezier(.2,.8,.2,1) .4s backwards;position:relative;z-index:3}
+@keyframes up{from{opacity:0;transform:translateY(18px)}}
+.txt h1,.txt p{margin:0}.txt h1{font:400 min(calc(var(--h)*8.8),92px)/.92 'Bebas Neue';color:#fff;white-space:nowrap}.txt h1 br{display:none}
+.txt p{color:#c3c6cd;margin-top:8px;text-wrap:balance}
+.btns{display:flex;gap:12px;margin-top:16px}
+.btns .btn{min-height:50px;padding:0 26px;border:1px solid transparent;font-size:15px;letter-spacing:0;text-transform:none;text-decoration:none;white-space:nowrap}.btns .btn.ghost{border-color:#3b3d43}.btns .btn:hover{opacity:.85}.btns .btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(min-width:821px){
+ .pg{flex-direction:row;justify-content:center;align-items:flex-start;gap:clamp(48px,calc(var(--w)*7.5),130px);--ph:clamp(320px,min(calc(var(--h)*76),calc(var(--w)*62)),780px);--top:clamp(60px,calc(var(--h)*13),150px)}
+ .txt{align-items:flex-start;text-align:left;padding:0;margin-top:var(--top);height:var(--ph);justify-content:center}
+ .txt h1{font-size:min(calc(var(--h)*19),calc(var(--w)*11.5),190px);line-height:.86}.txt h1 br{display:inline}.txt p{max-width:38ch;margin-top:20px;font-size:17px;text-wrap:pretty}.btns{margin-top:26px}
+}
+@media(max-width:600px){
+ .pg{--ph:min(calc(var(--h)*56),calc(var(--h)*100 - var(--top) - 222px),calc(var(--w)*120))}.txt{width:100%}.txt h1{font-size:min(calc(var(--w)*11.4),46px)}.txt p{font-size:15px;line-height:1.4;margin-top:5px}.btns{width:100%;gap:8px;margin-top:12px}.btns .btn{flex:1;padding:0 8px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.txt{animation:none}}
+@media print{.hang{display:none}}

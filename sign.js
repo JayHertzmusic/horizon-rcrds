@@ -113,21 +113,19 @@
     document.getElementById('finish')?.addEventListener('click', finish);
   }
 
-  // pantalla final: ya firmado
+  // pantalla final: ya firmado. Su pase (sign-pass.js), el mensaje y los botones
   function done() {
-    const all = allSigned();
-    setStatus(all ? 'Completed' : 'Signed', all);
-    root.innerHTML = `
-      <section class="ds-done">
-        <img src="/assets/favicon_icon.png" alt="" class="ds-done-logo">
-        <h1>${data.me.label && !/^Artist\s*\d*$/i.test(data.me.label) ? `${esc(data.me.label)}<br>` : ''}Welcome to the <span class="nw">HORIZON RCRDS FAMILY</span></h1>
-        <p class="lead">Thank you for choosing us. Your contract is signed.</p>
-        <p class="msg">${esc(data.title)}</p>
-        <p class="msg">${all ? 'Everyone has signed. You can download your copy below, and we have also emailed it to you.' : 'The other artists still have to sign. As soon as everyone has signed, you will get an email to download the signed contract.'}</p>
-        <div class="actions">${all ? '<button type="button" class="btn" id="dl">Download contract</button>' : ''}<a class="btn ghost" href="/">Go to horizonrcrds.com</a></div>
-      </section>`;
-    document.getElementById('dl')?.addEventListener('click', e => download(e.currentTarget));
+    const all = allSigned(), me = data.signers[data.me.index], who = x => x.artist || x.signed?.name || 'Artist';
+    const left = data.signers.filter(x => !x.signed).map(x => x.artist).filter(Boolean), n = data.signers.filter(x => !x.signed).length;
+    const rest = n === 1 ? `${left[0] || 'The other artist'} still has to sign` : n === 2 && left.length === 2 ? `${left.join(' and ')} still have to sign` : 'The other artists still have to sign';
     window.scrollTo({ top: 0 });
+    HZPass.show(root, {
+      name: who(me), track: data.track, signature: me.signed.signature, at: me.signed.at,
+      signers: data.signers.map(x => ({ signature: x.signed?.signature || '' })),
+      message: all ? 'Your contract is signed. Your copy is ready, and we have also emailed it to you.' : `Your contract is signed. ${rest}: we will email you the signed contract as soon as that happens.`,
+      buttons: `${all ? '<button type="button" class="btn" id="dl">Download contract</button>' : ''}<a class="btn ghost" href="/">Go to the website</a>`,
+    });
+    document.getElementById('dl')?.addEventListener('click', e => download(e.currentTarget));
   }
 
   /* «Adopt your signature»: dibujada (primero) o escrita: escribe su nombre (sale ya puesto el nombre legal del contrato) y elige la letra */

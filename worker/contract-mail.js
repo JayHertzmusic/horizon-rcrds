@@ -30,11 +30,13 @@ const textOf = html => html.replace(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g
 const docTitle = t => `<div style="margin:10px 0 2px;font-size:17px;line-height:1.4;font-weight:700;color:#111111">${esc(t)}</div>`;
 // nombre del contrato en los correos: «HORIZON RCRDS RELEASE CONTRACT | Artista 1 & Artista 2 - Track»
 // «Artista 1 & Artista 2 - Track»
-export function mailWho(c) {
+export function mailTrack(c) {
   const vars = (() => { try { return JSON.parse(c.vars || '{}'); } catch { return {}; } })();
+  return String(c.release_name || vars.Track || vars.track || '').trim();
+}
+export function mailWho(c) {
   const artists = String(c.artist || '').split(/\s*(?:,|&|\band\b)\s*/i).map(x => x.trim()).filter(Boolean).join(' & ');
-  const track = String(c.release_name || vars.Track || vars.track || '').trim();
-  return [artists, track].filter(Boolean).join(' - ');
+  return [artists, mailTrack(c)].filter(Boolean).join(' - ');
 }
 export function mailName(c) {
   const kind = c.kind === 'draft' || /draft/i.test(c.title || '') ? 'DRAFT CONTRACT' : /remix/i.test(c.title || '') ? 'REMIX AUTHORIZATION' : 'RELEASE CONTRACT';

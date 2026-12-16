@@ -407,6 +407,7 @@ html.light .row.ct.dragging { background: rgba(0, 0, 0, 0.06); box-shadow: 0 0 0
 html.light .cd { background: #f2f2f2; }
 html.light .cd-t h2 { color: #000000; }
 html.light .pvw-nav { scrollbar-color: #cccccc transparent; }
+html.light .pvw-nav summary:hover { background: rgba(0, 0, 0, 0.05); }
 html.light .pvw-nav button { color: #313131; }
 html.light .pvw-nav button:hover { background: rgba(0, 0, 0, 0.05); color: #000000; }
 html.light .pvw-nav button.on { background: rgba(0, 0, 0, 0.11); color: #000000; }

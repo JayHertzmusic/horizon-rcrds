@@ -67,6 +67,7 @@
     { id: 'm-out', many: 1, t: 'Release day', mail: 'out' },
   ];
   const ALL = SCENES.filter(x => x.id);
+  const GROUPS = SCENES.reduce((a, x) => { if (x.id) a.at(-1).list.push(x); else a.push({ t: x[0], list: [] }); return a; }, []);   // (cada sección se abre y se cierra)
 
   /* ---------- lo que haría el artista ---------- */
   async function until(fn, ms = 12000) { const t = Date.now(); for (;;) { const v = fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('preview: timeout'); await wait(40); } }
@@ -181,7 +182,7 @@
   const ready = w => { if (w.frameElement && w.frameElement === box?.querySelector('iframe')) box.querySelector('.pvw-fit').classList.add('ok'); };
 
   /* ---------- sección del panel ---------- */
-  const I = { pc: '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16.5V20"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M11 18h2"/>', again: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/>', full: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>' };
+  const I = { down: '<path d="m6 9 6 6 6-6"/>', pc: '<rect x="3" y="4.5" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16.5V20"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M11 18h2"/>', again: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/>', full: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>', close: '<path d="m6 6 12 12M18 6 6 18"/>' };
   const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
   const small = () => innerWidth <= 900;
   function mount() {
@@ -190,7 +191,7 @@
       <section class="pvw-list"><header><p class="eyebrow">What artists see</p><h1>PREVIEWS</h1></header>
         <div class="pvw-who"><label>Artist<input name="artist" maxlength="80" autocomplete="off" spellcheck="false"></label><label>Track<input name="track" maxlength="80" autocomplete="off" spellcheck="false"></label>
           <div class="pvw-n"><span id="pvw-n">People</span><div class="pvw-seg" role="group" aria-labelledby="pvw-n">${[1, 2, 3, 4].map(n => `<button type="button" data-n="${n}">${n}</button>`).join('')}</div></div></div>
-        <nav class="pvw-nav" aria-label="Screens">${SCENES.map(x => x.id ? `<button type="button" data-scene="${x.id}">${esc(x.t)}</button>` : `<p>${esc(x[0])}</p>`).join('')}</nav></section>
+        <nav class="pvw-nav" aria-label="Screens">${GROUPS.map(g => `<details name="pvw"><summary>${esc(g.t)}<small>${g.list.length}</small>${ico('down')}</summary>${g.list.map(x => `<button type="button" data-scene="${x.id}">${esc(x.t)}</button>`).join('')}</details>`).join('')}</nav></section>
       <section class="pvw-stage"><header class="pvw-bar"><div class="pvw-tt"><b></b><small></small></div>
         <div class="pvw-seg" role="group" aria-label="Screen size">${btn('pc', 'pc', 'Computer')}${btn('phone', 'phone', 'Phone')}</div>
         <div class="pvw-acts">${btn('again', 'again', 'Play again')}${btn('full', 'full', 'Full screen')}${btn('close', 'close', 'Close')}</div></header>
@@ -215,7 +216,7 @@
   function pick(id, tap) {
     cur = ALL.find(x => x.id === id) || ALL[0];
     try { sessionStorage.setItem('hz_preview', cur.id); } catch { /* nada */ }
-    box.querySelectorAll('[data-scene]').forEach(b => { const on = b.dataset.scene === cur.id; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'true'); if (!tap) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current'); });
+    box.querySelectorAll('[data-scene]').forEach(b => { const on = b.dataset.scene === cur.id; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'true'); b.closest('details').open = true; if (!tap) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current'); });
     const pn = box.querySelector('.pvw-n'), off = !cur.many && !small();   // (en el móvil se elige antes de abrir la pantalla)
     pn.classList.toggle('off', off); pn.title = off ? 'This screen is the same with any number of people' : ''; pn.querySelectorAll('button').forEach(b => { b.disabled = off; });
     if (tap && small()) setFull(true);

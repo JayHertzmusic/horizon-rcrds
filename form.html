@@ -810,11 +810,16 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       : /expired/i.test(m) ? ['Link expired', 'LINK <span>EXPIRED.</span>']
       : /cancelled/i.test(m) ? ['Link cancelled', 'LINK <span>CANCELLED.</span>']
       : /not valid|is private/i.test(m) ? ['Link not valid', 'LINK NOT <span>VALID.</span>']
-      : !/closed right now|not available|does not exist|demo submissions are closed/i.test(m) ? ['Something went wrong', 'TRY <span>AGAIN.</span>'] : null;
+      : /demo submissions are closed/i.test(m) ? null   // (las demos cerradas tienen su propia página, con los botones para seguirnos)
+      : /does not exist/i.test(m) ? ['Form not found', 'FORM NOT <span>FOUND.</span>']
+      : /closed right now|not available/i.test(m) ? ['Form closed', 'FORM <span>CLOSED.</span>']
+      : /^(failed to fetch|load failed|networkerror)/i.test(m) || !m ? ['No connection', 'NO <span>CONNECTION.</span>'] : ['Try again', 'TRY <span>AGAIN.</span>'];
     if (link) {
       const lead = /another device|other devices/i.test(m)
         ? 'This link is personal and has already been opened on 3 other devices or browsers. Open it again on one of them, or ask HORIZON RCRDS for a new link.'
-        : /^(failed to fetch|load failed|networkerror)/i.test(m) || !m ? 'We could not load the form. Check your connection and open the link again.' : m;
+        : link[0] === 'No connection' ? 'We could not load the form. Check your connection and open the link again.'
+        : link[0] === 'Form not found' ? 'This link does not lead to any form. Check the link or ask HORIZON RCRDS for a new one.'
+        : link[0] === 'Form closed' ? 'This form is not taking answers right now. Ask HORIZON RCRDS if you think it should be open.' : m;
       // metal a oscuras (form-end.js); si el archivo no llega, el aviso sencillo de siempre
       const plainPage = () => {
         document.documentElement.classList.add('is-closed');
@@ -825,23 +830,23 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
         <a class="cl-back" href="/">← Back to HORIZON RCRDS</a>
       </section>`;
       };
-      Promise.race([endJs(), new Promise((_, no) => setTimeout(no, 4000))]).then(() => HZFormEnd.lost(root, { title: link[0] === 'Something went wrong' ? 'Try again' : link[0], text: lead })).catch(plainPage);
+      Promise.race([endJs(), new Promise((_, no) => setTimeout(no, 4000))]).then(() => HZFormEnd.lost(root, { title: link[0], text: lead })).catch(plainPage);
       return;
     }
-    const demos = /demo submissions are closed/i.test(m), none = /does not exist/i.test(m);
     const follow = (href, icon, name, sub, c) => `<a class="cl-btn" href="${href}" target="_blank" rel="noopener noreferrer" style="--pc:${c}"><span class="cl-ico">${icon}</span><span><b>${name}</b><small>${sub}</small></span></a>`;
     const SC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15.5v-3M5 16.5v-6M8 16.5v-8M11 16.5V7.5c4.5-1.8 8 .6 8.6 4.4A2.6 2.6 0 0 1 19.5 17H11"/></svg>';
     const IG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r=".6"/></svg>';
     document.documentElement.classList.add('is-closed');
     root.innerHTML = `<section class="cl-page">
-      <span class="cl-tag"><i></i>${demos ? 'Submissions closed' : none ? 'Not found' : 'Form closed'}</span>
-      <h1>${demos ? 'DEMOS ARE <span>CLOSED.</span>' : none ? 'FORM NOT <span>FOUND.</span>' : 'THIS FORM IS <span>CLOSED.</span>'}</h1>
-      <p class="cl-lead">${demos ? 'We are not taking new demos right now: our team is focused on the releases already on the way. Submissions will open again soon. Follow us to be the first to know when they do.' : none ? 'This link does not lead to any form. Check the link or ask HORIZON RCRDS for a new one.' : 'This form is not taking answers right now. Ask HORIZON RCRDS if you think it should be open.'}</p>
-      <div class="cl-acts">${demos ? follow('https://soundcloud.com/horizonirecords/', SC, 'SoundCloud', 'New music first', '#ff5500') + follow('https://www.instagram.com/horizon_rcrds/', IG, 'Instagram', 'When demos reopen', '#e1306c') : ''}</div>
+      <span class="cl-tag"><i></i>Submissions closed</span>
+      <h1>DEMOS ARE <span>CLOSED.</span></h1>
+      <p class="cl-lead">We are not taking new demos right now: our team is focused on the releases already on the way. Submissions will open again soon. Follow us to be the first to know when they do.</p>
+      <div class="cl-acts">${follow('https://soundcloud.com/horizonirecords/', SC, 'SoundCloud', 'New music first', '#ff5500') + follow('https://www.instagram.com/horizon_rcrds/', IG, 'Instagram', 'When demos reopen', '#e1306c')}</div>
       <a class="cl-back" href="/">← Back to HORIZON RCRDS</a>
     </section>`;
   }
   async function load() {
+    if (KEY) endJs().catch(() => {});   // (avisos del enlace personal: listos aunque se corte la conexión)
     try {
       const r = await fetch(apiUrl(), { cache: 'no-store', headers: linkHeaders });
       const j = await r.json().catch(() => ({}));

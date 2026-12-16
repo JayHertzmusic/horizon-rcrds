@@ -567,7 +567,7 @@
     else if (e.data.open) history.replaceState(null, '', location.pathname + '?open=' + encodeURIComponent(e.data.open));
   });
   // menú: grupos e iconos
-  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'links', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log', 'previews']]];
+  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'links', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'previews', 'log']]];
   const NAV_ICONS = {
     home: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
     releases: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
@@ -602,7 +602,7 @@
             const vs = ORDER().filter(canTab); if (canMail()) { const i = vs.indexOf('forms'); vs.splice(i < 0 ? vs.length : i, 0, 'mail'); }
             if (vs.includes('forms')) { if (linksId()) vs.splice(vs.indexOf('forms') + 1, 0, 'links'); if (!formsData && !formsErr) setTimeout(loadForms, 0); }
             if (vs.includes('player')) vs.splice(vs.indexOf('player'), 1);   // Player: desde Home (solo owners)
-            if (MODE === 'admin' && u.owner && !preview) vs.push('team', 'log', 'previews');
+            if (MODE === 'admin' && u.owner && !preview) vs.push('team', 'previews', 'log');
             const label = v => v === 'links' ? 'Links' : v === 'mail' ? 'Mail' : v === 'team' ? 'Team' : v === 'log' ? 'History' : v === 'previews' ? 'Previews' : names[v];
             const left = [...vs];
             const out = NAV_GROUPS.map(([g, ids]) => { const mine = left.filter(v => ids.includes(v)); mine.forEach(v => left.splice(left.indexOf(v), 1)); return mine.length ? `<p class="tab-g">${g}</p>${mine.map(v => tab(v, label(v))).join('')}` : ''; }).join('');
@@ -1984,7 +1984,7 @@
     magKeep();
     if (view === 'mail') { sizeMail(); fitMail(); fillFrames(); }
     streamSync();
-    if (window.HZPreview) { if (view === 'previews') HZPreview.enter({ api, fetch: authFetch, toast }); else HZPreview.leave(); }
+    if (window.HZPreview) { if (view === 'previews') HZPreview.enter({ api, fetch: authFetch, toast, fill: pdfSample }); else HZPreview.leave(); }
     if (view === 'home') homeFit();   // antes de que se pinte: si no, sale grande un instante y luego encoge
     pageTitle();
     ctWarmOnce();
@@ -4515,7 +4515,8 @@
     /Original Artist dated\s+(\S+)/gd, /official remix is titled\s*[“"](.+?)[”"]/gd,
     /Third-party recordings\.\s*(.+?)(?=\s+5\.\s+[A-Z]{3})/gd, /shall be divided as follows:\s*(.+?)(?=\s+6\.4\.)/gd, /Other rights holders\.\s*(.+?)(?=\s+5\.5\.)/gd,
   ];
-  async function pdfSpots(bytes) {
+  // el texto del PDF y de dónde sale cada letra
+  async function pdfText(bytes) {
     const pdf = await HZPDF.load(bytes), at = [];
     let txt = '';
     const add = (ch, from) => { if (/\s/.test(ch)) { if (txt.endsWith(' ')) return; ch = ' '; } txt += ch; at.push(from); };
@@ -4528,32 +4529,66 @@
       }
       add(' ', null);
     }
+    return { txt, at };
+  }
+  // dónde está un dato en la página: un recuadro por línea (un dato largo puede ocupar dos)
+  let spotPen = null;
+  function spotLines(at, b) {
+    if (!spotPen) { spotPen = document.createElement('canvas').getContext('2d'); spotPen.font = '20px Arial'; }
+    const wide = t => spotPen.measureText(t).width, lines = [];
+    for (let n = b.start; n < b.end; n++) {
+      const c = at[n];
+      if (!c || !c.it.str.trim()) continue;
+      const { it, vp } = c, all = wide(it.str) || 1, [, , tx, ty, x, y] = it.transform, fs = Math.hypot(tx, ty);
+      const x0 = x + it.width * wide(it.str.slice(0, c.k)) / all, x1 = x + it.width * wide(it.str.slice(0, c.k + 1)) / all;
+      const [l, t, r, d] = vp.convertToViewportRectangle([x0, y + fs * .95, x1, y - fs * .3]);
+      const last = lines.at(-1), y0 = Math.min(t, d) / vp.height;
+      if (last && last.page === c.page && Math.abs(last.y0 - y0) < .004) { last.x1 = Math.max(last.x1, r / vp.width); last.px1 = Math.max(last.px1, x1); continue; }
+      lines.push({ page: c.page, x0: l / vp.width, x1: r / vp.width, y0, y1: Math.max(t, d) / vp.height, px: x0, px1: x1, py: y, fs });
+    }
+    return lines;
+  }
+  async function pdfSpots(bytes) {
+    const { txt, at } = await pdfText(bytes);
     const found = findBlanks(txt).filter(b => !/^label /i.test(b.name) && !isBlank(b.value));
     for (const m of txt.matchAll(SPOT_DATA)) if (!isBlank(m[2])) found.push({ start: m.indices[2][0], end: m.indices[2][1] });
     for (const re of SPOT_REMIX) for (const m of txt.matchAll(re)) if (!found.some(b => m.indices[1][0] < b.end && m.indices[1][1] > b.start)) found.push({ start: m.indices[1][0], end: m.indices[1][1] });
-    const pen = document.createElement('canvas').getContext('2d');
-    pen.font = '20px Arial';
-    const wide = t => pen.measureText(t).width;
-    const spots = found.sort((a, b) => a.start - b.start).flatMap(b => {
-      const lines = [];   // un recuadro por línea (un dato largo puede ocupar dos)
-      for (let n = b.start; n < b.end; n++) {
-        const c = at[n];
-        if (!c || !c.it.str.trim()) continue;
-        const { it, vp } = c, all = wide(it.str) || 1, [, , tx, ty, x, y] = it.transform, fs = Math.hypot(tx, ty);
-        const x0 = x + it.width * wide(it.str.slice(0, c.k)) / all, x1 = x + it.width * wide(it.str.slice(0, c.k + 1)) / all;
-        const [l, t, r, d] = vp.convertToViewportRectangle([x0, y + fs * .95, x1, y - fs * .3]);
-        const last = lines.at(-1), y0 = Math.min(t, d) / vp.height;
-        if (last && last.page === c.page && Math.abs(last.y0 - y0) < .004) { last.x1 = Math.max(last.x1, r / vp.width); continue; }
-        lines.push({ page: c.page, x0: l / vp.width, x1: r / vp.width, y0, y1: Math.max(t, d) / vp.height });
-      }
-      return lines;
-    });
+    const spots = found.sort((a, b) => a.start - b.start).flatMap(b => spotLines(at, b));
     const parts = [];
     for (const l of spots) {
       const p = parts.at(-1), z = p?.at(-1);
       if (z && z.page === l.page && l.y0 - z.y1 < .09) p.push(l); else parts.push([l]);
     }
     return parts;
+  }
+  // Previews: la plantilla con «Artist», «Track»… en cada dato (las plantillas pueden traer nombres de un contrato anterior). No se guarda
+  async function pdfSample(buf, { artists, track, email }) {
+    const bytes = new Uint8Array(buf);
+    if (!window.PDFLib) await new Promise((ok, no) => { const x = document.createElement('script'); x.src = '/assets/vendor/pdf/pdf-lib.min.js'; x.onload = ok; x.onerror = () => { x.remove(); no(new Error('The contract could not be loaded. Check your connection.')); }; document.head.append(x); });
+    const { txt, at } = await pdfText(bytes), L = window.PDFLib, found = findBlanks(txt).filter(b => !/^label |^header/i.test(b.name));
+    let who = 0;
+    for (const m of txt.matchAll(SPOT_DATA)) {
+      const lb = m[1].toLowerCase(), k = lb.match(/^artist (\d) name/); if (k) who = k[1] - 1;
+      const [start, end] = m.indices[2]; if (found.some(b => start < b.end && end > b.start)) continue;
+      found.push({ name: k ? lb : `artist ${who + 1} ${lb}`, start, end });
+    }
+    if (!found.length) return buf;
+    const val = name => {
+      const n = name.toLowerCase(), i = (n.match(/^artist (\d)/)?.[1] || 1) - 1;
+      const all = !/^artist \d/.test(n) && artists.length > 1;   // (plantilla de 4+: todos en el mismo sitio)
+      return /legal name/.test(n) ? (all ? artists.map((_, k) => `Legal name ${k + 1}`).join(', ') : 'Legal name') : /artist.* name/.test(n) ? (all ? artists.join(', ') : artists[i] || `Artist ${i + 1}`) : /track|title/.test(n) ? track : /mail/.test(n) ? (i ? email.replace('@', i + 1 + '@') : email)
+        : /date/.test(n) ? new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : /\bage\b/.test(n) ? 'Age' : /address/.test(n) ? 'Street address, zip code' : /city/.test(n) ? 'City, country' : '';
+    };
+    const doc = await L.PDFDocument.load(bytes), font = await doc.embedFont(L.StandardFonts.HelveticaBold), pages = doc.getPages();
+    const safe = t => [...t].map(c => { try { font.encodeText(c); return c; } catch { return '?'; } }).join('');
+    const spots = found.map(b => ({ b, lines: spotLines(at, b), gap: /^_+$/.test(txt.slice(b.start, b.end).replace(/\s/g, '')) }));
+    const gapFs = spots.filter(x => x.gap && x.lines[0]).map(x => x.lines[0].fs).sort((a, b) => a - b), mid = gapFs[gapFs.length >> 1];
+    for (const { b, lines, gap } of spots) lines.forEach((l, i) => {
+      const pg = pages[l.page], w = l.px1 - l.px, t = i ? '' : safe(val(b.name)), fs = gap ? mid : l.fs; if (!pg || w <= 0) return;
+      pg.drawRectangle({ x: l.px - .5, y: l.py - l.fs * .24, width: w + 1, height: l.fs * (gap ? .3 : 1.16), color: L.rgb(1, 1, 1) });   // (en un hueco «____» basta con tapar la raya)
+      if (t) pg.drawText(t, { x: l.px, y: l.py, font, size: gap ? fs * .95 : Math.min(fs * .95, fs * .95 * Math.max(w, fs * 3) / font.widthOfTextAtSize(t, fs * .95)), color: L.rgb(0, 0, 0) });
+    });
+    return (await doc.save()).buffer;
   }
   async function ctSpots() {
     const o = ctOpen, spots = await pdfSpots(o.bytes).catch(() => []), v = $('#pdf-viewer'), nav = $('.cx-nav');

@@ -646,24 +646,13 @@ export const SIGN_MSG = {
   email: 'That email does not match this contract. Use the email address where you received it.',
   again: 'Please open the contract again with your email.',
 };
-/* Vistas previas: cada owner ve la página de firma con SU último contrato (donde firma con su email o su nombre) y sus datos. Si no tiene
-   ninguno con esas personas (n), la plantilla de ese número: nunca el contrato de otro artista. Solo lee: ni abre el enlace del artista ni apunta nada. */
-export async function previewContract(env, who, draft, n) {
-  const same = v => String(v || '').trim().toLowerCase(), mail = same(who.email), nick = same(who.name);
-  const is = r => (mail && same(r.email) === mail) || (nick && same(r.label) === nick);
-  const rows = (await env.DB.prepare(`SELECT s.*, (SELECT COUNT(*) FROM contract_signers x WHERE x.contract_id = s.contract_id) AS people FROM contract_signers s JOIN contracts c ON c.id = s.contract_id
-    WHERE c.pdf IS NOT NULL AND COALESCE(c.kind, '') NOT IN ('template', 'draft') AND c.status <> 'void' AND c.title NOT LIKE '%remix%' AND (lower(s.email) = ? OR lower(s.label) = ?) ORDER BY c.created_at DESC`).bind(mail || '-', nick || '-').all()).results;
-  // (su firma de verdad, si ya firmó alguna vez con su email)
-  const ink = rows.find(r => mail && same(r.email) === mail && String(r.signature || '').startsWith('data:image/png'))?.signature || '';
-  n ||= Math.min(4, rows.find(r => r.box)?.people || 1);
-  const own = !draft && rows.find(r => r.box && r.people === n);
-  const c = own ? await env.DB.prepare('SELECT * FROM contracts WHERE id = ?').bind(own.contract_id).first()
-    : await env.DB.prepare(`SELECT * FROM contracts WHERE pdf IS NOT NULL AND kind = 'template' AND title ${draft ? '' : 'NOT '}LIKE '%draft%' AND title NOT LIKE '%remix%'
-        ORDER BY title LIKE ? DESC, (SELECT COUNT(*) FROM contract_signers s WHERE s.contract_id = contracts.id AND s.box IS NOT NULL) = ? DESC, title LIMIT 1`).bind(`%${n}%`, n).first();
-  if (!c) return { ink, n };
-  const sg = (await env.DB.prepare('SELECT * FROM contract_signers WHERE contract_id = ? ORDER BY idx').bind(c.id).all()).results;
-  return { ink, n, pdf: c.pdf, title: own ? mailName(c) : '', track: own ? mailTrack(c) : '', me: own ? Math.max(0, sg.findIndex(r => r.id === own.id)) : 0,
-    signers: sg.map((r, i) => ({ label: own ? r.label || '' : '', artist: own ? artistName(c, r, i, sg) : '', name: own && is(r) ? legalName(c, r, sg) : '', box: box(r.box) })) };
+/* Vistas previas (solo owners): la plantilla de contrato para ese número de artistas (o la del draft). Solo lee. */
+export async function previewContract(env, draft, n) {
+  const c = await env.DB.prepare(`SELECT * FROM contracts WHERE pdf IS NOT NULL AND kind = 'template' AND title ${draft ? '' : 'NOT '}LIKE '%draft%' AND title NOT LIKE '%remix%'
+      ORDER BY title LIKE ? DESC, (SELECT COUNT(*) FROM contract_signers s WHERE s.contract_id = contracts.id AND s.box IS NOT NULL) = ? DESC, title LIMIT 1`).bind(`%${n}%`, n).first();
+  if (!c) return null;
+  const sg = (await env.DB.prepare('SELECT box FROM contract_signers WHERE contract_id = ? ORDER BY idx').bind(c.id).all()).results;
+  return { pdf: c.pdf, boxes: sg.map(r => box(r.box)) };
 }
 export async function signApi(req, env, url, mail, ctx) {
   const DB = env.DB;

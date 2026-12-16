@@ -7,20 +7,20 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const TOKEN = 'preview-preview-preview';
-  let ctx = null, box = null, data = null, err = '', cur = null, mode = '', names = { artist: '', track: '' }, pdfs = {}, people = 0, loadN = 0, timer = 0, full = false;
+  let ctx = null, box = null, data = null, err = '', cur = null, mode = '', names = { artist: '', track: '' }, pdfs = {}, people = 1, loadN = 0, timer = 0, full = false;
 
   /* ---------- pantallas ---------- */
   const msg = (k, set = 'formMsg', status = 410) => () => ({ status, json: { message: data[set][k] } });
   const RF = '/forms/release-form?k=' + TOKEN, DEMO = '/forms/demo-submission', SIGN = '/sign/' + TOKEN, GATE = '/download/preview';
   const form = k => ({ method }) => method === 'GET' ? { json: data[k] } : { json: { ok: true } };
-  const team = min => data.artists.length >= min ? data.artists : [data.artist, 'Elio Marsh'];
+  const team = min => data.artists.length >= min ? data.artists : [data.artist, 'Artist 2'];
   const SCENES = [
     ['Demos'],
-    { id: 'demo', t: 'Demo form', d: 'What you see when you open the demo form.', page: 'form', url: DEMO, api: form('demo') },
-    { id: 'demo-sent', t: 'Demo sent', d: 'The wave and the thank you after pressing Send.', page: 'form', url: DEMO, api: form('demo'), run: async w => { await fill(w); await wait(700); w.document.querySelector('#f .send').click(); } },
+    { id: 'demo', many: 1, t: 'Demo form', d: 'What you see when you open the demo form.', page: 'form', url: DEMO, api: form('demo'), run: async w => { await people2(w, await until(() => w.document.getElementById('f'))); } },
+    { id: 'demo-sent', many: 1, t: 'Demo sent', d: 'The wave and the thank you after pressing Send.', page: 'form', url: DEMO, api: form('demo'), run: async w => { await fill(w); await wait(700); w.document.querySelector('#f .send').click(); } },
     { id: 'demo-closed', t: 'Demos closed', d: 'The demo form while submissions are closed.', page: 'form', url: DEMO, api: msg('demos') },
     ['Release Form'],
-    { id: 'rf', t: 'Release Form', d: 'What the artist sees when they open their personal link.', page: 'form', url: RF, api: form('rf') },
+    { id: 'rf', many: 1, t: 'Release Form', d: 'What the artist sees when they open their personal link.', page: 'form', url: RF, api: form('rf') },
     { id: 'rf-sent', t: 'Release Form sent', d: 'The end, after sending the Release Form.', page: 'form', url: RF, api: form('rf'), hide: 1, run: async w => { await fill(w); await until(() => w.HZFormEnd); w.document.getElementById('f').requestSubmit(); await until(() => w.document.querySelector('.fe, .done')); } },
     { id: 'rf-used', t: 'Already sent', d: 'The artist opens a link that was already used.', page: 'form', url: RF, api: msg('used') },
     { id: 'rf-expired', t: 'Link expired', d: 'The link is more than 30 days old.', page: 'form', url: RF, api: msg('expired') },
@@ -33,13 +33,13 @@
     ['Contract'],
     { id: 'ct-open', t: 'Open the contract', d: 'First step: the email that received the contract. Any email works here.', page: 'sign', url: SIGN, gate: 1 },
     { id: 'ct-email', t: 'Wrong email', d: 'The email is not the one that received the contract.', page: 'sign', url: SIGN, gate: 2, run: async w => { const f = await until(() => w.document.getElementById('gate')); f.elements.email.value = 'other@example.com'; f.requestSubmit(); await until(() => !w.document.getElementById('g-err')?.hidden); } },
-    { id: 'ct-read', t: 'Read and sign', d: 'The contract, ready to sign. You can sign it here and send it: nothing is saved.', page: 'sign', url: SIGN },
-    { id: 'ct-pad', t: 'Signature window', d: 'Pressing SIGN HERE.', page: 'sign', url: SIGN, run: w => openPad(w) },
-    { id: 'ct-placed', t: 'Signature in place', d: 'After signing, before sending the contract.', page: 'sign', url: SIGN, run: w => adopt(w) },
-    { id: 'ct-wait', t: 'Signed, others missing', d: 'This artist has signed and someone else has not yet.', page: 'sign', url: SIGN, signed: () => [team(2), [0]] },
-    { id: 'ct-pass', t: 'Contract signed', d: 'Everyone has signed: the golden pass. Click it to turn it around.', page: 'sign', url: SIGN, signed: () => { const a = team(1); return [a, a.map((_, i) => i)]; } },
+    { id: 'ct-read', many: 1, t: 'Read and sign', d: 'The contract, ready to sign. You can sign it here and send it: nothing is saved.', page: 'sign', url: SIGN },
+    { id: 'ct-pad', many: 1, t: 'Signature window', d: 'Pressing SIGN HERE.', page: 'sign', url: SIGN, run: w => openPad(w) },
+    { id: 'ct-placed', many: 1, t: 'Signature in place', d: 'After signing, before sending the contract.', page: 'sign', url: SIGN, run: w => adopt(w) },
+    { id: 'ct-wait', many: 1, t: 'Signed, others missing', d: 'This artist has signed and someone else has not yet.', page: 'sign', url: SIGN, signed: () => [team(2), [0]] },
+    { id: 'ct-pass', many: 1, t: 'Contract signed', d: 'Everyone has signed: the golden pass, with the signatures of all on the back. Click it to turn it.', page: 'sign', url: SIGN, signed: () => { const a = team(1); return [a, a.map((_, i) => i)]; }, run: async w => { const p = await until(() => w.document.querySelector('.pass')); if (data.n > 1) { await wait(2600); p.click(); } } },
     { id: 'ct-draft', t: 'Draft to review', d: 'A draft: the artist can only read it.', page: 'sign', url: SIGN, draft: 1 },
-    { id: 'ct-spot', t: 'Signature spot not ready', d: 'The contract has no signature spot yet.', page: 'sign', url: SIGN, spot: 1 },
+    { id: 'ct-spot', many: 1, t: 'Signature spot not ready', d: 'The contract has no signature spot yet.', page: 'sign', url: SIGN, spot: 1 },
     { id: 'ct-expired', t: 'Session expired', d: 'The page was left open for 12 hours before sending.', page: 'sign', url: SIGN, expired: 1, hide: 1, run: async w => { await adopt(w); (await until(() => w.document.getElementById('finish'))).click(); await until(() => w.document.getElementById('gate')); } },
     { id: 'ct-bad', t: 'Link not valid', d: 'The contract link is wrong or incomplete.', page: 'sign', url: SIGN, api: msg('bad', 'signMsg') },
     { id: 'ct-void', t: 'Contract cancelled', d: 'You cancelled the contract.', page: 'sign', url: SIGN, api: msg('void', 'signMsg') },
@@ -54,17 +54,16 @@
     { id: 'stream-sent', t: 'Stream track sent', d: 'After sending a track for the stream.', page: 'stream', url: '/stream', hide: 1, api: ({ method }) => ({ json: method === 'GET' ? { open: true } : { ok: true } }), run: async w => { const q = i => w.document.getElementById(i); await until(() => !q('wrap').hidden); q('f-name').value = data.artist; q('f-link').value = 'https://soundcloud.com/example/track'; q('f').requestSubmit(); await until(() => !q('done').hidden); } },
     { id: '404', t: 'Page not found', d: 'An address of the website that does not exist.', page: '404', url: '/page-not-found' },
     ['Emails'],
-    { id: 'm-accept', t: 'Demo accepted', mail: 'demo-accept' },
-    { id: 'm-reject', t: 'Demo rejected', mail: 'demo-reject' },
-    { id: 'm-feedback', t: 'Demo feedback', mail: 'demo-feedback' },
+    { id: 'm-accept', many: 1, t: 'Demo accepted', mail: 'demo-accept' },
+    { id: 'm-reject', many: 1, t: 'Demo rejected', mail: 'demo-reject' },
+    { id: 'm-feedback', many: 1, t: 'Demo feedback', mail: 'demo-feedback' },
     { id: 'm-rf', t: 'Release Form link', mail: 'release-form' },
-    { id: 'm-invite', t: 'Contract to sign', mail: 'invite' },
-    { id: 'm-draft', t: 'Draft to review', mail: 'draft' },
-    { id: 'm-done', t: 'Contract signed', mail: 'done' },
-    { id: 'm-content', t: 'Two weeks before', mail: 'content' },
-    { id: 'm-presave', t: 'Pre-save', mail: 'presave' },
-    { id: 'm-out', t: 'Release day', mail: 'out' },
-    { id: 'm-code', t: 'Sign-in code', mail: 'code' },
+    { id: 'm-invite', many: 1, t: 'Contract to sign', mail: 'invite' },
+    { id: 'm-draft', many: 1, t: 'Draft to review', mail: 'draft' },
+    { id: 'm-done', many: 1, t: 'Contract signed', mail: 'done' },
+    { id: 'm-content', many: 1, t: 'Two weeks before', mail: 'content' },
+    { id: 'm-presave', many: 1, t: 'Pre-save', mail: 'presave' },
+    { id: 'm-out', many: 1, t: 'Release day', mail: 'out' },
   ];
   const ALL = SCENES.filter(x => x.id);
 
@@ -78,15 +77,17 @@
       if (!el || el.closest('[hidden]')) continue;
       if (el.type === 'radio' || el.type === 'checkbox') { if (!q.querySelector('input:checked')) el.checked = true; }
       else if (el.tagName === 'SELECT') el.selectedIndex = Math.min(1, el.options.length - 1);
-      else el.value = el.type === 'email' ? data.email : el.type === 'url' || /\blink\b|profile|photo/.test(lb) ? (data.soundcloud || 'https://soundcloud.com/example') + '/track'
-        : /legal/.test(lb) ? data.legal || data.artist : /artist name/.test(lb) ? data.artist : /track|title|song name/.test(lb) && el.tagName !== 'TEXTAREA' ? data.track : /\bage\b/.test(lb) ? '27' : 'Example answer';
+      else el.value = el.type === 'email' ? data.email : el.type === 'url' || /\blink\b|profile|photo/.test(lb) ? 'https://soundcloud.com/example/track'
+        : /legal/.test(lb) ? 'Legal name' : /artist name/.test(lb) ? data.artist : /track|title|song name/.test(lb) && el.tagName !== 'TEXTAREA' ? data.track : /\bage\b/.test(lb) ? '27' : 'Example answer';
     }
-    const n = Math.min(3, data.n), co = f.querySelector('.x-mode [data-mode="collab"]');   // demos: hasta tres artistas
-    if (co && n > 1) {
-      co.click(); await wait(60); if (n === 3) { f.querySelector('.x-mode [data-n="3"]')?.click(); await wait(60); }
-      f.querySelectorAll('.q.x-co[data-k]').forEach(q => { const i = q.querySelector('input'), k = Number(q.dataset.k); if (i) i.value = i.dataset.coField === 'email' ? `artist${k}@example.com` : data.artists[k - 1]; });
-    }
+    await people2(w, f, true);
     f.dispatchEvent(new w.Event('change', { bubbles: true }));
+  }
+  // demos con varios artistas (el formulario admite tres)
+  async function people2(w, f, names) {
+    const n = Math.min(3, data.n), co = f.querySelector('.x-mode [data-mode="collab"]'); if (!co || n < 2) return;
+    co.click(); await wait(60); if (n === 3) { f.querySelector('.x-mode [data-n="3"]')?.click(); await wait(60); }
+    if (names) f.querySelectorAll('.q.x-co[data-k]').forEach(q => { const i = q.querySelector('input'), k = Number(q.dataset.k); if (i) i.value = i.dataset.coField === 'email' ? `artist${k}@example.com` : data.artists[k - 1]; });
   }
   const openPad = async w => { (await until(() => w.document.querySelector('.pdf-box.is-click'))).click(); return until(() => w.document.querySelector('.ds-modal')); };
   async function adopt(w) {
@@ -109,8 +110,8 @@
 
   /* ---------- la página de firma ---------- */
   async function pdf(draft) {
-    const k = draft + '-' + data.n;
-    if (!pdfs[k]) pdfs[k] = ctx.fetch(`/api/previews/pdf?draft=${draft}&n=${data.n}`).then(r => r.arrayBuffer());
+    const k = [draft, data.n, data.artist, data.track].join('|');
+    if (!pdfs[k]) pdfs[k] = ctx.fetch(`/api/previews/pdf?draft=${draft}&n=${data.n}`).then(r => r.arrayBuffer()).then(b => ctx.fill(b, { artists: data.artists, track: data.track, email: data.email }));
     try { return (await pdfs[k]).slice(0); } catch (e) { delete pdfs[k]; throw e; }
   }
   function signer(sc) {
@@ -118,16 +119,15 @@
     const view = async w => {
       if (sc.signed) {   // el pase: artistas y track de ejemplo
         const [who, done] = sc.signed();
-        const signers = await Promise.all(who.map(async (n, i) => ({ label: n, artist: n, box: null, signed: done.includes(i) ? { at: st.at, name: n, signature: (!i && data.ink) || await hand(w, n, i) } : null })));
+        const signers = await Promise.all(who.map(async (n, i) => ({ label: n, artist: n, box: null, signed: done.includes(i) ? { at: st.at, name: n, signature: await hand(w, n, i) } : null })));
         return { title: `HORIZON RCRDS RELEASE CONTRACT | ${who.join(' & ')} - ${data.track}`, track: data.track, status: 'signed', draft: false, me: { index: 0, label: who[0], name: who[0], box: null, signed: true }, signers };
       }
       const c = sc.draft ? data.draft : data.contract;
       if (!c) return null;
-      const fb = data.artists, me = c.me || 0, multi = fb.length > 1, who = fb.join(' & ');
-      const all = c.title ? c.signers : fb.map((n, i) => c.signers[i] || { box: null });   // (la plantilla de 4+ trae menos recuadros)
-      const signers = all.map((x, i) => ({ label: x.label || (multi ? fb[i] : ''), artist: x.artist || fb[i] || 'Artist', box: x.box || null, signed: i === me && st.sign ? { at: Date.now(), name: x.name || fb[0], signature: st.sign } : null }));
-      return { title: c.title || `HORIZON RCRDS ${sc.draft ? 'DRAFT CONTRACT' : 'RELEASE CONTRACT'} | ${who} - ${data.track}`, track: c.track || data.track, status: 'sent', draft: !!sc.draft,
-        me: { index: me, label: signers[me]?.label || fb[0], name: c.signers[me]?.name || fb[0], box: sc.spot ? null : signers[me]?.box, signed: !!st.sign }, signers };
+      // (en la plantilla de 4+ solo está el recuadro del primero)
+      const who = data.artists, signers = who.map((n, i) => ({ label: who.length > 1 ? n : '', artist: n, box: c[i] || null, signed: !i && st.sign ? { at: Date.now(), name: n, signature: st.sign } : null }));
+      return { title: `HORIZON RCRDS ${sc.draft ? 'DRAFT CONTRACT' : 'RELEASE CONTRACT'} | ${who.join(' & ')} - ${data.track}`, track: data.track, status: 'sent', draft: !!sc.draft,
+        me: { index: 0, label: who[0], name: who[0], box: sc.spot ? null : c[0], signed: !!st.sign }, signers };
     };
     return async ({ w, path, method, body }) => {
       const p = path.replace(/^.*\/sign\/[\w-]+/, '');
@@ -138,7 +138,7 @@
       if (p) return { status: 404, json: {} };
       if (method === 'POST') { if (sc.expired) return { status: 401, json: {} }; st.sign = body.signature; }
       const v = await view(w);
-      return v ? { json: v } : { status: 404, json: { message: 'There is no contract with its PDF to show here yet. Create one in Contracts.' } };
+      return v ? { json: v } : { status: 404, json: { message: 'There is no contract template to show here yet.' } };
     };
   }
 
@@ -214,6 +214,8 @@
     cur = ALL.find(x => x.id === id) || ALL[0];
     try { sessionStorage.setItem('hz_preview', cur.id); } catch { /* nada */ }
     box.querySelectorAll('[data-scene]').forEach(b => { const on = b.dataset.scene === cur.id; b.classList.toggle('on', on); if (on) { b.setAttribute('aria-current', 'true'); if (!tap) b.scrollIntoView({ block: 'nearest' }); } else b.removeAttribute('aria-current'); });
+    const pn = box.querySelector('.pvw-n'), off = !cur.many && !small();   // (en el móvil se elige antes de abrir la pantalla)
+    pn.classList.toggle('off', off); pn.title = off ? 'This screen is the same with any number of people' : ''; pn.querySelectorAll('button').forEach(b => { b.disabled = off; });
     if (tap && small()) setFull(true);
     play();
   }
@@ -245,7 +247,7 @@
   async function load() {
     const n = ++loadN; err = '';
     try {
-      const d = await ctx.api('GET', `/api/previews?artist=${encodeURIComponent(names.artist.trim())}&track=${encodeURIComponent(names.track.trim())}&n=${people || ''}`);
+      const d = await ctx.api('GET', `/api/previews?artist=${encodeURIComponent(names.artist.trim())}&track=${encodeURIComponent(names.track.trim())}&n=${people}`);
       if (n !== loadN) return; data = d;
     } catch (e) { if (n !== loadN) return; err = e.message; }
     if (!box) return;

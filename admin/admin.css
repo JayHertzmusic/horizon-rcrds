@@ -2449,6 +2449,8 @@ html.hzb-drag, html.hzb-drag * { cursor: grabbing !important; -webkit-user-selec
 .pvw-who label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .pvw-who input { width: 100%; min-height: 36px; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 6px; background: var(--panel); font-size: 14px; color: var(--text); }
 .pvw-n { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.pvw-n.off .pvw-seg { opacity: .35; }
+.pvw-n.off button { cursor: default; }
 .pvw-nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -10px; padding-right: 10px; scrollbar-width: thin; scrollbar-color: #333 transparent; }
 .pvw-nav p { margin: 18px 0 4px; padding: 0 12px; font-size: 12px; font-weight: 600; color: var(--faint); }
 .pvw-nav p:first-child { margin-top: 0; }

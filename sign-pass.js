@@ -20,7 +20,7 @@ window.HZPass = (() => {
       <div class="ft">${o.track ? `<div class="tk"><small>Track</small><span class="v fit">${esc(o.track)}</span></div>` : ''}<div class="dt"><small>Signed</small><span class="v">${day(o.at)}</span></div></div></div>`;
     // dorso: la H grabada, las firmas de quienes ya han firmado y el track. Todo centrado
     const sg = o.signers.filter(s => s.signature);
-    const back = `<div class="gold"></div><div class="in"><div class="lg">HORIZON RCRDS</div>${LOGO}
+    const back = `<div class="gold"></div><div class="logos"></div><div class="in"><div class="lg">HORIZON RCRDS</div>${LOGO}
       <div class="sgs">${sg.map(s => ink(s.signature, 'b', 'sn')).join('')}</div>
       ${o.track ? `<div class="tt"><span class="fit">${esc(o.track)}</span></div>` : ''}</div>`;
     root.innerHTML = `

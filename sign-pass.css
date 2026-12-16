@@ -29,9 +29,9 @@ body.has-pass{background:#050505}body.has-pass .top{display:none}body.has-pass m
 .face.fr{transform:translateZ(2.5px)}.face.bk{transform:rotateY(180deg) translateZ(2.5px)}
 /* lámina de oro: solo se mueve (no se repinta), así va fina también en equipos justos */
 .gold{position:absolute;left:0;top:0;width:230%;height:230%;background:var(--gold);will-change:transform}
-/* logos grabados: sombra arriba, luz abajo */
-.logos{position:absolute;inset:0;-webkit-mask:linear-gradient(#000 30%,transparent 47%);mask:linear-gradient(#000 30%,transparent 47%)}.logos:before,.logos:after{content:'';position:absolute;inset:-6%;-webkit-mask:url(/assets/logo.png) 0 0/calc(var(--u)*15) calc(var(--u)*15);mask:url(/assets/logo.png) 0 0/calc(var(--u)*15) calc(var(--u)*15)}
-.logos:before{background:rgba(255,252,230,.5);transform:translate(.8px,1px)}.logos:after{background:rgba(96,60,4,.3)}
+/* patrón de H grabadas en toda la tarjeta, por las dos caras: filas y columnas enteras, centradas (luz abajo, sombra arriba) */
+.logos{position:absolute;inset:0}.logos:before,.logos:after{content:'';position:absolute;inset:0;-webkit-mask:url(/assets/logo.png) 0 0/calc(var(--u)*14.28) round;mask:url(/assets/logo.png) 0 0/calc(var(--u)*14.28) round}
+.logos:before{background:rgba(255,252,230,.23);transform:translate(.8px,1px)}.logos:after{background:rgba(96,60,4,.14)}
 .rim{position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1.5px rgba(255,248,214,.8),inset 0 0 0 calc(var(--u)*2.6) transparent;z-index:6;pointer-events:none}
 .rim:after{content:'';position:absolute;inset:calc(var(--u)*2.6);border-radius:calc(var(--pw)*.035);border:1px solid rgba(70,42,0,.5);box-shadow:0 1px 0 rgba(255,250,220,.6),inset 0 1px 0 rgba(255,250,220,.6)}
 .hole{position:absolute;top:calc(var(--u)*5);left:50%;width:calc(var(--u)*17);height:calc(var(--u)*5);margin-left:calc(var(--u)*-8.5);border-radius:calc(var(--u)*3);background:#050505;box-shadow:inset 0 calc(var(--u)*.6) calc(var(--u)*.8) #000,0 0 0 calc(var(--u)*.7) #8a5d17,0 0 0 calc(var(--u)*1.1) rgba(255,248,214,.7);z-index:7}

@@ -843,12 +843,27 @@ html, body, * { scrollbar-width: none; }
 .cx-saved { flex: 1; min-width: 110px; font-style: normal; font-size: 13.5px; color: var(--muted); }
 .cx-saved.is-on { color: #ffd335; }
 .cx-foot:not(:has(.cx-saved)) { justify-content: flex-end; }
-.cx-prev { display: flex; flex-direction: column; overflow: hidden; background: #161618; }
+.cx-prev { container-type: inline-size; display: flex; flex-direction: column; overflow: hidden; background: #161618; }
 .cx-bar { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 10px 8px 18px; border-bottom: 1px solid var(--line); background: #0a0a0b; font: 600 14px/1 'Barlow', sans-serif; color: #fff; }
 .cx-bar small { font: 500 13px/1 'Barlow', sans-serif; color: var(--muted); }
+.cx-nav { display: flex; align-items: center; margin-left: auto; padding: 3px; border: 1px solid var(--line-2); border-radius: 99px; }
+.cx-nav[hidden] { display: none; }
+.cx-nav + .cx-jump { margin-left: 0; }
+.cx-nav[hidden] + .cx-jump { margin-left: auto; }
+.cx-nav i { min-width: 52px; text-align: center; font: 600 12.5px/1 'Barlow', sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.cx-nav button { display: grid; place-items: center; width: 29px; height: 29px; padding: 0; border: 0; border-radius: 50%; background: none; color: #cfd3da; cursor: pointer; }
+.cx-nav button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+.cx-nav svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pdf-spot { position: absolute; margin: 0 -3px; padding: 0 3px; box-sizing: content-box; border-radius: 3px; background: rgba(91, 141, 239, .3); box-shadow: 0 0 0 1px rgba(60, 110, 220, .75); pointer-events: none; }
 .cx-jump { display: flex; margin-left: auto; padding: 3px; border: 1px solid var(--line-2); border-radius: 99px; }
 .cx-jump[hidden] { display: none; }
 .cx-jump button { padding: 8px 13px; border: 0; border-radius: 99px; background: none; color: var(--muted); font: 600 12.5px/1 'Barlow', sans-serif; cursor: pointer; }
+@container (max-width: 430px) {
+  .cx-bar { gap: 6px; padding: 8px 8px 8px 14px; }
+  .cx-bar small { display: none; }
+  .cx-nav i { min-width: 46px; }
+  .cx-jump button { padding: 8px 10px; }
+}
 .cx-jump button.on { background: #fff; color: #000; }
 .cx-prev .pdf-viewer { flex: 1; min-height: 0; max-height: none; padding: 14px; border: 0; border-radius: 0; background: #161618; }
 @media (min-width: 1101px) {

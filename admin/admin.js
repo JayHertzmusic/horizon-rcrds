@@ -3967,7 +3967,7 @@
             </div>
           </section>
           <section class="cx-prev">
-            <div class="cx-bar"><b>Contract</b>${c.pdf_pages ? `<small>${c.pdf_pages} page${c.pdf_pages === 1 ? '' : 's'}</small>` : ''}<span class="cx-jump" hidden><button type="button" class="on" data-ct="page-top">Start</button><button type="button" data-ct="page-sign">Signatures</button></span></div>
+            <div class="cx-bar"><b>Contract</b>${c.pdf_pages ? `<small>${c.pdf_pages} page${c.pdf_pages === 1 ? '' : 's'}</small>` : ''}<span class="cx-nav" hidden><button type="button" data-ct="spot-prev" aria-label="Previous filled-in section" title="Previous section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><i aria-live="polite">Details</i><button type="button" data-ct="spot-next" aria-label="Next filled-in section" title="Next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span><span class="cx-jump" hidden><button type="button" class="on" data-ct="page-top">Start</button><button type="button" data-ct="page-sign">Signatures</button></span></div>
             <div class="pdf-viewer" id="pdf-viewer">${c.pdf ? '<p class="info">Loading PDF…</p>' : c.pdf_state === 'making' ? '<p class="info">Making the PDF… (a few seconds)</p>' : /^error/.test(c.pdf_state || '') ? ctPdfFail(c, ed) : '<p class="info">This contract has no PDF.</p>'}</div>
           </section>
         </div>
@@ -4342,7 +4342,7 @@
       ctOpen.view = await HZPDF.render(box, ctOpen.bytes, { marks: ctMarks(), maxWidth: 820, onPage: ed && isOwnerNow() ? (page, x, y) => placeBox(page, x, y) : null });
       if (ctCanEdit() && c.status === 'signed' && !c.signed_pdf) ensureSigned(c, ctOpen.bytes).catch(() => { /* se reintenta la próxima vez */ });
       if (ed && !c.signers.some(x => x.signed)) { autoPlaceFor = null; await autoPlace(c).catch(() => { /* se colocan a mano */ }); }
-      if (ctOpen?.contract === c) { ctOpen.placed = true; ctSoftUpdate(); ctJump(); }
+      if (ctOpen?.contract === c) { ctOpen.placed = true; ctSoftUpdate(); ctJump(); ctSpots(); }
     } catch (e) { box.innerHTML = `<p class="login-error">${esc(e.message)}</p>`; }
   }
   /* Datos que en el PDF que hace Google no caben en su línea (p. ej. una dirección larga tras «Street Address, Zip Code:»):
@@ -4497,8 +4497,93 @@
     const box = v.querySelector('.pdf-box');
     j.hidden = !box || v.scrollHeight <= v.clientHeight + 4;
     if (j.hidden) return;
-    const paint = () => { const b = v.querySelector('.pdf-box'), on = !!b && b.getBoundingClientRect().top < v.getBoundingClientRect().bottom - 20; j.children[0].classList.toggle('on', !on); j.children[1].classList.toggle('on', on); };
+    const paint = () => { const b = v.querySelector('.pdf-box'), on = !!b && b.getBoundingClientRect().top < v.getBoundingClientRect().bottom - 20; j.children[0].classList.toggle('on', !on && v.scrollTop < v.clientHeight * .6); j.children[1].classList.toggle('on', on); };
     v.onscroll = paint; paint();
+  }
+  /* Flechas del contrato: van de una sección rellenada a la siguiente (quién firma, track, datos de los artistas, fecha…)
+     y marcan todo lo rellenado en ella. Una sección = datos seguidos en la misma página.
+     Se buscan por su etiqueta o su cláusula, no por lo que ponen: así «U» o «25» no se confunden con el resto del texto. */
+  const SPOT_LABELS = 'Artist \\d Name|Artist Name|Legal Name|E-Mail Address|Age|Street Address, ?Zip Code|City, Country';
+  const SPOT_DATA = new RegExp(`-\\s*(${SPOT_LABELS})\\s*:\\s*(.+?)(?=\\s+(?:-\\s*(?:${SPOT_LABELS})\\s*:|\\d+\\.\\d+\\.\\s+[A-Z]))`, 'gd');
+  // el remix lleva otro texto: sus datos van tras estas cláusulas
+  const SPOT_REMIX = [
+    /[“"]Original Artist[”"]\s*:\s*(.+?)(?=\s+1\.3\.)/gd, /[“"]Remixer[”"]\s*:\s*(.+?)(?=\s+2\.\s+RECORDINGS)/gd,
+    /Original Artist dated\s+(\S+)/gd, /official remix is titled\s*[“"](.+?)[”"]/gd,
+    /Third-party recordings\.\s*(.+?)(?=\s+5\.\s+[A-Z]{3})/gd, /shall be divided as follows:\s*(.+?)(?=\s+6\.4\.)/gd, /Other rights holders\.\s*(.+?)(?=\s+5\.5\.)/gd,
+  ];
+  async function pdfSpots(bytes) {
+    const pdf = await HZPDF.load(bytes), at = [];
+    let txt = '';
+    const add = (ch, from) => { if (/\s/.test(ch)) { if (txt.endsWith(' ')) return; ch = ' '; } txt += ch; at.push(from); };
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i), vp = page.getViewport({ scale: 1 });
+      for (const it of (await page.getTextContent()).items) {
+        const s = it.str;
+        for (let k = 0; k < s.length; k++) add(s[k], { it, k, page: i - 1, vp });
+        if (it.hasEOL) add(' ', null);
+      }
+      add(' ', null);
+    }
+    const found = findBlanks(txt).filter(b => !/^label /i.test(b.name) && !isBlank(b.value));
+    for (const m of txt.matchAll(SPOT_DATA)) if (!isBlank(m[2])) found.push({ start: m.indices[2][0], end: m.indices[2][1] });
+    for (const re of SPOT_REMIX) for (const m of txt.matchAll(re)) if (!found.some(b => m.indices[1][0] < b.end && m.indices[1][1] > b.start)) found.push({ start: m.indices[1][0], end: m.indices[1][1] });
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.font = '20px Arial';
+    const wide = t => pen.measureText(t).width;
+    const spots = found.sort((a, b) => a.start - b.start).flatMap(b => {
+      const lines = [];   // un recuadro por línea (un dato largo puede ocupar dos)
+      for (let n = b.start; n < b.end; n++) {
+        const c = at[n];
+        if (!c || !c.it.str.trim()) continue;
+        const { it, vp } = c, all = wide(it.str) || 1, [, , tx, ty, x, y] = it.transform, fs = Math.hypot(tx, ty);
+        const x0 = x + it.width * wide(it.str.slice(0, c.k)) / all, x1 = x + it.width * wide(it.str.slice(0, c.k + 1)) / all;
+        const [l, t, r, d] = vp.convertToViewportRectangle([x0, y + fs * .95, x1, y - fs * .3]);
+        const last = lines.at(-1), y0 = Math.min(t, d) / vp.height;
+        if (last && last.page === c.page && Math.abs(last.y0 - y0) < .004) { last.x1 = Math.max(last.x1, r / vp.width); continue; }
+        lines.push({ page: c.page, x0: l / vp.width, x1: r / vp.width, y0, y1: Math.max(t, d) / vp.height });
+      }
+      return lines;
+    });
+    const parts = [];
+    for (const l of spots) {
+      const p = parts.at(-1), z = p?.at(-1);
+      if (z && z.page === l.page && l.y0 - z.y1 < .09) p.push(l); else parts.push([l]);
+    }
+    return parts;
+  }
+  async function ctSpots() {
+    const o = ctOpen, spots = await pdfSpots(o.bytes).catch(() => []), v = $('#pdf-viewer'), nav = $('.cx-nav');
+    if (ctOpen !== o || !nav || !v) return;
+    o.spots = spots; o.spot = -1;
+    v.onwheel = v.ontouchmove = v.onpointerdown = () => { o.moved = true; };
+    nav.hidden = !spots.length || v.scrollHeight <= v.clientHeight + 4;
+  }
+  function ctSpot(step) {
+    const o = ctOpen, v = $('#pdf-viewer'), list = o?.spots || [], pages = o?.view?.pages || [];
+    if (!list.length || !pages.length) return;
+    const top = l => { const p = pages[l[0].page].getBoundingClientRect(); return p.top - v.getBoundingClientRect().top + v.scrollTop + p.height * l[0].y0; };
+    const seen = y => y >= v.scrollTop && y <= v.scrollTop + v.clientHeight;
+    let i = o.spot + step;
+    // si se ha movido a mano por el contrato, sigue desde lo que se está viendo (con la rueda, el dedo o la barra)
+    if (o.spot < 0 || (o.moved && !seen(top(list[o.spot])))) i = step > 0 ? list.findIndex(l => top(l) >= v.scrollTop) : list.findLastIndex(l => top(l) <= v.scrollTop + v.clientHeight);
+    if (step > 0 && i < 0) i = 0;
+    i = (i + list.length) % list.length;
+    ctSpotClear();
+    o.spot = i;
+    for (const l of list[i]) {
+      const m = document.createElement('div'); m.className = 'pdf-spot';
+      m.style.cssText = `left:${l.x0 * 100}%;top:${l.y0 * 100}%;width:${(l.x1 - l.x0) * 100}%;height:${(l.y1 - l.y0) * 100}%`;
+      pages[l.page].append(m);
+    }
+    o.moved = false;
+    const l = list[i], h = pages[l[0].page].clientHeight * (l.at(-1).y1 - l[0].y0);
+    v.scrollTo({ top: top(l) - Math.max(40, (v.clientHeight - h) / 2), behavior: 'smooth' });   // la sección, centrada
+    $('.cx-nav i').textContent = `${i + 1} / ${list.length}`;
+  }
+  function ctSpotClear() {
+    document.querySelectorAll('.pdf-spot').forEach(m => m.remove());
+    if (ctOpen) ctOpen.spot = -1;
+    const t = $('.cx-nav i'); if (t) t.textContent = 'Details';
   }
   function ctMarks() {
     const c = ctOpen.contract, act = ctOpen.placing ?? -1;
@@ -4549,8 +4634,10 @@
     else if (a === 'copy-add' || a === 'copy-del') { const keep = ctFormValues(); ctOpen.copies = Math.max(tplArtists(ctOpen.tpl), Math.min(8, copiesOf() + (a === 'copy-add' ? 1 : -1))); render(); ctFormRestore(keep); }
     else if (a === 'tab-contracts' || a === 'tab-templates' || a === 'tab-signed' || a === 'tab-activity') { ctTab = a.slice(4); if (a === 'tab-activity') ctAct = null; render(); }
     else if (a === 'act-open') openContract(t.dataset.id);
-    else if (a === 'page-top') $('#pdf-viewer').scrollTo({ top: 0, behavior: 'smooth' });
-    else if (a === 'page-sign') { const v = $('#pdf-viewer'), b = v.querySelector('.pdf-box'); if (b) v.scrollTo({ top: v.scrollTop + b.getBoundingClientRect().top - v.getBoundingClientRect().top - v.clientHeight * 0.6, behavior: 'smooth' }); }
+    else if (a === 'spot-next') ctSpot(1);
+    else if (a === 'spot-prev') ctSpot(-1);
+    else if (a === 'page-top') ctSpotClear(), $('#pdf-viewer').scrollTo({ top: 0, behavior: 'smooth' });
+    else if (a === 'page-sign') { ctSpotClear(); const v = $('#pdf-viewer'), b = v.querySelector('.pdf-box'); if (b) v.scrollTo({ top: v.scrollTop + b.getBoundingClientRect().top - v.getBoundingClientRect().top - v.clientHeight * 0.6, behavior: 'smooth' }); }
     else if (a === 'sg-edit') { const id = t.closest('[data-sg]').dataset.sg, on = !ctOpen.edit.has(id); ctOpen.edit[on ? 'add' : 'delete'](id); ctSoftUpdate(); if (on) $(`.cx-art[data-sg="${id}"] .sg-label`)?.focus(); }
     else if (a === 'drive-all') { const list = ctData.contracts.filter(x => !isTpl(x) && x.status === 'signed' && !x.drive_url); await saveToDrive(list); ctData = null; loadContracts(); }
     else if (a === 'drive-one') { await saveToDrive([c]); ctRefresh(); }

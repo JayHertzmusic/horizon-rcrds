@@ -3967,7 +3967,7 @@
             </div>
           </section>
           <section class="cx-prev">
-            <div class="cx-bar"><b>Contract</b>${c.pdf_pages ? `<small>${c.pdf_pages} page${c.pdf_pages === 1 ? '' : 's'}</small>` : ''}<span class="cx-nav" hidden><button type="button" data-ct="spot-prev" aria-label="Previous filled-in section" title="Previous section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><i aria-live="polite">Details</i><button type="button" data-ct="spot-next" aria-label="Next filled-in section" title="Next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span><span class="cx-jump" hidden><button type="button" class="on" data-ct="page-top">Start</button><button type="button" data-ct="page-sign">Signatures</button></span></div>
+            <div class="cx-bar"><b>Contract</b>${c.pdf_pages ? `<small>${c.pdf_pages} page${c.pdf_pages === 1 ? '' : 's'}</small>` : ''}<span class="cx-nav" hidden><button type="button" data-ct="spot-prev" aria-label="Previous filled-in section" title="Previous section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><i aria-live="polite"></i><button type="button" data-ct="spot-next" aria-label="Next filled-in section" title="Next section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></span><span class="cx-jump" hidden><button type="button" class="on" data-ct="page-top">Start</button><button type="button" data-ct="page-sign">Signatures</button></span></div>
             <div class="pdf-viewer" id="pdf-viewer">${c.pdf ? '<p class="info">Loading PDF…</p>' : c.pdf_state === 'making' ? '<p class="info">Making the PDF… (a few seconds)</p>' : /^error/.test(c.pdf_state || '') ? ctPdfFail(c, ed) : '<p class="info">This contract has no PDF.</p>'}</div>
           </section>
         </div>
@@ -4554,7 +4554,7 @@
   async function ctSpots() {
     const o = ctOpen, spots = await pdfSpots(o.bytes).catch(() => []), v = $('#pdf-viewer'), nav = $('.cx-nav');
     if (ctOpen !== o || !nav || !v) return;
-    o.spots = spots; o.spot = -1;
+    o.spots = spots; ctSpotClear();
     v.onwheel = v.ontouchmove = v.onpointerdown = () => { o.moved = true; };
     nav.hidden = !spots.length || v.scrollHeight <= v.clientHeight + 4;
   }
@@ -4583,7 +4583,7 @@
   function ctSpotClear() {
     document.querySelectorAll('.pdf-spot').forEach(m => m.remove());
     if (ctOpen) ctOpen.spot = -1;
-    const t = $('.cx-nav i'); if (t) t.textContent = 'Details';
+    const t = $('.cx-nav i'); if (t) t.textContent = `1 / ${ctOpen?.spots?.length || 1}`;
   }
   function ctMarks() {
     const c = ctOpen.contract, act = ctOpen.placing ?? -1;

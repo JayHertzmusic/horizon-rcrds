@@ -3944,7 +3944,7 @@
         <div class="cx-two">
           <section class="cx-left">
             <header class="cx-hd">
-              <div class="head"><button type="button" class="cx-back" data-ct="back" aria-label="Back to Contracts" title="Contracts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><h1>${esc(ctShow(c))}</h1>${ctMoreMenu(c, ed, signed, false)}</div>
+              <div class="head"><button type="button" class="cx-back" data-ct="back" aria-label="Back to Contracts" title="Contracts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><h1${ctShow(c).length > 34 ? ' class="long"' : ''}>${esc(ctShow(c))}</h1>${ctMoreMenu(c, ed, signed, false)}</div>
               ${ctStatus(c, ed)}
             </header>
             <div class="cx-scr">
@@ -4817,7 +4817,7 @@
         await ctSave($('.cx') ? '' : 'Saved');   // (la ficha ya dice «All saved»)
         // se queda todo como está; solo se ponen al día los datos y el título
         const r = await api('GET', `/api/contracts/${encodeURIComponent(c.id)}`).catch(() => null);
-        if (r && ctOpen?.id === c.id) { ctOpen.contract = r.contract; ctOpen.events = r.events || []; const h = $('#ct-ed .head h1'); if (h) h.textContent = ctShow(r.contract); ctSoftUpdate(); }
+        if (r && ctOpen?.id === c.id) { ctOpen.contract = r.contract; ctOpen.events = r.events || []; const h = $('#ct-ed .head h1'); if (h) { h.textContent = ctShow(r.contract); h.classList.toggle('long', h.textContent.length > 34); } ctSoftUpdate(); }
       }
     } catch { /* aviso ya mostrado */ }
   }, true);

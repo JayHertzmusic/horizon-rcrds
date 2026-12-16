@@ -638,29 +638,56 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
 /* Firma (pública, con el enlace privado de cada firmante). Para entrar hay que escribir el email al que se envió
    el contrato (cabecera X-Signer-Email en cada petición); tras 10 intentos fallidos el enlace se bloquea. */
 const MAX_FAILS = 10;
+// lo que se le dice al artista cuando no puede abrir su contrato (también lo usan las vistas previas del panel)
+export const SIGN_MSG = {
+  bad: 'This contract link is not valid.',
+  void: 'This contract has been cancelled by HORIZON RCRDS.',
+  locked: 'This link has been locked after too many attempts. Please contact HORIZON RCRDS to get a new one.',
+  email: 'That email does not match this contract. Use the email address where you received it.',
+  again: 'Please open the contract again with your email.',
+};
+/* Vistas previas: cada owner ve la página de firma con SU último contrato (donde firma con su email o su nombre) y sus datos. Si no tiene
+   ninguno con esas personas (n), la plantilla de ese número: nunca el contrato de otro artista. Solo lee: ni abre el enlace del artista ni apunta nada. */
+export async function previewContract(env, who, draft, n) {
+  const same = v => String(v || '').trim().toLowerCase(), mail = same(who.email), nick = same(who.name);
+  const is = r => (mail && same(r.email) === mail) || (nick && same(r.label) === nick);
+  const rows = (await env.DB.prepare(`SELECT s.*, (SELECT COUNT(*) FROM contract_signers x WHERE x.contract_id = s.contract_id) AS people FROM contract_signers s JOIN contracts c ON c.id = s.contract_id
+    WHERE c.pdf IS NOT NULL AND COALESCE(c.kind, '') NOT IN ('template', 'draft') AND c.status <> 'void' AND c.title NOT LIKE '%remix%' AND (lower(s.email) = ? OR lower(s.label) = ?) ORDER BY c.created_at DESC`).bind(mail || '-', nick || '-').all()).results;
+  // (su firma de verdad, si ya firmó alguna vez con su email)
+  const ink = rows.find(r => mail && same(r.email) === mail && String(r.signature || '').startsWith('data:image/png'))?.signature || '';
+  n ||= Math.min(4, rows.find(r => r.box)?.people || 1);
+  const own = !draft && rows.find(r => r.box && r.people === n);
+  const c = own ? await env.DB.prepare('SELECT * FROM contracts WHERE id = ?').bind(own.contract_id).first()
+    : await env.DB.prepare(`SELECT * FROM contracts WHERE pdf IS NOT NULL AND kind = 'template' AND title ${draft ? '' : 'NOT '}LIKE '%draft%' AND title NOT LIKE '%remix%'
+        ORDER BY title LIKE ? DESC, (SELECT COUNT(*) FROM contract_signers s WHERE s.contract_id = contracts.id AND s.box IS NOT NULL) = ? DESC, title LIMIT 1`).bind(`%${n}%`, n).first();
+  if (!c) return { ink, n };
+  const sg = (await env.DB.prepare('SELECT * FROM contract_signers WHERE contract_id = ? ORDER BY idx').bind(c.id).all()).results;
+  return { ink, n, pdf: c.pdf, title: own ? mailName(c) : '', track: own ? mailTrack(c) : '', me: own ? Math.max(0, sg.findIndex(r => r.id === own.id)) : 0,
+    signers: sg.map((r, i) => ({ label: own ? r.label || '' : '', artist: own ? artistName(c, r, i, sg) : '', name: own && is(r) ? legalName(c, r, sg) : '', box: box(r.box) })) };
+}
 export async function signApi(req, env, url, mail, ctx) {
   const DB = env.DB;
   const mm = url.pathname.match(/^\/api\/public\/sign\/([\w-]{20,64})(?:\/(pdf|signed|open|event))?$/);
   if (!mm) throw new ContractError(404, 'Not found.');
   let me = await DB.prepare('SELECT * FROM contract_signers WHERE token = ?').bind(mm[1]).first();
   let c = me ? await DB.prepare('SELECT * FROM contracts WHERE id = ?').bind(me.contract_id).first() : await DB.prepare('SELECT * FROM contracts WHERE token = ?').bind(mm[1]).first();
-  if (!c || c.status === 'draft' || !c.pdf) throw new ContractError(404, 'This contract link is not valid.');
-  if (c.status === 'void') throw new ContractError(410, 'This contract has been cancelled by HORIZON RCRDS.');
+  if (!c || c.status === 'draft' || !c.pdf) throw new ContractError(404, SIGN_MSG.bad);
+  if (c.status === 'void') throw new ContractError(410, SIGN_MSG.void);
   let sg = await signersOf(env, c);
   if (!me) me = sg.find(r => r.token === mm[1]);
-  if (!me) throw new ContractError(404, 'This contract link is not valid.');
+  if (!me) throw new ContractError(404, SIGN_MSG.bad);
   const ip = req.headers.get('CF-Connecting-IP') || '', ua = clean(req.headers.get('User-Agent'), 300);
   const log = (event, extra = '') => DB.prepare('INSERT INTO contract_events (contract_id, signer_id, at, event, ip, ua) VALUES (?, ?, ?, ?, ?, ?)').bind(c.id, me.id, now(), event + (extra ? ' ' + extra : ''), ip, ua).run();
 
   // Acceso: el enlace es único y solo se abre escribiendo el email al que se envió. Tras 10 intentos fallidos, se bloquea.
   const need = String(me.email || '').toLowerCase();
   if (need) {
-    if ((me.fails || 0) >= MAX_FAILS) throw new ContractError(429, 'This link has been locked after too many attempts. Please contact HORIZON RCRDS to get a new one.');
+    if ((me.fails || 0) >= MAX_FAILS) throw new ContractError(429, SIGN_MSG.locked);
     if (mm[2] === 'open' && req.method === 'POST') {
       const email = clean((parse(await req.text()) || {}).email, 160).toLowerCase();
       if (email !== need) {
         await DB.prepare('UPDATE contract_signers SET fails = COALESCE(fails, 0) + 1 WHERE id = ?').bind(me.id).run();
-        throw new ContractError(403, 'That email does not match this contract. Use the email address where you received it.');
+        throw new ContractError(403, SIGN_MSG.email);
       }
       const sess = token(), t = now();
       await DB.batch([
@@ -673,7 +700,7 @@ export async function signApi(req, env, url, mail, ctx) {
     }
     const sess = String(req.headers.get('X-Sign-Session') || '');
     const ok = sess && await DB.prepare('SELECT 1 FROM sign_sessions WHERE hash = ? AND signer_id = ? AND expires_at > ?').bind(await sha256(new TextEncoder().encode(sess)), me.id, now()).first();
-    if (!ok) { if (mm[2] || req.method !== 'GET') throw new ContractError(401, 'Please open the contract again with your email.'); return { gate: true }; }
+    if (!ok) { if (mm[2] || req.method !== 'GET') throw new ContractError(401, SIGN_MSG.again); return { gate: true }; }
   }
   const draft = isDraftRow(c);
   if (draft && (mm[2] === 'signed' || req.method === 'POST' && mm[2] !== 'event')) throw new ContractError(403, 'This is a draft: it is only for review.');

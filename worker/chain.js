@@ -134,7 +134,7 @@ async function doAction(env, m, type, target) {
 const DEFAULT_NOTICE = 'To download, connect your SoundCloud. By connecting you join the HORIZON RCRDS repost chain: your account will follow HORIZON RCRDS, and repost and like this track — and we may repost and like other chain tracks from your account so your own music gets the same support back. You can disconnect anytime in your SoundCloud settings.';
 async function setting(env, key, def = '') { const r = await env.DB.prepare("SELECT value FROM panel_settings WHERE key = ?").bind(key).first().catch(() => null); return r?.value ?? def; }
 async function setSetting(env, key, value) { await env.DB.prepare("INSERT INTO panel_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(key, String(value)).run(); }
-async function chainSettings(env) {
+export async function chainSettings(env) {
   return {
     notice: await setting(env, 'sc_notice', DEFAULT_NOTICE),
     horizon_url: await setting(env, 'sc_horizon_url', ''),

@@ -58,6 +58,9 @@
 /admin/bots.js
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+/admin/previews.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
 /contract-pdf.js
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

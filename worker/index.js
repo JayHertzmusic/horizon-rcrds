@@ -22,6 +22,7 @@ import { TRACKS_SCHEMA, TracksError, tracksApi, refreshTracks } from './tracks.j
 import { STREAM_SCHEMA, StreamError, streamApi, streamPublic, streamSweep } from './stream.js';
 import { RELMAIL_SCHEMA, RelMailError, releaseMailsApi, runReleaseMails } from './release-mails.js';
 import { PUSH_SCHEMA, pushApi } from './push.js';
+import { PreviewError, previewsApi, previewPage } from './previews.js';
 
 // Secciones del panel y lo que se puede hacer en cada una. Una sección nueva (p. ej. eventos) se añade aquí.
 const SECTIONS = [
@@ -971,6 +972,7 @@ async function api(req, env, p, ctx) {
   if (p === '/api/chain' || p.startsWith('/api/chain/')) { const r = await chainApi(req, env, s, url, action => audit(env, s, action)); return r instanceof Response ? r : json(r); }
   if (p === '/api/stream' || p.startsWith('/api/stream/')) return json(await streamApi(req, env, s, url, act => can(s, 'stream', act), action => audit(env, s, action), ctx));
   if (p === '/api/team' || p.startsWith('/api/team/')) return team(req, env, s, p);
+  if (p === '/api/previews' || p === '/api/previews/pdf') { const r = await previewsApi(req, env, s, url); return r instanceof Response ? r : json(r); }   // vistas previas de lo que ven los artistas (owners)
   if (p.startsWith('/api/push/')) { const r = await pushApi(req, env, s, p); return r.error ? fail(r.status, r.error) : json(r); }   // avisos al móvil (owners)
   if (p.startsWith('/api/mail/')) { const r = await mailApi(req, env, s, url, action => audit(env, s, action)); return r instanceof Response ? r : json(r); }
   throw new HttpError(404, 'Not found.');
@@ -1004,6 +1006,8 @@ export default {
       if (/^\/forms\/[a-z0-9-]+\/?$/.test(p)) return env.ASSETS.fetch(new Request(new URL('/form', url), req));
       // página de firma de cada contrato: /sign/<token>
       if (/^\/sign\/[\w-]{20,64}\/?$/.test(p)) return env.ASSETS.fetch(new Request(new URL('/sign', url), req));
+      // vistas previas del panel (Previews): la página de verdad con respuestas de ejemplo
+      if (p.startsWith('/preview/')) { const r = await previewPage(env, url); if (r) return r; }
       // página de descarga (download gate): /download/<release>
       if (/^\/download\/[\w-]+\/?$/.test(p) || p === '/download') return env.ASSETS.fetch(new Request(new URL('/download', url), req));
       if (req.method === 'GET' || req.method === 'HEAD') {
@@ -1028,7 +1032,7 @@ export default {
       }
       return res;
     } catch (e) {
-      if (e instanceof HttpError || e instanceof FormError || e instanceof ContractError || e instanceof CalendarError || e instanceof ChainError || e instanceof MailError || e instanceof TracksError || e instanceof StreamError || e instanceof RelMailError) return fail(e.status, e.message);
+      if (e instanceof HttpError || e instanceof FormError || e instanceof ContractError || e instanceof CalendarError || e instanceof ChainError || e instanceof MailError || e instanceof TracksError || e instanceof StreamError || e instanceof RelMailError || e instanceof PreviewError) return fail(e.status, e.message);
       console.error(e);
       return fail(500, 'Server error. Please try again.');
     }

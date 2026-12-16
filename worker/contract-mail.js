@@ -49,6 +49,7 @@ const hello = sg => sg.label && !/^Artista?\s*\d*$/i.test(sg.label) ? `Hi ${esc(
 
 // Resend (plan gratis: 3.000 correos/mes, 100/día). La clave va como secreto RESEND_API_KEY.
 async function send(env, msg) {
+  if (env.CAPTURE) return env.CAPTURE(msg);   // vista previa del panel: se enseña, no se envía
   const from = msg.from || env.MAIL_FROM || 'contracts@horizonrcrds.com';
   const body = {
     from: `HORIZON RCRDS <${from}>`, to: Array.isArray(msg.to) ? msg.to : [msg.to], reply_to: env.REPLY_TO || 'contact@horizonrcrds.com',   // solo al artista; si responde, llega a Horizon (contact@ va al Gmail). Mismo dominio que el remitente: un «responder a» @gmail.com distinto huele a phishing (spam)

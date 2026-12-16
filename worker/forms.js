@@ -58,7 +58,7 @@ const REPLY_DEFAULTS = {
     body: 'Hi {artist},\n\nThank you for sending us “{track}”. We like it, but we would need a few changes before we could sign it:\n\n- \n\nIf you make these changes, please send us the new version through the demo form on our website and we will listen to it again.\n\nBest,\nHORIZON RCRDS' },
 };
 const REPLY_KINDS = ['accept', 'reject', 'feedback'];
-async function replyTemplates(env, fid) {
+export async function replyTemplates(env, fid) {
   const saved = parse((await env.DB.prepare('SELECT value FROM panel_settings WHERE key = ?').bind('reply_tpl_' + fid).first())?.value) || {};
   const out = {};
   for (const k of REPLY_KINDS) out[k] = { subject: saved[k]?.subject || REPLY_DEFAULTS[k].subject, body: saved[k]?.body || REPLY_DEFAULTS[k].body };
@@ -108,7 +108,7 @@ export const FORM_LINK_COLUMNS = ['token TEXT', 'revoked INTEGER NOT NULL DEFAUL
 
 /* Varios artistas en un release: un enlace por artista, agrupados (grp). Cada uno rellena el formulario completo. */
 // demos: qué pregunta es el nombre del artista y cuál el email (para pedir el email de cada artista de una colaboración)
-const multiOf = f => {
+export const multiOf = f => {
   if (!/demo/i.test(f.slug || '')) return null;
   const qs = (parse(f.fields) || []).filter(x => x.type !== 'section');
   const artist = qs.find(x => x.type === 'text' && /artist/i.test(x.label || '')), email = qs.find(x => x.type === 'email');
@@ -768,6 +768,17 @@ export async function formsApi(req, env, s, url, audit) {
 }
 
 /* Público (sin sesión): ver un formulario abierto, enviarlo, y la lista de los que salen en la web. */
+// lo que se le dice al artista cuando no puede abrir el formulario (también lo usan las vistas previas del panel)
+export const FORM_MSG = {
+  closed: 'This form is closed right now.',
+  demos: 'Demo submissions are closed right now. Follow HORIZON RCRDS to know when they reopen.',
+  none: 'This form does not exist.',
+  bad: 'This link is not valid. Ask HORIZON RCRDS for a new one.',
+  revoked: 'This link has been cancelled. Ask HORIZON RCRDS for a new one.',
+  used: 'This link has already been used to send the form. Ask HORIZON RCRDS if you need a new one.',
+  expired: 'This link has expired. Ask HORIZON RCRDS for a new one.',
+  devices: `This link is personal and has already been opened on ${MAX_LINK_DEVICES} other devices. Open it on one of them, or ask HORIZON RCRDS for a new one.`,
+};
 export async function publicFormsApi(req, env, url, ctx) {
   const DB = env.DB, p = url.pathname;
   if (p === '/api/public/site-forms' && req.method === 'GET') {
@@ -781,10 +792,10 @@ export async function publicFormsApi(req, env, url, ctx) {
   if (!mm) throw new FormError(404, 'Not found.');
   const f = await DB.prepare('SELECT * FROM forms WHERE slug = ?').bind(mm[1]).first();
   // «Closed» en el panel: nadie lo puede enviar, tampoco con enlace personal (antes los enlaces seguían funcionando)
-  if (!f) throw new FormError(404, 'This form does not exist.');
-  if (!f.public) throw new FormError(404, f.on_site ? 'Demo submissions are closed right now. Follow HORIZON RCRDS to know when they reopen.' : 'This form is closed right now.');
+  if (!f) throw new FormError(404, FORM_MSG.none);
+  if (!f.public) throw new FormError(404, f.on_site ? FORM_MSG.demos : FORM_MSG.closed);
   // demos cerradas en el panel: los formularios de «Send your demo» tampoco se pueden enviar
-  if (f.on_site && !await demosOpen(DB)) throw new FormError(404, 'Demo submissions are closed right now. Follow HORIZON RCRDS to know when they reopen.');
+  if (f.on_site && !await demosOpen(DB)) throw new FormError(404, FORM_MSG.demos);
   const fields = parse(f.fields) || [];
   const b = req.method === 'POST' ? parse(await req.text()) || {} : {};
   // formulario privado: solo con un enlace personal, en el primer dispositivo que lo abre, una vez y durante 30 días
@@ -793,17 +804,17 @@ export async function publicFormsApi(req, env, url, ctx) {
     const k = String(url.searchParams.get('k') || b.k || ''), dev = String(req.headers.get('X-Form-Device') || '');
     if (!/^[\w-]{10,64}$/.test(k)) throw new FormError(403, 'This form is private. Ask HORIZON RCRDS for your personal link.');
     link = await DB.prepare('SELECT * FROM form_links WHERE hash = ? AND form_id = ?').bind(await sha(k), f.id).first();
-    if (!link) throw new FormError(404, 'This link is not valid. Ask HORIZON RCRDS for a new one.');
-    if (link.revoked) throw new FormError(410, 'This link has been cancelled. Ask HORIZON RCRDS for a new one.');
-    if (link.used_at) throw new FormError(410, 'This link has already been used to send the form. Ask HORIZON RCRDS if you need a new one.');
-    if (link.expires_at < now()) throw new FormError(410, 'This link has expired. Ask HORIZON RCRDS for a new one.');
+    if (!link) throw new FormError(404, FORM_MSG.bad);
+    if (link.revoked) throw new FormError(410, FORM_MSG.revoked);
+    if (link.used_at) throw new FormError(410, FORM_MSG.used);
+    if (link.expires_at < now()) throw new FormError(410, FORM_MSG.expired);
     if (!/^[\w-]{20,80}$/.test(dev)) throw new FormError(400, 'Please open the link again.');
     // hasta MAX_LINK_DEVICES dispositivos/navegadores por enlace (2026-12-04: antes solo 1 y el artista que lo abría
     // desde el correo y luego desde Chrome se quedaba bloqueado). «device» guarda las huellas separadas por comas.
     const dh = await sha(dev + ':' + link.hash);
     const seen = String(link.device || '').split(',').filter(Boolean);
     if (!seen.includes(dh)) {
-      if (seen.length >= MAX_LINK_DEVICES) throw new FormError(403, `This link is personal and has already been opened on ${MAX_LINK_DEVICES} other devices. Open it on one of them, or ask HORIZON RCRDS for a new one.`);
+      if (seen.length >= MAX_LINK_DEVICES) throw new FormError(403, FORM_MSG.devices);
       // condicional sobre el valor leído: si otro dispositivo entra a la vez, uno de los dos reintenta
       const r = await DB.prepare('UPDATE form_links SET device = ?, opened_at = COALESCE(opened_at, ?) WHERE hash = ? AND COALESCE(device, \'\') = ?')
         .bind([...seen, dh].join(','), now(), link.hash, link.device || '').run();
@@ -862,7 +873,7 @@ export async function publicFormsApi(req, env, url, ctx) {
   }
   // el enlace se gasta ANTES de guardar: dos envíos a la vez (doble clic, dos pestañas) no crean dos respuestas
   if (link && !(await DB.prepare('UPDATE form_links SET used_at = ? WHERE hash = ? AND used_at IS NULL').bind(now(), link.hash).run()).meta.changes)
-    throw new FormError(410, 'This link has already been used to send the form. Ask HORIZON RCRDS if you need a new one.');
+    throw new FormError(410, FORM_MSG.used);
   let ins;
   try { ins = await DB.prepare('INSERT INTO form_responses (form_id, at, data, ip) VALUES (?, ?, ?, ?)').bind(f.id, now(), JSON.stringify(data), ipHash).run(); }
   catch (e) { if (link) await DB.prepare('UPDATE form_links SET used_at = NULL WHERE hash = ?').bind(link.hash).run(); throw e; }   // no se guardó: el enlace sigue valiendo

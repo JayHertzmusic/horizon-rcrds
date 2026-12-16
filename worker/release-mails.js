@@ -16,7 +16,7 @@ export class RelMailError extends Error { constructor(status, message) { super(m
 
 const KINDS = ['content', 'presave', 'day'];
 const LATE = 20, MAX_TRIES = 5, CONTENT_DAYS = 14, AHEAD = 45;
-const FROM = 'contact@horizonrcrds.com';
+export const FROM = 'contact@horizonrcrds.com';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const parse = s => { try { return JSON.parse(s); } catch { return null; } };
 const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');

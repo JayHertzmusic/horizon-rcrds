@@ -567,7 +567,7 @@
     else if (e.data.open) history.replaceState(null, '', location.pathname + '?open=' + encodeURIComponent(e.data.open));
   });
   // menú: grupos e iconos
-  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'links', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log']]];
+  const NAV_GROUPS = [['Music', ['releases', 'radio', 'playlists', 'player']], ['Artists', ['mail', 'forms', 'links', 'contracts']], ['Label', ['calendar', 'chain']], ['Live', ['stream']], ['Admin', ['team', 'log', 'previews']]];
   const NAV_ICONS = {
     home: '<path d="M4 11 12 4l8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
     releases: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
@@ -582,6 +582,7 @@
     team: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.3" r="2.5"/><path d="M15.8 14.6c2.3.1 4 1.7 4.6 4.6"/>',
     stream: '<circle cx="12" cy="12" r="2.2"/><path d="M8.2 15.8a5.4 5.4 0 0 1 0-7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.2 18.8a9.6 9.6 0 0 1 0-13.6M18.8 5.2a9.6 9.6 0 0 1 0 13.6"/>',
     links: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
+    previews: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     log: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/>',
   };
   const navIcon = id => `<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[id] || '<circle cx="12" cy="12" r="3"/>'}</svg>`;
@@ -601,8 +602,8 @@
             const vs = ORDER().filter(canTab); if (canMail()) { const i = vs.indexOf('forms'); vs.splice(i < 0 ? vs.length : i, 0, 'mail'); }
             if (vs.includes('forms')) { if (linksId()) vs.splice(vs.indexOf('forms') + 1, 0, 'links'); if (!formsData && !formsErr) setTimeout(loadForms, 0); }
             if (vs.includes('player')) vs.splice(vs.indexOf('player'), 1);   // Player: desde Home (solo owners)
-            if (MODE === 'admin' && u.owner && !preview) vs.push('team', 'log');
-            const label = v => v === 'links' ? 'Links' : v === 'mail' ? 'Mail' : v === 'team' ? 'Team' : v === 'log' ? 'History' : names[v];
+            if (MODE === 'admin' && u.owner && !preview) vs.push('team', 'log', 'previews');
+            const label = v => v === 'links' ? 'Links' : v === 'mail' ? 'Mail' : v === 'team' ? 'Team' : v === 'log' ? 'History' : v === 'previews' ? 'Previews' : names[v];
             const left = [...vs];
             const out = NAV_GROUPS.map(([g, ids]) => { const mine = left.filter(v => ids.includes(v)); mine.forEach(v => left.splice(left.indexOf(v), 1)); return mine.length ? `<p class="tab-g">${g}</p>${mine.map(v => tab(v, label(v))).join('')}` : ''; }).join('');
             return (hasHome() ? tab('home', 'Home') : '') + out + left.map(v => tab(v, label(v))).join('');
@@ -1948,16 +1949,17 @@
     if (view === 'mail' && !canMail()) view = firstView();
     if (view === 'home' && !hasHome()) view = firstView();
     if (view === 'player' && !isOwnerNow()) view = firstView();
-    if (view !== 'home' && view !== 'mail' && view !== 'team' && view !== 'log' && view !== 'none' && view !== 'forms' && view !== 'contracts' && !can(view)) { view = firstView(); editing = null; }
+    if (view !== 'home' && view !== 'mail' && view !== 'team' && view !== 'log' && view !== 'previews' && view !== 'none' && view !== 'forms' && view !== 'contracts' && !can(view)) { view = firstView(); editing = null; }
     if (view === 'contracts' && !can('contracts')) view = firstView();
     if (view === 'calendar' && !can('calendar')) view = firstView();
-    if ((view === 'team' || view === 'log') && (preview || !(MODE === 'admin' && auth.user.owner))) view = firstView();
+    if ((view === 'team' || view === 'log' || view === 'previews') && (preview || !(MODE === 'admin' && auth.user.owner))) view = firstView();
     if (!preview) try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* nada */ }
     queueMicrotask(savePlace);   // (después de pintar: el estado ya está puesto)
     let inner;
     if (view === 'none') inner = noAccessView();
     else if (view === 'team') inner = teamView();
     else if (view === 'log') inner = logView();
+    else if (view === 'previews') inner = '<div class="pvw"></div>';   // (la pinta admin/previews.js)
     else if (view === 'chain') inner = chainPage();
     else if (view === 'mail') inner = mailPage();
     else if (view === 'forms') inner = formsPage();
@@ -1975,12 +1977,14 @@
     const navTop = $('.top .tabs')?.scrollTop || 0, navLeft = $('.top .tabs')?.scrollLeft || 0;
     const html = shell(inner);
     if (view === 'home' && homeSrc && app.contains(homeRoot)) { paintHome(html); return; }
-    app.innerHTML = html;
+    // Previews: si ya está abierta, solo cambia el menú (la pantalla que se está viendo no se reinicia)
+    if (view === 'previews' && $('#main > .pvw')) $('.top', app).replaceWith(frag(html).querySelector('.top')); else app.innerHTML = html;
     if (view === 'home') { homeSrc = frag(html); homeRoot = app.firstElementChild; homeHtml = html; } else homeSrc = homeRoot = null;
     { const nv = $('.top .tabs'); if (nv && navTop) nv.scrollTop = navTop; if (nv) { nv.scrollLeft = navLeft; tabsInView(nv); } }
     magKeep();
     if (view === 'mail') { sizeMail(); fitMail(); fillFrames(); }
     streamSync();
+    if (window.HZPreview) { if (view === 'previews') HZPreview.enter({ api, fetch: authFetch, toast }); else HZPreview.leave(); }
     if (view === 'home') homeFit();   // antes de que se pinte: si no, sale grande un instante y luego encoge
     pageTitle();
     ctWarmOnce();
@@ -2007,7 +2011,7 @@
     homeFit(); pageTitle();
   }
   function pageTitle() {
-    const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream', mail: 'Mail', none: 'Team' };
+    const names = { home: 'Home', releases: 'Releases', radio: 'Mixtapes', playlists: 'Playlists', player: 'Player', team: 'Team', log: 'History', previews: 'Previews', forms: 'Forms', contracts: 'Contracts', calendar: 'Calendar', chain: 'Gates', stream: 'Stream', mail: 'Mail', none: 'Team' };
     document.title = `${unseen.total && !preview ? `(${unseen.total > 99 ? '99+' : unseen.total}) ` : ''}${editing ? (editing.orig?.title || 'New') + ' · ' : ''}${names[view] || ''} — Panel HORIZON RCRDS`;
   }
   // al acercar el ratón (o tocar) una sección que aún no se ha abierto, se van pidiendo ya sus datos: al pulsar, casi siempre están

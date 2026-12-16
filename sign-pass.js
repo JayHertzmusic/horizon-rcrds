@@ -50,6 +50,9 @@ window.HZPass = (() => {
     pass.querySelectorAll('.fit').forEach(e => { e.style.fontSize = ''; });
     ft.classList.remove('stack'); box.classList.remove('has-stack');
     if (track && track.clientWidth / track.scrollWidth < .62) { ft.classList.add('stack'); box.classList.add('has-stack'); }
+    // título del dorso: con una línea a cada lado, salvo que sea tan largo que necesite todo el ancho
+    const tt = pass.querySelector('.tt'), t = tt?.firstElementChild;
+    if (t) { tt.classList.remove('wide'); tt.classList.toggle('wide', t.clientWidth / t.scrollWidth < .42); }
     name.style.cssText = 'font-size:100px;display:inline-block;align-self:center';
     const size = Math.min(pw * .83 / name.offsetWidth * 100, pw * .35);
     name.style.cssText = `font-size:${size}px`;

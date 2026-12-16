@@ -534,9 +534,11 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     return out.filter(st => st.fields.length);
   }
   const plain = t => String(t || '').replace(/[^\p{L}\p{N}&,'’ .()!?-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  let endLoad;
+  const endJs = () => endLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/form-end.js?v=3'; s.async = true; s.onload = ok; s.onerror = no; document.head.append(s); });
   function drawExcl() {
     document.documentElement.classList.add('excl');
-    if (!window.HZFormEnd) { const s = document.createElement('script'); s.src = '/form-end.js?v=2'; s.async = true; document.head.append(s); }   // (el final, preparado mientras rellena)
+    endJs().catch(() => {});   // (el final, preparado mientras rellena)
     document.title = `${form.title || 'Form'} — HORIZON RCRDS`;
     steps = stepsOf(form.fields);
     let n = 0;
@@ -813,13 +815,17 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       const lead = /another device/i.test(m)
         ? 'This link is personal and has already been opened on 3 other devices or browsers. Open it again on one of them, or ask HORIZON RCRDS for a new link.'
         : /^(failed to fetch|load failed|networkerror)/i.test(m) || !m ? 'We could not load the form. Check your connection and open the link again.' : m;
-      document.documentElement.classList.add('is-closed');
-      root.innerHTML = `<section class="cl-page">
-      <span class="cl-tag"><i></i>${link[0]}</span>
-      <h1>${link[1]}</h1>
-      <p class="cl-lead">${esc(lead)}</p>
-      <a class="cl-back" href="/">← Back to HORIZON RCRDS</a>
-    </section>`;
+      // metal a oscuras (form-end.js); si el archivo no llega, el aviso sencillo de siempre
+      const plainPage = () => {
+        document.documentElement.classList.add('is-closed');
+        root.innerHTML = `<section class="cl-page">
+        <span class="cl-tag"><i></i>${link[0]}</span>
+        <h1>${link[1]}</h1>
+        <p class="cl-lead">${esc(lead)}</p>
+        <a class="cl-back" href="/">← Back to HORIZON RCRDS</a>
+      </section>`;
+      };
+      Promise.race([endJs(), new Promise((_, no) => setTimeout(no, 4000))]).then(() => HZFormEnd.lost(root, { title: link[0] === 'Something went wrong' ? 'Try again' : link[0], text: lead })).catch(plainPage);
       return;
     }
     const demos = /demo submissions are closed/i.test(m), none = /does not exist/i.test(m);

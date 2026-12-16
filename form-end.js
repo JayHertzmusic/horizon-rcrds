@@ -1,5 +1,6 @@
 /* Final del Release Form (form.html): el título del track se forma con polvo plateado y debajo se abre una línea con el nombre del artista.
-   HZFormEnd.show(contenedor, { track, name }). La luz de las letras se mueve sola. Sin animaciones si el dispositivo pide menos movimiento. */
+   HZFormEnd.show(contenedor, { track, name }). La luz de las letras se mueve sola.
+   HZFormEnd.lost(contenedor, { title, text }): aviso de enlace no válido, caducado, ya usado…; metal a oscuras con una luz que pasa siempre hacia la derecha. Sin animaciones si el dispositivo pide menos movimiento. */
 (() => {
   const CSS = `
 .fe{--metal:linear-gradient(112deg,#777,#a6a6a6 9%,#e0e0e0 17%,#fff 21%,#d2d2d2 26%,#a0a0a0 37%,#7c7c7c 45%,#b0b0b0 54%,#ebebeb 62%,#fff 65.5%,#cbcbcb 71%,#8e8e8e 83%,#777);--tx:#f3f3f3;position:fixed;inset:0;z-index:20;overflow:hidden auto;background:#060607;color:#e8e8e8;font:400 16px/1.5 Barlow,sans-serif;text-align:center}
@@ -25,16 +26,22 @@
 .fe-steps li::before{content:'';position:absolute;top:6px;left:50%;right:-50%;height:1px;background:#3a3c42}.fe-steps li:last-child::before{display:none}
 .fe-steps li::after{content:'';position:absolute;top:1px;left:50%;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:#0b0b0d;border:1px solid #6a6d75}
 .fe-steps .ok{color:#d0d2d6}.fe-steps .ok b{color:#fff}.fe-steps .ok::before{background:linear-gradient(90deg,#fff 30%,#3a3c42)}.fe-steps .ok::after{background:#fff;border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.2)}
-.fe-back{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:clamp(18px,4.2vh,40px);padding:0 10px;color:#c9c9c9;font:400 19px/1 'Bebas Neue',sans-serif;letter-spacing:.12em;text-decoration:none;transition:color .25s}
-.fe-back:hover{color:#fff}.fe-back:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.fe-back{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:clamp(18px,4.2vh,40px);padding:0 10px;color:#fff;font:400 20px/1 'Bebas Neue',sans-serif;letter-spacing:.12em;text-decoration:none}
+.fe-back::after{content:'';position:absolute;left:10px;right:calc(10px + .12em);bottom:7px;height:2px;background:linear-gradient(90deg,#8a8a8a 35%,#fff 50%,#8a8a8a 65%) 100% 0/300% 100%;transition:height .2s;animation:fe-under 3.8s 2.4s infinite both}.fe-back:hover::after{height:3px;background:#fff}.fe-back:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.fe h1.fe-dim{margin:0;color:#2a2a2a;text-shadow:0 max(-1px,-.006em) 0 #9a9a9a,0 .006em 0 #3c3c3c,0 .012em 0 #2a2a2a,0 .02em 0 #171717,0 .07em .14em #000;animation:fe-form .7s ease-out both}
+.fe-dim .fe-cut{background:linear-gradient(176deg,#7c7c7c,#5f5f5f 48%,#474747)}
+.fe-ray{position:absolute;top:0;bottom:0;left:0;width:52%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.1) 18%,rgba(255,255,255,.38) 36%,#fff 50%,rgba(255,255,255,.38) 64%,rgba(255,255,255,.1) 82%,transparent);transform:translate3d(45%,0,0) skewX(-14deg);will-change:transform;animation:fe-ray 3.8s .5s infinite both}
+.fe-line{width:min(620px,100%);height:1px;margin:clamp(14px,2.8vh,26px) 0 clamp(18px,3.2vh,30px);background:linear-gradient(90deg,transparent,rgba(255,255,255,.5) 22%,rgba(255,255,255,.5) 78%,transparent);animation:fe-line 1s cubic-bezier(.6,0,.15,1) .25s both}
+.fe-tx{margin:0;max-width:540px;font-size:clamp(16px,2.4vh,19px);line-height:1.5;color:#cfcfd1;text-wrap:balance}.fe-tx.fe-up{animation-delay:.4s}.fe-tx+.fe-back{animation-delay:.55s}
 .fe-dust{position:absolute;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
 .fe h1{animation:fe-form .4s ease-in-out .95s both}.fe-up{animation:fe-up .9s cubic-bezier(.2,.8,.2,1) both}.fe-hi{animation-delay:.05s}.fe-steps{animation-delay:1.7s}.fe-back{animation-delay:1.85s}
 @keyframes fe-up{from{opacity:0;transform:translateY(14px)}}@keyframes fe-form{from{opacity:0}}@keyframes fe-name{0%,56%{clip-path:inset(-30% 50%);animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{clip-path:inset(-30% 0)}}
+@keyframes fe-ray{0%{transform:translate3d(-125%,0,0) skewX(-14deg);animation-timing-function:cubic-bezier(.4,.1,.6,.9)}70%,100%{transform:translate3d(215%,0,0) skewX(-14deg)}}@keyframes fe-under{0%{background-position:100% 0}60%,100%{background-position:0 0}}@keyframes fe-line{from{transform:scaleX(0)}}
 @keyframes fe-foil{from{transform:translate3d(-52%,-28%,0)}to{transform:translate3d(-6%,-28%,0)}}
 @keyframes fe-la{0%{clip-path:inset(0 0 0 100%);opacity:1;animation-timing-function:cubic-bezier(.6,0,.15,1)}42%,56%{clip-path:inset(0);opacity:1;animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{clip-path:inset(0 var(--gap) 0 0);opacity:.55}}
 @keyframes fe-lb{0%{clip-path:inset(0 100% 0 0);opacity:1;animation-timing-function:cubic-bezier(.6,0,.15,1)}42%,56%{clip-path:inset(0);opacity:1;animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{clip-path:inset(0 0 0 var(--gap));opacity:.55}}
 @media(max-width:700px){.fe-pat::before,.fe-pat::after{-webkit-mask-size:50px 50px;mask-size:50px 50px}.fe-hi{margin-bottom:6px}.fe-by,.fe-steps{width:calc(100% - 16px)}.fe-steps li{padding-left:4px;padding-right:4px;font-size:13px}.fe-steps b{font-size:20px}}
-@media(prefers-reduced-motion:reduce){.fe *,.fe h1{animation:none!important}}`;
+@media(prefers-reduced-motion:reduce){.fe *,.fe h1,.fe-back::after{animation:none!important}}`;
   const STILL = matchMedia('(prefers-reduced-motion: reduce)');
 
   function build(root, o) {
@@ -78,6 +85,20 @@
     } catch (e) { console.error('polvo', e); end(); }
     addEventListener('resize', () => { end(); size(); });
   }
+  function dim(root, o) {
+    const el = document.createElement('section'); el.className = 'fe';
+    el.innerHTML = `<div class="fe-in"><div class="fe-pat"></div><div class="fe-brand fe-up"><i></i>HORIZON RCRDS</div>
+      <h1 class="fe-dim"><span></span><div class="fe-cut"><div class="fe-ray"></div></div></h1><div class="fe-line"></div><p class="fe-tx fe-up"></p><a class="fe-back fe-up" href="/">Back to the website</a></div>`;
+    const h = el.querySelector('h1'), cut = el.querySelector('.fe-cut'), css = document.createElement('style'); css.textContent = CSS; el.prepend(css);
+    h.firstElementChild.textContent = o.title; el.querySelector('.fe-tx').textContent = o.text; root.replaceChildren(el);
+    const size = () => {
+      h.style.fontSize = '100px'; const f = Math.min(innerHeight * .3, Math.min(el.clientWidth * .84, 1150) / h.offsetWidth * 100); h.style.fontSize = f + 'px';
+      const d = Math.min(3, Math.max(2, devicePixelRatio || 1)), c = document.createElement('canvas'); c.width = Math.round(h.offsetWidth * d); c.height = Math.round((h.offsetHeight + f * .25) * d);
+      const x = c.getContext('2d'); x.font = `400 ${f * d}px 'Bebas Neue', sans-serif`; x.scale(c.width / x.measureText(o.title).width, 1); x.fillText(o.title, 0, f * 1.05 * d); cut.style.setProperty('--m', `url(${c.toDataURL()})`);
+    };
+    size(); addEventListener('resize', size);
+  }
   // la letra tiene que estar cargada para medir; si tarda más de un segundo, se sigue sin esperar
-  window.HZFormEnd = { show(root, o) { const go = () => build(root, o); Promise.race([document.fonts.load("50px 'Bebas Neue'", o.track + o.name), new Promise(r => setTimeout(r, 1000))]).then(go, go); } };
+  const ready = (t, go) => Promise.race([document.fonts.load("50px 'Bebas Neue'", t), new Promise(r => setTimeout(r, 1000))]).then(go, go);
+  window.HZFormEnd = { show: (root, o) => ready(o.track + o.name, () => build(root, o)), lost: (root, o) => ready(o.title, () => dim(root, o)) };
 })();

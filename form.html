@@ -454,25 +454,32 @@
   .xa-side .x-badge { display: none; }
   /* resumen: dos columnas de secciones; pregunta a la izquierda y respuesta a la derecha, en una línea */
   .x-ask { margin: 0 0 18px; color: #b3b4b8; font-size: 15px; } .x-ask span { color: #85868c; }
-  .x-sum { columns: 2; column-gap: 28px; }
-  .x-sum section { break-inside: avoid; margin: 0 0 16px; padding: 12px 8px 8px; border: 1px solid #2b2c2f; border-radius: 12px; background: linear-gradient(180deg, rgba(11, 11, 12, .92), rgba(18, 18, 19, .92)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 26px -18px #000; }
+  .x-sum { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--r, 2), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; }
+  .x-sum section { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 12px 8px 8px; border: 1px solid #2b2c2f; border-radius: 12px; background: linear-gradient(180deg, rgba(11, 11, 12, .92), rgba(18, 18, 19, .92)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 26px -18px #000; }
   .x-sum h3 { margin: 0 10px 6px; padding-bottom: 8px; border-bottom: 1px solid #2b2c2f; font: 400 22px/1 'Bebas Neue', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .x-sum button { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; height: 31px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+  .x-sum button { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; flex: 1 0 auto; min-height: 31px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
   .x-sum button:hover { background: rgba(255, 255, 255, .09); }
   .x-sum button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
   .x-sum span, .x-sum b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
   .x-sum span { color: #96979d; font-size: 13px; } .x-sum b { font-size: 14px; font-weight: 600; } .x-sum .no { color: #6d6e74; font-weight: 400; }
   .x-nav { background: none; }
-  .x-nav .ghost, html.excl .x-nav .send { border-radius: 8px; }
-  .x-nav .ghost { border-color: #45464b; background: rgba(13, 13, 14, .8); }
-  @media (min-width: 901px) and (max-height: 820px) { .xa-head h2 { font-size: 50px; } .xa-head { margin-bottom: 16px; } .x-ask { margin-bottom: 12px; } .x-sum section { margin-bottom: 12px; padding: 9px 8px 6px; } .x-sum h3 { margin-bottom: 4px; padding-bottom: 6px; font-size: 20px; } .x-sum button { height: 26px; } }
+  /* Back / Next: solo la palabra; la principal, con la línea de luz de «Back to the website» */
+  html.excl .x-nav .ghost, html.excl .x-nav .send { position: relative; padding: 0 8px; border: 0; background: none; color: #fff; font: 400 30px/1 'Bebas Neue', sans-serif; letter-spacing: .1em; text-indent: 0; }
+  html.excl .x-nav .ghost { color: #9a9ba1; font-size: 24px; transition: color .2s; }
+  html.excl .x-nav .ghost:hover { color: #fff; }
+  html.excl .x-nav .send::after { content: ''; position: absolute; left: 8px; right: calc(8px + .1em); bottom: 6px; height: 2px; background: linear-gradient(90deg, #8a8a8a 35%, #fff 50%, #8a8a8a 65%) 100% 0/300% 100%; transition: height .2s; animation: x-under 3.8s infinite both; }
+  html.excl .x-nav .send:hover::after { height: 3px; background: #fff; animation: none; }
+  html.excl .x-nav button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 4px; }
+  @keyframes x-under { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { html.excl .x-nav .send::after { animation: none; } }
+  @media (min-width: 901px) and (max-height: 820px) { .xa-head h2 { font-size: 50px; } .xa-head { margin-bottom: 16px; } .x-ask { margin-bottom: 12px; } .x-sum { row-gap: 12px; } .x-sum section { padding: 9px 8px 6px; } .x-sum h3 { margin-bottom: 4px; padding-bottom: 6px; font-size: 20px; } .x-sum button { min-height: 26px; } }
   @media (min-width: 901px) and (max-height: 720px) {
     html.excl { --box: 42px; }
     .xa-side { gap: 14px; padding: 20px 24px 16px; } .xa-side h1 { font-size: 44px; } .x-for { margin-top: -8px; } .x-with { margin-top: -12px; }
     .x-steps li { padding: 6px 0; } .x-steps li::before { top: 22px; bottom: -7px; } .x-steps li .t { font-size: 18px; }
     .xa-main { padding-top: 14px; } .xa-head { margin-bottom: 12px; } .xa-head h2 { font-size: 42px; } .xa-grid > .q { margin-bottom: 9px !important; } .x-nav { padding: 8px 0 12px; }
     html.excl .q > label, html.excl .q > .lbl { margin-bottom: 2px; } html.excl .help { margin-bottom: 5px; } html.excl .opt { padding: 0 6px; font-size: 11.5px; line-height: 1.1; }
-    .x-ask { margin-bottom: 8px; font-size: 14px; } .x-sum section { margin-bottom: 9px; padding: 7px 8px 4px; } .x-sum h3 { font-size: 18px; } .x-sum button { height: 22px; } .x-sum b { font-size: 13px; }
+    .x-ask { margin-bottom: 8px; font-size: 14px; } .x-sum { row-gap: 9px; } .x-sum section { padding: 7px 8px 4px; } .x-sum h3 { font-size: 18px; } .x-sum button { min-height: 22px; } .x-sum b { font-size: 13px; }
   }
   /* móvil: cabecera centrada y los pasos como puntos (se pueden tocar) */
   @media (max-width: 900px) {
@@ -488,10 +495,11 @@
     .x-steps li.past::after, .x-steps li.on::after { border-color: #fff; background: #fff; } .x-steps li.on::after { box-shadow: 0 0 0 5px rgba(255, 255, 255, .2); }
     .xa-main { flex: 1; padding: 10px 16px 0; }
     .xa-head { margin-bottom: 22px; text-align: center; } .x-ask { text-align: center; }
-    .x-sum button { height: auto; padding: 7px 10px; } .xa-head h2 { margin: 0 auto; font-size: clamp(34px, 10.4vw, 46px); } .x-num { display: none; }
+    .x-sum button { min-height: 0; padding: 7px 10px; } .xa-head h2 { margin: 0 auto; font-size: clamp(34px, 10.4vw, 46px); } .x-num { display: none; }
+    html.excl .x-nav [data-next] { justify-self: end; width: auto; }
     .x-nav { margin: auto -16px 0; padding-left: 16px; padding-right: 16px; background: linear-gradient(transparent, #0b0b0c 20px); }
   }
-  @media (max-width: 640px) { .x-sum { columns: 1; } .x-sum button { grid-template-columns: minmax(0, 1fr); gap: 1px; } .x-sum span { white-space: normal; } .x-sum b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; } }
+  @media (max-width: 640px) { .x-sum { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); } .x-sum button { grid-template-columns: minmax(0, 1fr); gap: 1px; } .x-sum span { white-space: normal; } .x-sum b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; } }
 </style>
 <style>
   /* llegando desde «Send your demo»: se enseña con un fundido cuando el formulario ya está montado */
@@ -618,6 +626,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
         return `<button type="button" data-go="${i}" data-f="${esc(x.id)}"${v ? ` title="${esc(v)}"` : ''}><span>${esc(sentence(x.label).trim().replace(/\.$/, ''))}</span><b${v ? '' : ' class="no"'}>${v ? esc(v.replace(/https?:\/\/(www\.)?/g, '')) : 'Not answered'}</b></button>`;
       }).join('')}</section>`;
     }).join('');
+    box.style.setProperty('--r', Math.ceil(box.children.length / 2));
   }
   let review = false;   // ha venido del resumen a cambiar algo: el botón le devuelve al resumen
   let endLoad;

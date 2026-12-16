@@ -74,7 +74,7 @@
   async function fill(w) {
     const f = await until(() => w.document.getElementById('f'));
     for (const q of f.querySelectorAll('[data-q]')) {
-      const lb = (q.querySelector('label, .lbl')?.textContent || '').toLowerCase(), el = q.querySelector('input:not([type=hidden]):not([hidden]), textarea, select');
+      const lb = (q.querySelector('label, .lbl')?.textContent || '').toLowerCase().replace(/^\s*\d+/, ''), el = q.querySelector('input:not([type=hidden]):not([hidden]), textarea, select');
       if (!el || el.closest('[hidden]')) continue;
       if (el.type === 'radio' || el.type === 'checkbox') { if (!q.querySelector('input:checked')) el.checked = true; }
       else if (el.tagName === 'SELECT') el.selectedIndex = Math.min(1, el.options.length - 1);

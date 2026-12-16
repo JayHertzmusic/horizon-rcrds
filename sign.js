@@ -250,15 +250,22 @@
     btn.disabled = true; btn.textContent = 'Preparing…';
     try {
       const name = `${data.title.replace(/\|/g, 'ǀ').replace(/[\\/:*?"<>]+/g, '').trim() || 'Contract'}.pdf`;
-      const r = await get('/signed');
-      if (r.ok) HZPDF.download(new Uint8Array(await r.arrayBuffer()), name);
-      else {
+      const ask = async body => {
+        const r = await fetch(API + '/ticket', { method: 'POST', headers: { ...(body ? { 'Content-Type': 'application/pdf' } : {}), ...hdr() }, body });
+        if (r.status === 401) { sess = ''; try { sessionStorage.removeItem(KEY); } catch { /* nada */ } gate('Your session expired. Enter your email again to download your contract.'); return null; }
+        const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || 'Please try again.');
+        return j;
+      };
+      let j = await ask(); if (!j) return;
+      if (j.make) {
         // todavía no está guardado el oficial: se hace aquí igual (todos han firmado)
         if (!pdfBytes) pdfBytes = new Uint8Array(await (await get('/pdf')).arrayBuffer());
         const out = await HZPDF.signed(pdfBytes, { title: data.title, hash: data.pdf_hash,
           signers: data.signers.map(s => ({ label: s.label, box: s.box, signed: s.signed ? { ...s.signed, hash: data.pdf_hash } : null })) });
-        HZPDF.download(out, name);
+        j = await ask(new Blob([out], { type: 'application/pdf' })).catch(() => ({})); if (!j) return;
+        if (!j.url) HZPDF.download(out, name);
       }
+      if (j.url) location.href = j.url;   // archivo de verdad, como adjunto: se descarga también en el iPhone y la página se queda
     } catch (e) { alert('The contract could not be downloaded: ' + e.message); }
     btn.disabled = false; btn.textContent = label;
   }

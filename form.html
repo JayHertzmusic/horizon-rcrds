@@ -630,7 +630,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   }
   let review = false;   // ha venido del resumen a cambiar algo: el botón le devuelve al resumen
   let endLoad;
-  const endJs = () => endLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/form-end.js?v=4'; s.async = true; s.onload = ok; s.onerror = no; document.head.append(s); });
+  const endJs = () => endLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/form-end.js?v=5'; s.async = true; s.onload = ok; s.onerror = no; document.head.append(s); });
   function drawExcl() {
     document.documentElement.classList.add('excl');
     endJs().catch(() => {});   // (el final, preparado mientras rellena)

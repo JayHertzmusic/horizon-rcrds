@@ -137,6 +137,7 @@
       if (p === '/event') return { json: { ok: true } };
       if (!st.open) return { json: { gate: true } };
       if (p === '/pdf') return { bytes: await pdf(sc.draft ? 1 : 0) };
+      if (p === '/ticket') return { json: { make: true } };
       if (p) return { status: 404, json: {} };
       if (method === 'POST') { if (sc.expired) return { status: 401, json: {} }; st.sign = body.signature; }
       const v = await view(w);

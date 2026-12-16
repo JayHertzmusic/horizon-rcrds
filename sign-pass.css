@@ -87,5 +87,4 @@ body.has-pass{background:#050505}body.has-pass .top{display:none}body.has-pass m
 @media(max-width:600px){
  .pg{--ph:min(calc(var(--h)*56),calc(var(--h)*100 - var(--top) - 222px),calc(var(--w)*120))}.txt{width:100%}.txt h1{font-size:min(calc(var(--w)*11.4),46px)}.txt p{font-size:15px;line-height:1.4;margin-top:5px}.btns{width:100%;gap:8px;margin-top:12px}.btns .btn{flex:1;padding:0 8px;font-size:14px}
 }
-@media(prefers-reduced-motion:reduce){.txt{animation:none}}
 @media print{.hang{display:none}}

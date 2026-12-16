@@ -2,9 +2,9 @@
    Delante: nombre, SU firma (la imagen que guardó al firmar), track y fecha. Detrás: la H grabada, las firmas de todos y el track.
    Cae girando y se asienta; se arrastra y se lanza, y con un clic se da la vuelta. La pinza y la anilla giran con él y la cinta se
    retuerce poco a poco hacia arriba, como un cordón de verdad. Parado no gasta nada.
+   Cae siempre, también con «Reducir movimiento» en el iPhone (decisión de Neutro: es una vez y corta).
    HZPass.show(elemento, { name, track, signature, at, signers: [{ signature }], message, buttons }) */
 window.HZPass = (() => {
-  const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const day = t => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const img = s => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s || '');
@@ -95,7 +95,7 @@ window.HZPass = (() => {
   function move(stage, pass) {
     const swing = stage.querySelector('.swing'), gold = pass.querySelectorAll('.gold'), gold2 = pass.querySelector('.gold2'), hook = stage.querySelector('.hook'), rope = cord(stage.querySelector('.band'), pass), H = pass.offsetHeight, R = Math.PI / 180;
     const lim = (v, m) => Math.max(-m, Math.min(m, v));
-    let a = STILL ? 0 : 9, va = 0, r = STILL ? 0 : -330, vr = 0, y = STILL ? 0 : -H * 1.35, vy = 0, x = 0, vx = 0, flip = 0, mx = 0, my = 0, drag = null, last = 0, on = false;
+    let a = 9, va = 0, r = -330, vr = 0, y = -H * 1.35, vy = 0, x = 0, vx = 0, flip = 0, mx = 0, my = 0, drag = null, last = 0, on = false;
     const paint = () => {
       swing.style.transform = `translateY(${y.toFixed(2)}px) rotateZ(${a.toFixed(3)}deg)`;
       pass.style.transform = `rotateY(${r.toFixed(2)}deg) rotateX(${x.toFixed(2)}deg)`;
@@ -123,7 +123,6 @@ window.HZPass = (() => {
     rope.size(); paint(); rope.ready(() => { rope.size(); paint(); });
     addEventListener('resize', () => { rope.size(); paint(); });
     const turn = () => { flip = flip ? 0 : 180; };   // ida y vuelta: el cordón se retuerce media vuelta y luego se deshace
-    if (STILL) { pass.addEventListener('click', () => { turn(); r = flip; paint(); }); return; }
     setTimeout(wake, 150);
     stage.addEventListener('pointermove', e => {
       if (drag && e.pointerId === drag.id) {

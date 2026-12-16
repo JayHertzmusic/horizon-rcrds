@@ -41,8 +41,8 @@
 @keyframes fe-la{0%{clip-path:inset(0 0 0 100%);opacity:1;animation-timing-function:cubic-bezier(.6,0,.15,1)}42%,56%{clip-path:inset(0);opacity:1;animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{clip-path:inset(0 var(--gap) 0 0);opacity:.55}}
 @keyframes fe-lb{0%{clip-path:inset(0 100% 0 0);opacity:1;animation-timing-function:cubic-bezier(.6,0,.15,1)}42%,56%{clip-path:inset(0);opacity:1;animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{clip-path:inset(0 0 0 var(--gap));opacity:.55}}
 @media(max-width:700px){.fe-pat::before,.fe-pat::after{-webkit-mask-size:50px 50px;mask-size:50px 50px}.fe-hi{margin-bottom:6px}.fe-by,.fe-steps{width:calc(100% - 16px)}.fe-steps li{padding-left:4px;padding-right:4px;font-size:13px}.fe-steps b{font-size:20px}}
-@media(prefers-reduced-motion:reduce){.fe *,.fe h1,.fe-back::after{animation:none!important}}`;
-  const STILL = matchMedia('(prefers-reduced-motion: reduce)');
+@media(prefers-reduced-motion:reduce){.fe-sheet,.fe-ray,.fe-back::after{animation:none!important}}`;
+  // la entrada (polvo y nombre) sale siempre, también con «Reducir movimiento» en el iPhone; solo se paran los brillos que no acaban
 
   function build(root, o) {
     const el = document.createElement('section'); el.className = 'fe';
@@ -67,7 +67,7 @@
 
     // polvo: cada mota sale de la oscuridad y se posa en un punto de las letras; después aparece el título de verdad
     let raf = 0, cv = null; const end = () => { cancelAnimationFrame(raf); cv?.remove(); cv = null; };
-    if (!STILL.matches) try {
+    try {
       const R = box.getBoundingClientRect(), D = Math.min(1.5, devicePixelRatio || 1), small = R.width < 700, { c, w, H, d } = mask, px = mask.x.getImageData(0, 0, c.width, c.height).data;
       cv = document.createElement('canvas'); cv.className = 'fe-dust'; cv.setAttribute('aria-hidden', 'true'); cv.width = R.width * D; cv.height = R.height * D; box.append(cv);
       const g = cv.getContext('2d'), ox = h.offsetLeft, oy = h.offsetTop - (H - h.offsetHeight), lite = document.documentElement.classList.contains('hz-lite'), P = [], N = Math.min((small ? 4200 : 10500) * (lite ? .5 : 1), w * H * .55);

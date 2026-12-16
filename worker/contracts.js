@@ -656,7 +656,7 @@ export async function previewContract(env, draft, n) {
 }
 export async function signApi(req, env, url, mail, ctx) {
   const DB = env.DB;
-  const mm = url.pathname.match(/^\/api\/public\/sign\/([\w-]{20,64})(?:\/(pdf|signed|open|event))?$/);
+  const mm = url.pathname.match(/^\/api\/public\/sign\/([\w-]{20,64})(?:\/(pdf|signed|open|event|ticket|file))?$/);
   if (!mm) throw new ContractError(404, 'Not found.');
   let me = await DB.prepare('SELECT * FROM contract_signers WHERE token = ?').bind(mm[1]).first();
   let c = me ? await DB.prepare('SELECT * FROM contracts WHERE id = ?').bind(me.contract_id).first() : await DB.prepare('SELECT * FROM contracts WHERE token = ?').bind(mm[1]).first();
@@ -670,6 +670,17 @@ export async function signApi(req, env, url, mail, ctx) {
 
   // Acceso: el enlace es único y solo se abre escribiendo el email al que se envió. Tras 10 intentos fallidos, se bloquea.
   const need = String(me.email || '').toLowerCase();
+  // descarga de verdad (no un blob, que en el iPhone falla): enlace de 10 minutos que da /ticket a quien ya ha entrado con su email
+  if (mm[2] === 'file') {
+    const th = await sha256(new TextEncoder().encode(String(url.searchParams.get('t') || '')));
+    if (!await DB.prepare('SELECT 1 FROM sign_sessions WHERE hash = ? AND signer_id = ? AND expires_at > ?').bind('dl-' + th, me.id, now()).first()) throw new ContractError(410, 'This download has expired. Please open your contract again.');
+    const f = await env.FILES.get(c.signed_pdf || `tmp/sign-${th}.pdf`, { type: 'arrayBuffer' });
+    if (!f) throw new ContractError(404, 'The signed contract is not ready yet. Please try again in a moment.');
+    const name = `${mailName(c).replace(/\|/g, 'ǀ').replace(/[\\/:*?"<>]+/g, '').trim() || 'Contract'}.pdf`;
+    const res = pdfResponse(f, 'contract.pdf');
+    res.headers.set('Content-Disposition', `attachment; filename="${name.normalize('NFD').replace(/ǀ/g, '-').replace(/[^\w\- .()&,]+/g, '')}"; filename*=UTF-8''${encodeURIComponent(name).replace(/['()*]/g, x => '%' + x.charCodeAt(0).toString(16).toUpperCase())}`);
+    return res;
+  }
   if (need) {
     if ((me.fails || 0) >= MAX_FAILS) throw new ContractError(429, SIGN_MSG.locked);
     if (mm[2] === 'open' && req.method === 'POST') {
@@ -703,6 +714,17 @@ export async function signApi(req, env, url, mail, ctx) {
     const f = await env.FILES.get(c.pdf, { type: 'arrayBuffer' });
     if (!f) throw new ContractError(404, 'Contract file not found.');
     return pdfResponse(f, 'contract.pdf');
+  }
+  if (mm[2] === 'ticket' && req.method === 'POST') {
+    if (sg.some(r => !r.signed_at)) throw new ContractError(404, 'The signed contract is not ready yet. Please try again in a moment.');
+    // el oficial lo crea el panel: si aún no está, la página manda el que ha montado ella (copia de 15 min, solo para esta descarga)
+    const own = !c.signed_pdf && Number(req.headers.get('Content-Length') || 0) > 0 ? await pdfBody(req) : null;
+    if (!c.signed_pdf && !own) return { make: true };
+    const t = token(), th = await sha256(new TextEncoder().encode(t));
+    if (own) await env.FILES.put(`tmp/sign-${th}.pdf`, own, { expirationTtl: 900 });
+    await DB.prepare('INSERT INTO sign_sessions (hash, signer_id, expires_at) VALUES (?, ?, ?)').bind('dl-' + th, me.id, now() + 600e3).run();
+    await log('downloaded the signed PDF');
+    return { url: `/api/public/sign/${mm[1]}/file?t=${t}` };
   }
   if (mm[2] === 'signed') {
     const f = c.signed_pdf ? await env.FILES.get(c.signed_pdf, { type: 'arrayBuffer' }) : null;

@@ -199,7 +199,7 @@
     a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
     a.download = name;
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 120000);   // (el iPhone pregunta antes de guardar: con 4 s se quedaba sin archivo)
   }
   window.HZPDF = { warm: () => { viewer().catch(() => {}); }, sha256, render, drawBox, drawMarks, signed, download, load };
 })();

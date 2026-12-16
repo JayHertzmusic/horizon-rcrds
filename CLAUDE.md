@@ -3,7 +3,7 @@
 Responder siempre en español. Web + panel en un Cloudflare Worker (`horizon-web`, cuenta Horizon Records), D1 `horizon-web` (binding `DB`), KV `FILES`, Workers AI, Email. Sin framework ni npm propio.
 
 ## Publicar
-- `node worker/wrangler.mjs deploy` — usa wrangler y la sesión de Cloudflare de la carpeta del bot (`D:/HORIZON/HRZ - DISCORD BOT/.wrangler-home`). No usar otro wrangler ni otra sesión.
+- `node worker/wrangler.mjs deploy` — usa wrangler y la sesión de Cloudflare de la carpeta del bot (`D:/HORIZON/HRZ - DISCORD BOT/.wrangler-home`). No usar otro wrangler ni otra sesión. Usa la clave fija `.wrangler-home/token.txt` de esa carpeta (no leerla ni copiarla); si falta, la sesión de `login`, que caduca. Siempre va a la cuenta Horizon Records: la de Neutro no tiene acceso.
 - Local: `node worker/wrangler.mjs dev --port 8787` (preview "horizon-cloudflare" en `.claude/launch.json`).
 - El build (`worker/build.mjs`) genera `worker/static-files.json` solo; no editarlo.
 - Git: `main`, remoto `JayHertzmusic/horizon-rcrds`. GitHub Actions hace commits de backup cada 3 h → `git pull --rebase` antes de push. Mensajes de commit en inglés, describiendo el cambio visible ("Sección → qué cambia").

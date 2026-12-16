@@ -25,7 +25,6 @@
   .status.ok { color: #fff; border-color: rgba(255, 255, 255, .5); }
   h1 { margin: 0 0 6px; font: 400 clamp(36px, 7vw, 56px)/.95 'Bebas Neue', sans-serif; color: #fff; }
   .sub { margin: 0 0 26px; color: var(--muted); }
-  .docwrap { overflow-x: auto; margin: 0 -16px; padding: 0 16px; }
   .doc { width: 612pt; max-width: 100%; margin: 0 auto; background: #fff; color: #000; font-family: Arial, sans-serif; font-size: 11pt; line-height: normal; box-shadow: 0 2px 14px rgba(0,0,0,.5); }
   .doc, .doc * { box-sizing: content-box; }
   .doc p, .doc h1, .doc h2, .doc h3, .doc h4, .doc h5, .doc h6 { margin: 0; font-family: inherit; color: inherit; }
@@ -33,12 +32,6 @@
   .doc ul, .doc ol { margin: 0; padding-left: 36pt; }
   .doc table { border-collapse: collapse; }
   .doc img { display: inline-block; max-width: none; }
-  .doc > .sigblock { margin: 0 36pt; padding-bottom: 36pt; }
-  .sigblock { margin-top: 26px; padding-top: 18px; border-top: 2px solid #111; font-family: Arial, sans-serif; }
-  .sigblock h3 { margin: 0 0 8px; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
-  .sigblock img { max-width: 320px; max-height: 120px; display: block; margin: 6px 0; }
-  .typed-sig { font: italic 400 34px/1.2 'Brush Script MT', 'Segoe Script', cursive; margin: 6px 0; }
-  .cert { font: 400 12px/1.5 'Courier New', monospace; color: #444; word-break: break-all; }
   .panel { margin-top: 26px; padding: 22px; border: 1px solid var(--line-2); border-radius: 10px; background: #0d0d0d; }
   .panel h2 { margin: 0 0 14px; font: 400 30px/1 'Bebas Neue', sans-serif; letter-spacing: .05em; color: #fff; }
   .field { margin-bottom: 14px; }
@@ -46,8 +39,6 @@
   input[type=text], input[type=email] { width: 100%; min-height: 46px; padding: 11px 14px; border-radius: 6px; background: #121212; border: 1px solid var(--line-2); color: var(--text); font: inherit; outline: none; }
   input:focus { border-color: rgba(var(--accent-rgb), .8); }
   .pad-wrap { position: relative; }
-  .pad-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; color: var(--muted); }
-  .link-btn { background: none; border: 0; color: var(--accent); font: inherit; cursor: pointer; padding: 0; }
   .agree { display: flex; gap: 12px; align-items: flex-start; margin: 16px 0; cursor: pointer; }
   .agree input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--accent); flex: none; }
   .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 36px; border: 0; border-radius: 3px; background: var(--accent); color: #000; font: 700 13px/1 'Barlow', sans-serif; letter-spacing: .2em; text-transform: uppercase; cursor: pointer; }
@@ -66,7 +57,7 @@
   @media print {
     body { background: #fff; color: #111; }
     main { padding: 0; width: 100%; }
-    .top, .sub, .panel, .actions, .no-print { display: none !important; }
+    .top, .sub, .panel, .actions { display: none !important; }
     h1 { color: #111; font-size: 28px; }
     .doc { box-shadow: none; width: auto; }
   }
@@ -75,9 +66,6 @@
   .pdf-box span { margin: auto; font: 700 11px/1 'Barlow', sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #111; }
   .pdf-box.is-signed { border: 0; background: none; }
   .pdf-typed { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: italic 400 26px/1 'Brush Script MT', 'Segoe Script', cursive; color: #0d0d33; white-space: nowrap; overflow: hidden; }
-  .pdf-sig-label { font: 400 8px/1.1 Arial, sans-serif; color: #444; }
-  .proof { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: 8px; font-size: 14px; color: var(--text); }
-  .proof code { font-size: 11px; color: var(--muted); word-break: break-all; }
   /* estilo DocuSign */
   .ds-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 -16px 22px; padding: 14px 16px; background: #111; border-bottom: 1px solid #fff; }
   .ds-bar.done { border-bottom-color: #fff; }
@@ -111,16 +99,11 @@
   .pad-clear:hover { border-color: #111; }
   .pad-hint { margin: 6px 0 0; font-size: 13px; color: #666; }
   .ds-card .agree { margin: 14px 0 12px; }
-  .ds-card .pad-actions { color: #555; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  .up-box { display: grid; place-items: center; min-height: 170px; padding: 14px; border: 1px dashed #c9ccd3; border-radius: 6px; background: #fafafa; color: #111; font: 700 13px/1.4 Arial, sans-serif; text-align: center; cursor: pointer; }
-  .up-box img { max-width: 100%; max-height: 120px; object-fit: contain; margin-bottom: 10px; }
-  .up-box:hover { border-color: #111; }
   .ds-card .agree { color: #333; font-size: 14px; }
   .ds-card .err { color: #c0262d; }
   .ds-actions { display: flex; gap: 10px; flex-wrap: wrap; }
   .ds-card .btn { background: #111; color: #fff; }
-  .ds-card .link-btn { color: #111; text-decoration: underline; }
   .ds-card .agree input { accent-color: #111; }
   .ds-card .btn.ghost { background: none; color: #111; border: 1px solid #c9ccd3; }
     /* sin barras de scroll visibles (se sigue pudiendo desplazar) */
@@ -136,8 +119,8 @@
 </main>
 <script src="/assets/vendor/pdf/pdf.min.js"></script>
 <script src="/assets/vendor/pdf/pdf-lib.min.js"></script>
-<script src="/contract-pdf.js?v=14"></script>
+<script src="/contract-pdf.js?v=15"></script>
 <script src="/sign-pass.js?v=8"></script>
-<script src="/sign.js?v=21"></script>
+<script src="/sign.js?v=22"></script>
 </body>
 </html>

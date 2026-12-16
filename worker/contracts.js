@@ -20,7 +20,6 @@ const parse = s => { try { return JSON.parse(s); } catch { return null; } };
 const clean = (v, max) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max);
 const now = () => Date.now();
 const token = () => { const u = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const MAX_PDF = 20 * 1024 * 1024;
 const HASH = /^[a-f0-9]{64}$/;

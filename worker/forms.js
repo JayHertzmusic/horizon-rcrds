@@ -442,7 +442,6 @@ function csvCell(v) {
 /* Panel (con sesión). audit(action) apunta en el historial. */
 export async function formsApi(req, env, s, url, audit) {
   const DB = env.DB, m = req.method, p = url.pathname;
-  const ownerOnly = (act = 'edit') => { if (s.sync || !(s.owner || s.perms?.forms?.[act])) throw new FormError(403, 'You do not have permission to change forms.'); };
 
   // respuestas sin ver (para el aviso del panel), solo de los formularios que esta persona puede ver
   if (p === '/api/forms/unseen' && m === 'GET') return formsUnseen(env, s);
@@ -752,7 +751,7 @@ export async function formsApi(req, env, s, url, audit) {
       for (const x of parse(f.fields) || []) if (x.type !== 'section' && d[x.id] != null && d[x.id] !== '' && !(Array.isArray(d[x.id]) && !d[x.id].length)) answers[x.label] = d[x.id];
       await DB.prepare('INSERT INTO gform_del (google_id, at, answers, name, title, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(gid, row.at, JSON.stringify(answers), name, f.title, now()).run();
     }
-    await DB.batch([DB.prepare('DELETE FROM form_seen WHERE response_id = ?').bind(Number(mm[3])), DB.prepare('DELETE FROM form_replies WHERE response_id = ?').bind(Number(mm[3]))]);
+    await DB.batch([DB.prepare('DELETE FROM form_seen WHERE response_id = ?').bind(Number(mm[3])), DB.prepare('DELETE FROM form_replies WHERE response_id = ?').bind(Number(mm[3])), DB.prepare('DELETE FROM demo_rf_sent WHERE response_id = ?').bind(Number(mm[3]))]);
     await audit(`Deleted the response ${name} from the form “${f.title}”`);
     return { ok: true };
   }

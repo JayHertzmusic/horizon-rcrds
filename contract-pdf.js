@@ -35,7 +35,8 @@
       const vp = page.getViewport({ scale: scale * dpr });
       const wrap = document.createElement('div');
       wrap.className = 'pdf-page';
-      wrap.style.cssText = `position:relative;width:${width}px;height:${Math.round(base.height * scale)}px;margin:0 auto 14px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.45)`;
+      // max-width: si se gira el teléfono, la hoja se ajusta al nuevo ancho
+      wrap.style.cssText = `position:relative;width:${width}px;max-width:100%;aspect-ratio:${base.width}/${base.height};margin:0 auto 14px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.45)`;
       const c = document.createElement('canvas');
       c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       c.style.cssText = 'display:block;width:100%;height:100%';

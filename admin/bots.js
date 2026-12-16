@@ -8,9 +8,6 @@
   var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); }, rnd = function (a, b) { return a + Math.random() * (b - a); };
 
   /* ---------- formas (de -1 a 1, y hacia abajo) ---------- */
-  function polar(g, f) { g.beginPath(); for (var i = 0; i <= 120; i++) { var t = i / 120 * 2 * PI, r = f(t); g.lineTo(Math.cos(t) * r, Math.sin(t) * r); } g.closePath(); g.fill(); }
-  function poly(g, pts, w) { g.lineJoin = 'round'; g.lineWidth = w; g.beginPath(); pts.forEach(function (p) { g.lineTo(p[0], p[1]); }); g.closePath(); g.fill(); g.stroke(); }
-  function ring(n, r, a, r2) { var o = []; for (var i = 0; i < (r2 ? n * 2 : n); i++) { var t = a + i * 2 * PI / (r2 ? n * 2 : n), q = r2 && i % 2 ? r2 : r; o.push([Math.cos(t) * q, Math.sin(t) * q]); } return o; }
   function dot(g, x, y, r, ry) { g.beginPath(); g.ellipse(x, y, r, ry || r, 0, 0, 2 * PI); g.fill(); }
   function line(g, x, y, x2, y2, w) { g.lineCap = 'round'; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
   function shape(g, w, f) {

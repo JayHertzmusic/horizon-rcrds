@@ -217,16 +217,6 @@
     .accent-line { background: var(--accent-color); }
 
     /* ── PLAYER CARD ── */
-    .player-card {
-      background: #111; border: 1px solid #1f1f1f;
-      border-radius: 14px; overflow: hidden; position: relative;
-      transition: border-color 0.6s;
-    }
-    .player-card::before {
-      content: ''; position: absolute; inset: 0;
-      background: linear-gradient(135deg, rgba(var(--accent-color-rgb), 0.05) 0%, transparent 60%);
-      pointer-events: none; transition: background 0.6s;
-    }
     #hero-cover-wrap {
       width: 100%; aspect-ratio: 1/1;
       position: relative; overflow: hidden; background: #0d0d0d;
@@ -498,19 +488,6 @@
     }
 
     /* Demo section */
-    .demo-bg {
-      background:
-        radial-gradient(ellipse 80% 60% at 50% 50%, rgba(var(--accent-color-rgb), 0.12) 0%, transparent 70%),
-        linear-gradient(180deg, #0a0a0a 0%, #0d0d0d 50%, #0a0a0a 100%);
-      border-top: 1px solid #1f1f1f; border-bottom: 1px solid #1f1f1f;
-      transition: background 0.6s;
-    }
-    .demo-title {
-      font-family: 'Bebas Neue', sans-serif;
-      font-size: clamp(3.5rem, 12vw, 9rem);
-      line-height: 0.88; letter-spacing: 0.008em; color: #fff;
-    }
-    .demo-title .highlight { color: var(--accent-color); transition: color 0.6s; }
 
     /* ── DEMO SECTION: wall of Horizon covers + the next catalogue number waiting for a track ── */
     .dx { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: 100px 0 56px; background: #0a0a0a; border-top: 1px solid #1f1f1f; border-bottom: 1px solid #1f1f1f; isolation: isolate; }
@@ -534,13 +511,11 @@
     .dx-grid { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 920px; margin: 0 auto; text-align: center; justify-items: center; }
     .dx-grid > div { display: flex; flex-direction: column; align-items: center; }
     .dx-title { font-family: 'Bebas Neue', sans-serif; font-size: clamp(3.5rem, 8.8vw, 8.4rem); line-height: 0.84; letter-spacing: 0.005em; color: #fff; margin: 0; }
-    .dx-outline { color: transparent; -webkit-text-stroke: 2px rgba(255,255,255,0.85); }
     .dx-accent { color: var(--accent-color); text-shadow: 0 0 60px rgba(var(--accent-color-rgb), 0.45); }
     .dx-lead { color: #9ca3af; font-weight: 300; line-height: 1.8; font-size: 1.02rem; max-width: 580px; margin: 28px auto 34px; }
     /* demos cerradas (desde el panel) */
     .dx-tag-off .pulse-dot { background: #6b7280; box-shadow: none; animation: none; }
     .dx-tag-off { color: #9ca3af; }
-    .dx-ghost { background: rgba(10,10,10,0.5); }
 
 
     /* las dos formas de enviar: tarjetas como las de plataformas del reproductor de arriba */
@@ -967,27 +942,12 @@
     body.is-playing .bg-cover.on { opacity: 0.3; }
     @media (prefers-reduced-motion: reduce) { .bg-cover, .bg-blob, .bg-grid { animation: none !important; } }
 
-    .radio-card {
-      position: absolute; left: 0; bottom: 0; z-index: 2;
-      width: min(400px, 84%);
-      display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 14px;
-      padding: 12px 14px 16px 12px; border-radius: 12px; overflow: hidden;
-      background: rgba(17,17,17,0.82);
-      border: 1px solid rgba(var(--accent-color-rgb), 0.35);
-      box-shadow: 0 26px 60px rgba(0,0,0,0.7), 0 0 40px -10px rgba(var(--accent-color-rgb), 0.55);
-      transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s ease;
-    }
-    .radio-card:hover { transform: translateY(-4px); border-color: rgba(var(--accent-color-rgb), 0.7); box-shadow: 0 30px 70px rgba(0,0,0,0.75), 0 0 54px -8px rgba(var(--accent-color-rgb), 0.7); }
-    .radio-card[hidden] { display: none; }
     .rc-cover { position: relative; width: 76px; height: 76px; border-radius: 8px; overflow: hidden; background: #0d0d0d; box-shadow: 0 8px 20px rgba(0,0,0,0.5); }
     .rc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .rc-body { min-width: 0; }
-    .rc-label { display: flex; align-items: center; gap: 8px; font-size: 0.58rem; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent-color); margin-bottom: 4px; }
     .rc-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.55rem; line-height: 1; letter-spacing: 0.02em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rc-artist { font-size: 0.66rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #9ca3af; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rc-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 0.6rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #6b7280; text-decoration: none; transition: color 0.2s; }
     .rc-link:hover { color: var(--accent-color); }
-    .radio-card .hc-play { width: 46px; height: 46px; }
     .rc-eq { display: flex; align-items: flex-end; gap: 2px; height: 12px; }
     .rc-eq span { width: 2px; height: 4px; border-radius: 1px; background: var(--accent-color); }
     .rc-eq.is-playing span { animation: rc-eq 0.7s ease-in-out infinite alternate; }
@@ -998,7 +958,7 @@
     .rc-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,0.06); cursor: pointer; }
     .rc-progress .progress-fill { height: 100%; }
     .rc-progress .progress-fill::after { display: none; }
-    .hc-player.is-link .rc-progress, .radio-card.is-link .rc-progress { display: none; }
+    .hc-player.is-link .rc-progress { display: none; }
 
     @media (max-width: 1023px) {
       .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
@@ -1006,7 +966,6 @@
     }
     @media (max-width: 560px) {
       .hero-stage { padding: 0 0 64px 10px; }
-      .radio-card { width: 92%; grid-template-columns: 60px minmax(0, 1fr) auto; gap: 12px; }
       .rc-cover { width: 60px; height: 60px; }
       .rc-title { font-size: 1.3rem; }
     }
@@ -1074,7 +1033,7 @@
     }
     /* touch screens: hover effects would stay "stuck" after a tap */
     @media (hover: none) {
-      .release-card:hover, .playlist-card:hover, .platform:hover, .radio-card:hover { transform: none; }
+      .release-card:hover, .playlist-card:hover, .platform:hover { transform: none; }
       .release-card:hover .card-cover img, .playlist-card:hover .playlist-cover img { transform: none; }
       .release-card:hover .card-play-overlay { opacity: 0; }
     }

@@ -65,7 +65,6 @@
     } catch (e) { root.innerHTML = `<h1>Contract</h1><p class="msg">${esc(e.message)}</p>`; }
   }
   const allSigned = () => data.signers.every(s => s.signed);
-  const myPage = () => (data.me.box ? data.me.box.page + 1 : null);
   const marks = () => data.draft ? [] : data.signers.map((s, i) => {
     const mine = i === data.me.index;
     if (s.signed) return { box: s.box, sign: s.signed.signature, label: `Signed electronically by ${s.signed.name} - ${fmt(s.signed.at)}` };

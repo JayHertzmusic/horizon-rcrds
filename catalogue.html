@@ -405,7 +405,6 @@ function imgPath(f) {
 /* copias ligeras de cada portada (WebP de 320 y 640 px; scripts/web-covers.mjs) */
 const lightCover = f => /^[\w-][\w.-]{0,70}$/.test(f || '');
 const coverAttrs = (f, sizes) => lightCover(f) ? `src="./assets/m-${f}.webp" srcset="./assets/s-${f}.webp 320w, ./assets/m-${f}.webp 640w" sizes="${sizes}"` : `src="${imgPath(f)}"`;
-const smallCover = f => lightCover(f) ? `./assets/s-${f}.webp` : imgPath(f);
 
 /* ── Build compact card ──────────────────────── */
 function buildCatCard(r, idx) {

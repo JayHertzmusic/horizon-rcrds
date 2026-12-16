@@ -5,7 +5,6 @@
 
 export const isRemixTpl = t => t?.kind === 'template' && /remix/i.test(t.title || '');
 export const MAX_ORIGINALS = 7;   // + el remixer = 8 firmantes
-export const RECOUP = 50;         // $ que el sello recupera primero, también en el remix
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i, DATE = /^(0[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])\.\d{4}$/;
 const txt = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f{}]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const bad = m => { const e = new Error(m); e.remix = true; throw e; };

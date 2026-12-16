@@ -535,7 +535,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   }
   const plain = t => String(t || '').replace(/[^\p{L}\p{N}&,'’ .()!?-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   let endLoad;
-  const endJs = () => endLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/form-end.js?v=3'; s.async = true; s.onload = ok; s.onerror = no; document.head.append(s); });
+  const endJs = () => endLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/form-end.js?v=4'; s.async = true; s.onload = ok; s.onerror = no; document.head.append(s); });
   function drawExcl() {
     document.documentElement.classList.add('excl');
     endJs().catch(() => {});   // (el final, preparado mientras rellena)

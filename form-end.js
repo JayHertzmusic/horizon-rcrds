@@ -58,7 +58,7 @@
       const W = el.clientWidth, small = W <= 700;
       h.className = /[À-ÖØ-Þ]/.test(o.track.normalize('NFC').toUpperCase()) ? 'ac' : ''; h.style.fontSize = '100px'; const f = Math.min(innerHeight * .31, Math.min(W * .84, 1320) / h.offsetWidth * 100); h.style.fontSize = f + 'px'; h.classList.toggle('sm', f < 34);
       by.style.fontSize = ''; const bf = parseFloat(getComputedStyle(by).fontSize), room = by.clientWidth - (small ? 70 : 110); let nw = nm.offsetWidth, nf = bf; if (nw > room) nf = bf * room / nw; if (f < 34) nf = Math.min(nf, f * 1.05); if (nf !== bf) { by.style.fontSize = nf + 'px'; nw = nm.offsetWidth; }
-      const BW = by.clientWidth; by.style.setProperty('--gap', Math.round(nw / 2 + (small ? 14 : 20)) + 'px');
+      by.style.setProperty('--gap', Math.round(nw / 2 + (small ? 14 : 20)) + 'px');
       const w = h.offsetWidth, H = h.offsetHeight + f * .25, d = Math.min(3, Math.max(2, devicePixelRatio || 1)), c = document.createElement('canvas'); c.width = Math.round(w * d); c.height = Math.round(H * d);
       const x = c.getContext('2d', { willReadFrequently: true }); x.font = `400 ${f * d}px 'Bebas Neue', sans-serif`; x.scale(c.width / x.measureText(o.track).width, 1); x.fillText(o.track, 0, f * 1.05 * d);
       mask = { c, x, d, w, H }; cut.style.setProperty('--m', `url(${c.toDataURL()})`);

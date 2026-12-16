@@ -450,7 +450,6 @@
   }
   // tema claro / oscuro (prueba): se guarda en este navegador
   try { if (localStorage.getItem('hz_theme') === 'light') document.documentElement.classList.add('light'); } catch { /* nada */ }
-  const themeLabel = () => document.documentElement.classList.contains('light') ? 'Dark mode' : 'Light mode';
   function toggleTheme(btn) {
     const root = document.documentElement, to = !root.classList.contains('light');
     const apply = () => { root.classList.toggle('light', to); $$('.theme-tg span').forEach(x => { x.textContent = to ? 'Dark mode' : 'Light mode'; }); try { localStorage.setItem('hz_theme', to ? 'light' : 'dark'); } catch { /* nada */ }
@@ -626,7 +625,6 @@
 
   /* ---------------- Equipo y roles (solo owners, en /admin) ---------------- */
   let teamData = null, teamErr = '', teamLoading = false;
-  const ACTIONS = { view: 'View', edit: 'Edit', delete: 'Delete' };
   // fechas: preparar el formato es lo lento (se hacía para cada fecha, decenas en cada dibujo); cada uno se prepara una vez
   const dtFmt = new Map();
   const fmtD = (d, o) => { const x = d instanceof Date ? d : new Date(d); if (isNaN(x)) return 'Invalid Date'; const k = JSON.stringify(o); let f = dtFmt.get(k); if (!f) dtFmt.set(k, f = new Intl.DateTimeFormat('en-GB', o)); return f.format(x); };
@@ -655,12 +653,7 @@
   const closeSheet = () => { const d = $('#sheet'); if (d?.open) d.close(); };
   const LEVELS = [['', 'None'], ['view', 'View'], ['edit', 'Edit']];
   const levelOf = (r, sec) => r.perms?.[sec.id]?.edit || r.perms?.[sec.id]?.delete ? 'edit' : r.perms?.[sec.id]?.view ? 'view' : '';
-  function roleSummary(r) {
-    const n = teamData.sections.filter(sec => levelOf(r, sec)).length;
-    return n ? `${n} ${n === 1 ? 'section' : 'sections'}` : 'No sections';
-  }
   // Forms en un rol: cada formulario con su nivel (None / View / Edit)
-  const FORM_LEVELS = [['', 'None'], ['view', 'View'], ['edit', 'Edit']];
   function roleFormLevel(r, f) {
     const m = r.forms, base = r.perms?.forms?.edit ? 'edit' : r.perms?.forms?.view ? 'view' : '';
     if (!r.id) return ''; // rol nuevo: todos en None
@@ -668,30 +661,9 @@
     if (m && typeof m === 'object') return m[f.id] || '';
     return base;
   }
-  function roleFormRows(r) {
-    if (!formsData) return '<p class="muted sm-txt pf-wait">Loading forms…</p>';
-    if (!formsData.forms.length) return '<p class="muted sm-txt">No forms yet.</p>';
-    return formsData.forms.map(f => { const lv = roleFormLevel(r, f); return `
-      <div class="perm-row pf-row" data-form="${esc(f.id)}"><span class="pf-name">${esc(f.title)}</span><span class="seg" role="radiogroup" aria-label="${esc(f.title)}">${FORM_LEVELS.map(([v, l]) => `
-        <label><input type="radio" name="form:${esc(f.id)}" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span></div>`; }).join('');
-  }
-  // resumen en la fila «Forms» (la lista está plegada hasta que se pulsa)
-  function roleFormsSummary(r) {
-    if (!formsData) return 'Show forms';
-    const n = formsData.forms.filter(f => roleFormLevel(r, f)).length;
-    return n ? `${n} of ${formsData.forms.length} forms` : 'No forms';
-  }
-  function roleFormsPick(r) {
-    if (!formsData) loadForms().then(() => { const box = $('#sheet .role-form .perm-forms:not(.perm-chain)'), sum = $('#sheet .role-form [data-sec=forms] .pf-count'); if (box) box.innerHTML = roleFormRows(r); if (sum) sum.textContent = roleFormsSummary(r); const rf = $('#sheet .rp-form'); if (rf) rpRefresh(rf); });
-    return `<div class="perm-forms" hidden>${roleFormRows(r)}</div>`;
-  }
   // Gates en un rol: cada pestaña con su nivel (Stats solo se puede ver)
   const CHAIN_TABS = [['gates', 'Downloads'], ['stats', 'Stats'], ['support', 'Support'], ['members', 'Members'], ['settings', 'Settings']];
   const roleChainLevel = (r, k) => r.perms?.chain?.tabs?.[k] || '';
-  function roleChainSummary(r) { const n = CHAIN_TABS.filter(([k]) => roleChainLevel(r, k)).length; return n ? `${n} of ${CHAIN_TABS.length} tabs` : 'No tabs'; }
-  const roleChainPick = r => `<div class="perm-forms perm-chain" hidden>${CHAIN_TABS.map(([k, l]) => { const lv = roleChainLevel(r, k); return `
-      <div class="perm-row pf-row" data-ctab="${k}"><span class="pf-name">${l}</span><span class="seg" role="radiogroup" aria-label="${l}">${FORM_LEVELS.filter(([v]) => !(k === 'stats' && v === 'edit')).map(([v, lb]) => `
-        <label><input type="radio" name="ctab:${k}" value="${v}" ${v === lv ? 'checked' : ''}><span>${lb}</span></label>`).join('')}</span></div>`; }).join('')}</div>`;
   // Edit role: a la izquierda las secciones (con lo que tiene cada una); a la derecha la elegida, explicando qué permite cada nivel
   const ROLE_INFO = {
     releases: ['The release catalogue of the site.', 'Sees every release and its stats.', 'Adds, changes and deletes releases on the site.'],
@@ -704,7 +676,6 @@
   };
   const CHAIN_INFO = { gates: ['Releases with a download gate.', 'Turns gates on or off, uploads and deletes the MP3s.'], stats: ['Downloads per day and top tracks.', ''], support: ['Reposts and likes queued from the chain.', 'Queues reposts and likes, runs or clears the queue.'], members: ['SoundCloud accounts that joined the chain.', 'Removes, blocks and unblocks accounts.'], settings: ['Horizon profile, actions and consent notice.', 'Changes those settings.'] };
   const LV_NAME = { '': 'None', view: 'View', edit: 'Edit' };
-  const roleSeg = (name, lv, opts, label) => `<span class="seg" role="radiogroup" aria-label="${esc(label)}">${opts.map(([v, l]) => `<label><input type="radio" name="${esc(name)}" value="${v}" ${v === lv ? 'checked' : ''}><span>${l}</span></label>`).join('')}</span>`;
   document.addEventListener('change', e => { const f = e.target.closest?.('.rp-form'); if (f) rpRefresh(f); });
   document.addEventListener('keydown', e => { const it = e.target.closest?.('.rp-item'); if (it && (e.key === 'Enter' || e.key === ' ') && e.target === it) { e.preventDefault(); it.click(); } });
   // subapartados (carpetas): cada formulario, cada pestaña de Gates y «Mixtapes only» de Calendar
@@ -2254,7 +2225,8 @@
         const m = td.members.find(x => x.email === e), isOwner = td.owners.includes(e);
         if (!m && !isOwner) return;
         const nm = m ? m.label || m.name || e.split('@')[0] : (td.ownerNames || {})[e] || e.split('@')[0];
-        const all = Object.fromEntries(['releases', 'radio', 'playlists', 'player', 'forms', 'contracts', 'calendar'].map(k => [k, { view: true, edit: true, delete: true }]));
+        const all = Object.fromEntries(td.sections.map(x => [x.id, { view: true, edit: true, delete: true }]));
+        if (all.chain) all.chain.tabs = Object.fromEntries(CHAIN_TABS.map(([k]) => [k, 'edit']));
 
         preview = isOwner
           ? { id: 'owner', name: nm + ' (Owner)', perms: all, mail: true, who: { name: nm, email: e, picture: (td.ownerPics || {})[e] || '', color: (td.ownerColors || {})[e] || '' } }
@@ -2273,11 +2245,6 @@
         f.querySelectorAll('.rp-item').forEach(x => x.classList.toggle('on', (x.dataset.pane || x.dataset.sec) === key && (x.dataset.pane ? x.classList.contains('rp-sub') : true)));
         f.querySelectorAll('.rp-subs').forEach(b => { const open = b.dataset.parent === parent; b.hidden = !open; f.querySelector(`.rp-item[data-sec="${b.dataset.parent}"]`)?.classList.toggle('open', open); });
         f.querySelectorAll('.rp-pane').forEach(p => { p.hidden = p.dataset.pane !== key; });
-        break;
-      }
-      case 'pf-toggle': {
-        const box = t.closest('.pf-head').nextElementSibling, open = box.hidden;
-        box.hidden = !open; t.setAttribute('aria-expanded', String(open)); t.classList.toggle('open', open);
         break;
       }
       case 'me': meSheet(); break;
@@ -2423,7 +2390,7 @@
     if (t.id === 'rel-filter') { filter = t.value; $('#rel-list').innerHTML = releaseRows(); return; }
     if (t.id === 'resp-filter' && formOpen) { formOpen.q = t.value; clearTimeout(respTimer); respTimer = setTimeout(searchResponses, 250); return; }
     if (t.id === 'f-color-pick') setColor(t.value);
-    if (t.type === 'color' && t.closest('.color-dot')) { t.closest('.color-dot').style.setProperty('--c', t.value); const n = t.dataset.member && $$('.name-in').find(i => i.dataset.member === t.dataset.member); if (n) n.style.color = t.value; }
+    if (t.type === 'color' && t.closest('.color-dot')) { t.closest('.color-dot').style.setProperty('--c', t.value); }
     if (t.id === 'f-color' && hex6(t.value)) { editing.color = hex6(t.value); $('#f-color-pick').value = editing.color; $('#color-prev').style.setProperty('--c', editing.color); }
     if (t.id === 'f-catalog') $('#color-prev').textContent = t.value || ' ';
     if (t.matches('[aria-invalid]')) t.removeAttribute('aria-invalid');
@@ -2433,28 +2400,9 @@
     if (t.id === 'ed-file' && t.files[0]) { setCover(t.files[0]); t.value = ''; }
     if (t.id === 'me-photo' && t.files[0]) { setMyPhoto(t.files[0]); t.value = ''; }
     if (t.id === 'me-color') setMyColor(t.value);
-    if ((t.name === 'forms' || t.name === 'chain') && t.closest?.('.role-form')) {
-      const head = t.closest('.pf-head'), arrow = head.querySelector('.pf-arrow'), box = head.nextElementSibling;
-      if (t.value) { box.hidden = false; arrow.classList.add('open'); arrow.setAttribute('aria-expanded', 'true'); }
-    }
-    if (t.name === 'calendar' && t.closest?.('.role-form')) { const sub = t.closest('.role-form').querySelector('.perm-sub'); if (sub) sub.hidden = !t.value; }
-    if (t.closest?.('.pf-row')) {
-      const ch = !!t.closest('.pf-row').dataset.ctab, f = t.closest('.role-form'), sum = f?.querySelector(`[data-sec=${ch ? 'chain' : 'forms'}] .pf-count`), rows = [...f.querySelectorAll(ch ? '.pf-row[data-ctab]' : '.pf-row[data-form]')];
-      if (sum) { const n = rows.filter(r => r.querySelector('input:checked')?.value).length; sum.textContent = n ? `${n} of ${rows.length} ${ch ? 'tabs' : 'forms'}` : ch ? 'No tabs' : 'No forms'; }
-    }
     if (t.id === 'mx-file' && t.files[0]) { setMixAudio(t.files[0]); t.value = ''; }
     if (t.id === 'f-sc') scFill(!editing?.key);
     if (t.classList.contains('log-who')) { logState.who = t.value; logState.items = []; logState.loaded = false; loadLog(false); render(); }
-    if (t.classList.contains('color-in') && !busy) teamAction(() => api('POST', '/api/team/members', { email: t.dataset.member, color: t.value }), 'Colour saved');
-    if (t.classList.contains('name-in') && !busy) teamAction(() => api('POST', '/api/team/members', { email: t.dataset.member, label: t.value.trim() }), 'Name saved');
-    if (t.classList.contains('role-sel') && t.value && !busy) teamAction(() => api('POST', '/api/team/members', { email: t.dataset.member, role_id: t.value }), 'Role changed');
-    // Editar o Eliminar llevan Ver; sin Ver no hay nada más
-    const pm = t.closest?.('.perm-table') && t.name?.match(/^(.+)\.(view|edit|delete)$/);
-    if (pm) {
-      const f = t.form, box = n => f.elements[`${pm[1]}.${n}`];
-      if (pm[2] !== 'view' && t.checked && box('view')) box('view').checked = true;
-      if (pm[2] === 'view' && !t.checked) for (const n of ['edit', 'delete']) if (box(n)) box(n).checked = false;
-    }
     if (t.dataset.pick && t.files[0]) { pickFile(t.dataset.pick, t.files[0]); t.value = ''; }
   });
   // Arrastrar y soltar: portada en el editor, archivos en Reproductor/Logo. Fuera de esas zonas no se abre el archivo.
@@ -3277,14 +3225,7 @@
     }
     else if (act === 'form-back') { viewSwap(() => { formOpen = null; render(); }); loadForms(); }
     else if (act === 'form-resp-back') openResponses(formOpen.id);
-    else if (act === 'form-up' || act === 'form-down') {
-      const ids = formsData.forms.map(f => f.id), i = ids.indexOf(id), j = act === 'form-up' ? i - 1 : i + 1;
-      if (j < 0 || j >= ids.length) return;
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-      formsData.forms.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-      render();
-      try { await formAction(() => api('POST', '/api/forms/order', { ids })); } catch { loadForms(); }
-    } else if (act === 'form-links') {
+    else if (act === 'form-links') {
       openLinks(formOpen.id);
     } else if (act === 'form-csv') {
       const f = formsData.forms.find(x => x.id === formOpen.id);
@@ -3707,7 +3648,6 @@
     toast(`Collab: ${g.map(m => `Artist ${m.collab.pos}`).join(' & ')} filled from their Release Forms${total > g.length ? ` (this contract has room for ${n})` : ''} — check them`);
   }
   const rfLabel = r => { const o = rfRead(r); return `#${r.n} · ${o.artist || '—'} — ${o.track || '—'}${r.collab ? ` (with ${(r.collab.with || []).join(' & ')})` : ''} · ${new Date(r.at).toLocaleDateString('en-GB')}`; };
-  const splitNames = v => String(v || '').split(/\s*(?:,|&|\/|\band\b)\s*/i).map(x => x.trim()).filter(Boolean);
   // las respuestas del Release Form: se guardan en memoria (por sesión) y se piden al pulsar «New contract», para que el formulario salga ya completo
   let rfMem = null, rfBusy = null;
   const rfKnown = () => !!rfMem && rfMem.tok === auth?.token;
@@ -4831,7 +4771,6 @@
   const CAL_KIND = { release: 'Release', mixtape: 'Mixtape', other: 'Other' };
   const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const calDay = d => { const [y, m, x] = d.split('-'); return `${x}.${m}.${y.slice(2)}`; };
-  const calWeekday = d => fmtD(new Date(d + 'T12:00:00'), { weekday: 'short' });
   const calMonth = d => fmtD(new Date(d + 'T12:00:00'), { month: 'long', year: 'numeric' });
   // días que faltan (según la fecha de hoy en este ordenador)
   const calDaysLeft = d => { const t = new Date(); t.setHours(12, 0, 0, 0); return Math.round((new Date(d + 'T12:00:00') - t) / 864e5); };
@@ -5131,8 +5070,8 @@
   const mico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${MAIL_ICO[k] || MAIL_ICO.label}</svg>`;
   const mailCats = () => mail.box === 'inbox' && !mail.q;
   // «leído» de cada persona (como en Demo Submission): desde mine_since, un correo sigue en negrita para ti hasta que lo abras tú,
-  // aunque otro del team ya lo haya abierto (Gmail solo tiene un «leído» para todos). En «Test», el de las personas de ese rol.
-  const mailMe = () => preview ? (teamData?.members || []).filter(m => m.role_id === preview.id).map(m => m.email.toLowerCase()) : [String(auth?.user?.email || '').toLowerCase()];
+  // aunque otro del team ya lo haya abierto (Gmail solo tiene un «leído» para todos). En «Test», el de esa persona.
+  const mailMe = () => preview ? [String(preview.who?.email || '').toLowerCase()] : [String(auth?.user?.email || '').toLowerCase()];
   function mailNew(t) {
     if (t.unread) return true;
     if (t.draft || mail.box === 'sent' || mail.box === 'drafts') return false;

@@ -101,8 +101,6 @@ html.light .pub-sw.on .pub-knob { background: #22c55e; }
 html.light .pub-sw.on .pub-knob::after { background: #fff; }
 html.light .pub-sw.on { color: #15803d; }
 html.light .tag.ok { color: #15803d; }
-html.light .lv-card { background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(245,245,245,.95)); color: #111; box-shadow: 0 18px 40px -16px rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,.06); }
-html.light .lv-txt small { color: #52525b; }
 /* quien tiene el color blanco: en claro se ve en gris oscuro */
 html.light [style*="--c:#ffffff"], html.light [style*="--c:#fff;"], html.light [style*="--c:#FFFFFF"] { --c: #27272a !important; }
 `;

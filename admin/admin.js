@@ -143,28 +143,6 @@
 
   /* ---------------- Avisos ---------------- */
   let toastTimer = 0;
-  /* Avisos en directo (lista animada): cuando firman un contrato o llega un correo, entra una tarjeta arriba a la
-     derecha y empuja a las demás hacia abajo; se van solas a los 9 s; al pulsarla te lleva a su sección. */
-  const LIVE_ICO = {
-    forms: '<rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-    demo: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
-    sign: '<path d="M3 17c2-3 4-3 5 0s3 3 5 0M14.5 5.5l4 4L10 18H6v-4z"/>',
-    mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 6.5 8 6 8-6"/>',
-  };
-  function liveNotify({ kind = 'forms', title, sub = '', color = '#22c55e', go: to = '', then = null }) {
-    let box = $('#hz-live');
-    if (!box) { box = document.createElement('div'); box.id = 'hz-live'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); document.body.append(box); }
-    const el = document.createElement('div');
-    el.className = 'lv'; el.style.setProperty('--lc', color);
-    el.innerHTML = `<button type="button" class="lv-card"><span class="lv-ico"><svg viewBox="0 0 24 24" aria-hidden="true">${LIVE_ICO[kind] || LIVE_ICO.forms}</svg></span>
-      <span class="lv-txt"><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="lv-t">now</span></button>`;
-    const out = () => { if (el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 450); };
-    el.querySelector('button').addEventListener('click', async () => { out(); if (to && to !== view) { if (!await leaveOk()) return; filter = ''; go(to); } then?.(); });
-    box.prepend(el);
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
-    [...box.children].slice(4).forEach(x => { x.classList.add('out'); setTimeout(() => x.remove(), 450); });   // como mucho 4 a la vez
-    setTimeout(out, 9000);
-  }
   function swAnim(el, on, yes = 'Open', no = 'Closed') {
     if (!el) return Promise.resolve();
     el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on));
@@ -3488,7 +3466,7 @@
     return ctData.contracts.filter(c => !isTpl(c) && ctLast(c) > (ctSeen[c.id] || 0));
   }
   function ctMarkSeen(c) { if (!c || !ctSeen) return; const t = ctLast(c); if (t > (ctSeen[c.id] || 0)) { ctSeen[c.id] = t; ctSaveSeen(); paintBadge(); } }
-  // cada 15 s: contratos al día (firmas nuevas → aviso, número y lista sin recargar)
+  // cada 15 s: contratos al día (firmas nuevas → número y lista sin recargar)
   // false: no se pudo (ocupado o sin conexión) y se repite en la siguiente vuelta
   async function checkContracts() {
     if (!auth || preview || !can('contracts')) return;
@@ -3498,10 +3476,6 @@
       const sig = c => `${c.status}|${c.signers.map(x => (x.signed_at || 0) + ':' + (x.emailed_at || 0)).join(',')}|${c.drive_url}|${c.title}`;
       if (ctSorting) return false;
       const changed = !ctData || JSON.stringify(r.order || {}) !== JSON.stringify(ctData.order || {}) || r.contracts.length !== ctData.contracts.length || r.contracts.some(c => !before.get(c.id) || sig(before.get(c.id)) !== sig(c));
-      if (ctData) for (const c of r.contracts) {
-        const o = before.get(c.id);
-        if (o) for (const x of c.signers) if (x.signed_at && !o.signers.find(y => y.id === x.id)?.signed_at) liveNotify({ kind: 'sign', title: `${x.name || x.label} signed`, sub: ctShow(c), color: '#22c55e', go: 'contracts' });
-      }
       if (!changed) { autoDrive(); return; }
       ctData = r; paintBadge(); autoDrive();
       if (view !== 'contracts' || busy) return;
@@ -6092,7 +6066,7 @@
     }
   });
   // ---- menú de clic derecho en la lista de correos (como Gmail); Shift + clic derecho = el del navegador ----
-  // ---- aviso en directo cuando llega un correo nuevo (Primary, sin leer), en cualquier sección; al pulsarlo se abre ----
+  // ---- correo nuevo (Primary, sin leer): la lista y el número se ponen al día solos (sin tarjeta en pantalla) ----
   let mailKnown = null;
   async function checkNewMail() {
     if (!auth || preview || !canMail() || document.hidden) return;
@@ -6102,7 +6076,6 @@
       const fresh = list.filter(t => !mailKnown.has(t.k) && Date.now() - t.at < 30 * 60e3);
       list.forEach(t => mailKnown.add(t.k));
       if (!fresh.length) return;
-      for (const t of fresh.slice(0, 3).reverse()) liveNotify({ kind: 'mail', title: `New email · ${mailWho(t.from) || 'Unknown'}`, sub: t.subject || '(no subject)', color: '#ef4444', go: 'mail', then: () => { if (mail.box !== 'inbox') { mail.box = 'inbox'; mail.list = null; loadMail(); } openThread(t.id); } });
       if (view === 'mail' && mail.list && !mail.open && !mail.off && !mail.sel.size && !mail.loading) loadMail();
       refreshMailInfo();
     } catch { /* sin aviso */ }

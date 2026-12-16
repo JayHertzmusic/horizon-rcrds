@@ -22,7 +22,6 @@ const now = () => Date.now();
 const token = () => { const u = crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const MAX_PDF = 20 * 1024 * 1024;
-const HASH = /^[a-f0-9]{64}$/;
 const MAX_SIGNERS = 8;
 const ORDER_LISTS = ['sent', 'draft', 'review', 'void', 'signed', 'templates'];
 
@@ -64,7 +63,7 @@ const signerOut = (r, full) => ({
 const forTeam = o => ({ ...o, doc_url: !!o.doc_url, signers: o.signers.map(x => ({ ...x, token: '' })) });
 const out = (c, signers, full) => ({
   id: c.id, title: c.title, artist: c.artist || '', email: c.email || '', status: c.status, notes: c.notes || '',
-  pdf: !!c.pdf, pdf_state: c.pdf ? '' : c.pdf_state || '', pdf_hash: c.pdf_hash || '', pdf_pages: c.pdf_pages || 0, pdf_size: c.pdf_size || 0, file: !!c.file, doc_url: c.doc_url || '',
+  pdf: !!c.pdf, pdf_state: c.pdf ? '' : c.pdf_state || '', pdf_hash: c.pdf_hash || '', pdf_pages: c.pdf_pages || 0, pdf_size: c.pdf_size || 0, doc_url: c.doc_url || '',
   kind: c.kind === 'template' ? 'template' : c.kind === 'draft' ? 'draft' : 'contract', template_id: c.template_id || '', vars: parse(c.vars) || {},
   created_at: c.created_at, updated_at: c.updated_at, sent_at: c.sent_at, signed_at: c.signed_at,
   signed_pdf: !!c.signed_pdf, signed_hash: c.signed_hash || '', release_cat: c.release_cat || '', release_name: c.release_name || '',
@@ -198,12 +197,10 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   const ownerOnly = (msg = 'Only owners can change who signs, the signature positions or the contract text.') => { if (!s.owner) throw new ContractError(403, msg); };
 
   if (p === '/api/contracts' && m === 'GET') {
-    const [{ results: rows }, { results: sg }, cal] = await Promise.all([DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all(), DB.prepare('SELECT * FROM contract_signers ORDER BY idx').all(),
-      DB.prepare('SELECT cat FROM calendar WHERE cat IS NOT NULL').all().catch(() => ({ results: [] }))]);
-    const cats = cal.results.map(r => r.cat);
+    const [{ results: rows }, { results: sg }] = await Promise.all([DB.prepare('SELECT * FROM contracts ORDER BY created_at DESC').all(), DB.prepare('SELECT * FROM contract_signers ORDER BY idx').all()]);
     const order = {};
     for (const r of (await DB.prepare("SELECT key, value FROM panel_settings WHERE key LIKE 'contracts_order_%'").all()).results) order[r.key.slice(16)] = parse(r.value)?.ids || [];
-    return { contracts: rows.map(c => out(c, sg.filter(r => r.contract_id === c.id), false)).map(o => s.owner ? o : forTeam(o)), cats, order, canEdit: can('edit') && !s.sync };
+    return { contracts: rows.map(c => out(c, sg.filter(r => r.contract_id === c.id), false)).map(o => s.owner ? o : forTeam(o)), order, canEdit: can('edit') && !s.sync };
   }
   // orden a mano de cada lista (solo owners). Se guarda por lista: al firmarse, un contrato pasa a otra y allí entra el primero
   if (p === '/api/contracts/order' && m === 'POST') {
@@ -268,8 +265,8 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
       const rows = draft ? [{ label: clean(cp.artist, 60) || 'Artist', email: clean(people[0]?.email, 160).toLowerCase(), box: null }]
         : (from.length ? from : [{ label: 'Artist', box: null }]).map((r, i) => ({ label: clean(people[i]?.label, 60) || r.label || `Artist ${i + 1}`, email: clean(people[i]?.email, 160).toLowerCase() || null, box: f.keepBoxes ? r.box : null }));
       await DB.batch([
-        DB.prepare('INSERT INTO contracts (id, title, artist, email, status, notes, created_by, created_at, updated_at, kind, template_id, vars, release_cat, release_name, doc_url, pdf, pdf_hash, pdf_pages, pdf_size, pdf_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-          .bind(id, title, clean(cp.artist ?? b.artist, 160), rows[0].email || '', 'draft', '', s.email, t, t, draft ? 'draft' : null, tpl.id, f.vars, draft ? null : clean(b.release_cat, 40) || null, draft ? null : clean(b.release_name, 160) || null, f.docUrl, null, null, f.pages, null, f.state),
+        DB.prepare('INSERT INTO contracts (id, title, artist, email, status, notes, created_by, created_at, updated_at, kind, template_id, vars, release_name, doc_url, pdf, pdf_hash, pdf_pages, pdf_size, pdf_state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, title, clean(cp.artist ?? b.artist, 160), rows[0].email || '', 'draft', '', s.email, t, t, draft ? 'draft' : null, tpl.id, f.vars, draft ? null : clean(b.release_name, 160) || null, f.docUrl, null, null, f.pages, null, f.state),
         ...rows.map((r, i) => DB.prepare('INSERT INTO contract_signers (id, contract_id, idx, label, email, box) VALUES (?, ?, ?, ?, ?, ?)').bind('s_' + crypto.randomUUID().slice(0, 10), id, i, r.label, r.email || null, r.box || null)),
       ]);
       ids.push(id);
@@ -300,12 +297,12 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
       const artist = r.originals.map(p => p.name).join(' & ').slice(0, 160), title = `Remix Authorization — ${artist} — ${r.remix_title}`.slice(0, 160), people = remixSigners(r);
       let docUrl;
       try { docUrl = await docFromTemplate(env, tpl.doc_url, remixValues(r), title, { flow: true, lead: signLead(r) }); } catch (e) { throw new ContractError(502, e.message); }
-      const id = was?.id || 'c_' + crypto.randomUUID().slice(0, 10), json = JSON.stringify(r), vars = JSON.stringify(remixVars(r)), cat = clean(b.release_cat, 40) || null;
+      const id = was?.id || 'c_' + crypto.randomUUID().slice(0, 10), json = JSON.stringify(r), vars = JSON.stringify(remixVars(r));
       await DB.batch([
-        ...(was ? [DB.prepare("UPDATE contracts SET title = ?, artist = ?, email = ?, vars = ?, release_cat = ?, release_name = ?, doc_url = ?, remix = ?, pdf = NULL, pdf_hash = NULL, pdf_pages = NULL, pdf_size = NULL, pdf_state = 'making', updated_at = ? WHERE id = ?")
-          .bind(title, artist, people[0].email, vars, cat, r.remix_title, docUrl, json, t, id), DB.prepare('DELETE FROM contract_signers WHERE contract_id = ?').bind(id)]
-        : [DB.prepare("INSERT INTO contracts (id, title, artist, email, status, notes, created_by, created_at, updated_at, template_id, vars, release_cat, release_name, doc_url, remix, pdf_state) VALUES (?, ?, ?, ?, 'draft', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'making')")
-          .bind(id, title, artist, people[0].email, s.email, t, t, tpl.id, vars, cat, r.remix_title, docUrl, json)]),
+        ...(was ? [DB.prepare("UPDATE contracts SET title = ?, artist = ?, email = ?, vars = ?, release_name = ?, doc_url = ?, remix = ?, pdf = NULL, pdf_hash = NULL, pdf_pages = NULL, pdf_size = NULL, pdf_state = 'making', updated_at = ? WHERE id = ?")
+          .bind(title, artist, people[0].email, vars, r.remix_title, docUrl, json, t, id), DB.prepare('DELETE FROM contract_signers WHERE contract_id = ?').bind(id)]
+        : [DB.prepare("INSERT INTO contracts (id, title, artist, email, status, notes, created_by, created_at, updated_at, template_id, vars, release_name, doc_url, remix, pdf_state) VALUES (?, ?, ?, ?, 'draft', '', ?, ?, ?, ?, ?, ?, ?, ?, 'making')")
+          .bind(id, title, artist, people[0].email, s.email, t, t, tpl.id, vars, r.remix_title, docUrl, json)]),
         ...people.map((p, i) => DB.prepare('INSERT INTO contract_signers (id, contract_id, idx, label, email) VALUES (?, ?, ?, ?, ?)').bind('s_' + crypto.randomUUID().slice(0, 10), id, i, p.label, p.email)),
       ]);
       // el PDF de antes y los permisos que ya no se usan
@@ -365,7 +362,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
       if (c.kind === 'template' && !s.owner && title !== c.title) throw new ContractError(403, 'Only owners can change the name of a template.');
       if (c.status === 'signed') {   // firmado: solo las notas internas y a qué release pertenece
         await DB.prepare('UPDATE contracts SET notes = ?, updated_at = ? WHERE id = ?').bind(clean(b.notes, 2000), now(), String(b.id)).run();
-        if ('release_cat' in b) await DB.prepare('UPDATE contracts SET release_cat = ?, release_name = ? WHERE id = ?').bind(clean(b.release_cat, 40) || null, clean(b.release_name, 160) || null, String(b.id)).run();
+        if ('release_name' in b) await DB.prepare('UPDATE contracts SET release_name = ? WHERE id = ?').bind(clean(b.release_name, 160) || null, String(b.id)).run();
         return { ok: true, id: b.id };
       }
       if (!s.owner && Array.isArray(b.signers) && b.signers.length) {
@@ -375,7 +372,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
       }
       await DB.prepare('UPDATE contracts SET title = ?, artist = ?, email = ?, notes = ?, updated_at = ? WHERE id = ?')
         .bind(title, clean(b.artist, 160), email, clean(b.notes, 2000), now(), String(b.id)).run();
-      if ('release_cat' in b || 'release_name' in b) await DB.prepare('UPDATE contracts SET release_cat = ?, release_name = ? WHERE id = ?').bind(clean(b.release_cat, 40) || null, clean(b.release_name, 160) || null, String(b.id)).run();
+      if ('release_name' in b) await DB.prepare('UPDATE contracts SET release_name = ? WHERE id = ?').bind(clean(b.release_name, 160) || null, String(b.id)).run();
       // datos de cada firmante (nombre del hueco y email)
       if (Array.isArray(b.signers)) for (const x of b.signers.slice(0, MAX_SIGNERS)) {
         const em = clean(x?.email, 160).toLowerCase();
@@ -387,25 +384,13 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
       return { ok: true, id: b.id };
     }
     const id = 'c_' + crypto.randomUUID().slice(0, 10);
-    const kind = b.kind === 'template' ? 'template' : null;
-    // contrato a partir de una plantilla: hereda sus firmantes (nombre del hueco y dónde firma)
-    const tpl = b.template ? await DB.prepare(`SELECT * FROM contracts WHERE id = ? AND kind = 'template'`).bind(String(b.template)).first() : null;
-    if (b.template && !tpl) throw new ContractError(404, 'That template no longer exists.');
-    const vars = {};
-    if (b.vars && typeof b.vars === 'object') for (const [k, v] of Object.entries(b.vars).slice(0, 60)) vars[clean(k, 60)] = clean(v, 500);
-    await DB.prepare('INSERT INTO contracts (id, title, artist, email, status, notes, created_by, created_at, updated_at, kind, template_id, vars, pdf_pages, release_cat, release_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(id, title, clean(b.artist, 160), email, 'draft', clean(b.notes, 2000), s.email, now(), now(), kind, tpl?.id || null, JSON.stringify(vars), tpl?.pdf_pages || null, clean(b.release_cat, 40) || null, clean(b.release_name, 160) || null).run();
-    const from = tpl ? await signersOf(env, tpl) : [];
-    if (from.length) {
-      await DB.batch(from.map((r, i) => DB.prepare('INSERT INTO contract_signers (id, contract_id, idx, label, email, box) VALUES (?, ?, ?, ?, ?, ?)')
-        .bind('s_' + crypto.randomUUID().slice(0, 10), id, i, r.label || null, i === 0 && email ? email : null, r.box || null)));
-    } else {
-      await DB.prepare('INSERT INTO contract_signers (id, contract_id, idx, label, email) VALUES (?, ?, 0, ?, ?)').bind('s_' + crypto.randomUUID().slice(0, 10), id, 'Artist', kind ? null : email || null).run();
-    }
-    await audit(kind ? `Created the template “${title}”` : `Created the contract “${title}”${tpl ? ` from the template “${tpl.title}”` : ''}`);
+    if (b.kind !== 'template') throw new ContractError(400, 'Create the contract from a template.');
+    await DB.prepare("INSERT INTO contracts (id, title, status, created_by, created_at, updated_at, kind, vars) VALUES (?, ?, 'draft', ?, ?, ?, 'template', '{}')").bind(id, title, s.email, now(), now()).run();
+    await DB.prepare('INSERT INTO contract_signers (id, contract_id, idx, label) VALUES (?, ?, 0, ?)').bind('s_' + crypto.randomUUID().slice(0, 10), id, 'Artist').run();
+    await audit(`Created the template “${title}”`);
     return { ok: true, id };
   }
-  const mm = p.match(/^\/api\/contracts\/([\w-]+)(?:\/(pdf|box|signers|send|void|unvoid|file|doc|from-doc|fit|signed|finish|drive|drive-save|permit|meta))?$/);
+  const mm = p.match(/^\/api\/contracts\/([\w-]+)(?:\/(pdf|box|send|void|unvoid|doc|from-doc|fit|signed|finish|drive|drive-save|permit|meta))?$/);
   if (!mm) throw new ContractError(404, 'Not found.');
   const c = await DB.prepare('SELECT * FROM contracts WHERE id = ?').bind(mm[1]).first();
   if (!c) throw new ContractError(404, 'That contract no longer exists.');
@@ -461,26 +446,8 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     // (lo que hicieron los artistas se queda en Activity como «Deleted contract»; la fecha del calendario deja de apuntar a él)
     await DB.batch([DB.prepare('DELETE FROM contract_signers WHERE contract_id = ?').bind(c.id), DB.prepare('DELETE FROM contracts WHERE id = ?').bind(c.id),
       DB.prepare('UPDATE calendar SET contract_id = NULL WHERE contract_id = ?').bind(c.id)]);
-    for (const k of [c.pdf, c.file, c.signed_pdf, ...(rx?.rights || []).map(x => x.file)]) if (k) await env.FILES.delete(k);
+    for (const k of [c.pdf, c.signed_pdf, ...(rx?.rights || []).map(x => x.file)]) if (k) await env.FILES.delete(k);
     await audit(`Deleted the contract “${c.title}”${signed ? ' (signed)' : ''}`);
-    return { ok: true };
-  }
-  if (mm[2] === 'pdf' && m === 'POST') {
-    // el PDF exacto exportado de Google Docs. La huella SHA-256 la calcula el navegador del owner al subirlo.
-    edit();
-    if (c.pdf) ownerOnly('Only owners can replace the PDF of a contract.');   // (el equipo solo al crearlo)
-    if (signed || anySigned) throw new ContractError(409, 'Someone already signed this contract: the PDF can’t be changed.');
-    const pages = Math.max(1, Math.min(500, Number(url.searchParams.get('pages')) || 1));
-    const buf = await pdfBody(req);
-    // la huella la calcula el servidor (antes se aceptaba la que mandaba el navegador sin comprobarla)
-    const hash = await sha256(buf), sent = String(url.searchParams.get('hash') || '');
-    if (sent && HASH.test(sent) && sent !== hash) throw new ContractError(400, 'The PDF changed while uploading. Try again.');
-    const key = `contracts/${c.id}-${hash.slice(0, 12)}.pdf`;
-    await env.FILES.put(key, buf, { metadata: { type: 'application/pdf', at: now() } });
-    if (c.pdf && c.pdf !== key) await env.FILES.delete(c.pdf);
-    await DB.prepare('UPDATE contracts SET pdf = ?, pdf_hash = ?, pdf_pages = ?, pdf_size = ?, updated_at = ? WHERE id = ?').bind(key, hash, pages, buf.byteLength, now(), c.id).run();
-    if (!(c.pdf_pages && c.pdf_pages === pages)) await DB.prepare('UPDATE contract_signers SET box = NULL WHERE contract_id = ?').bind(c.id).run();
-    await audit(`Uploaded the PDF of contract “${c.title}” (${pages} pages)`);
     return { ok: true };
   }
   if (mm[2] === 'doc' && m === 'POST') {
@@ -563,40 +530,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     await DB.prepare('UPDATE contract_signers SET box = ? WHERE id = ?').bind(JSON.stringify(b), r.id).run();
     return { ok: true, box: b };
   }
-  if (mm[2] === 'signers' && m === 'POST') {
-    edit(); ownerOnly();
-    if (signed) throw new ContractError(409, 'This contract is already signed.');
-    if (rx) throw new ContractError(409, 'In a remix authorization the signers come from its details: use “Edit details”.');
-    const body = parse(await req.text()) || {};
-    if (body.action === 'add') {
-      if (sg.length >= MAX_SIGNERS) throw new ContractError(400, `Maximum ${MAX_SIGNERS} signers.`);
-      const idx = sg.length ? Math.max(...sg.map(r => r.idx)) + 1 : 0;
-      await DB.prepare('INSERT INTO contract_signers (id, contract_id, idx, label) VALUES (?, ?, ?, ?)').bind('s_' + crypto.randomUUID().slice(0, 10), c.id, idx, clean(body.label, 60) || `Artist ${idx + 1}`).run();
-      if (sg.length === 1 && sg[0].label === 'Artist') await DB.prepare('UPDATE contract_signers SET label = ? WHERE id = ?').bind('Artist 1', sg[0].id).run();
-      await audit(`Added a signer to “${c.title}”`);
-      return { ok: true };
-    }
-    if (body.action === 'remove') {
-      const r = sg.find(x => x.id === String(body.signer || ''));
-      if (!r) throw new ContractError(404, 'That signer no longer exists.');
-      if (r.signed_at) throw new ContractError(409, 'That person has already signed: they can’t be removed.');
-      if (sg.length <= 1) throw new ContractError(400, 'A contract needs at least one signer.');
-      await DB.prepare('DELETE FROM contract_signers WHERE id = ?').bind(r.id).run();
-      await audit(`Removed the signer “${r.label || r.email || 'Artist'}” from “${c.title}”`);
-      // si los que quedan ya habían firmado todos, el contrato queda firmado (antes se quedaba esperando a nadie)
-      const rest = sg.filter(x => x.id !== r.id);
-      if (c.status === 'sent' && rest.every(x => x.signed_at)) {
-        const at = Math.max(...rest.map(x => x.signed_at));
-        await DB.prepare(`UPDATE contracts SET status = 'signed', signed_at = ?, doc_hash = ?, updated_at = ? WHERE id = ?`).bind(at, c.pdf_hash, now(), c.id).run();
-        const job = finalize(env, c.id, url.origin).catch(e => console.error('finalize', e));
-        if (ctx?.waitUntil) ctx.waitUntil(job); else await job;
-        return { ok: true, signed: true };
-      }
-      return { ok: true };
-    }
-    throw new ContractError(400, 'Invalid action.');
-  }
-  if (c.kind === 'template' && ['send', 'void', 'unvoid', 'file'].includes(mm[2]) && m === 'POST') throw new ContractError(400, 'A template isn’t sent: create a contract from it.');
+  if (c.kind === 'template' && ['send', 'void', 'unvoid'].includes(mm[2]) && m === 'POST') throw new ContractError(400, 'A template isn’t sent: create a contract from it.');
   if (mm[2] === 'send' && m === 'POST') {
     edit();
     if (signed) throw new ContractError(409, 'This contract is already signed.');
@@ -625,20 +559,6 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     await audit(`${mm[2] === 'void' ? 'Voided' : 'Reactivated'} the contract “${c.title}”`);
     return { ok: true };
   }
-  if (mm[2] === 'file' && m === 'POST') {
-    // archivo: PDF de un contrato que se firmó fuera de la web (antiguos). Lo marca como firmado: solo owners, y nunca
-    // en un contrato que alguien ya está firmando por la web
-    edit();
-    if (!s.owner) throw new ContractError(403, 'Only owners can upload a contract signed outside the web.');
-    needPermits();
-    if (anySigned && !signed) throw new ContractError(409, 'Someone is signing this contract online: it can’t be replaced by an uploaded PDF.');
-    const buf = await pdfBody(req);
-    const key = `contracts/${c.id}-firmado.pdf`;
-    await env.FILES.put(key, buf, { metadata: { type: 'application/pdf', at: now() } });
-    await DB.prepare(`UPDATE contracts SET file = ?, status = 'signed', signed_at = COALESCE(signed_at, ?), updated_at = ? WHERE id = ?`).bind(key, now(), now(), c.id).run();
-    await audit(`Uploaded the signed PDF of “${c.title}”`);
-    return { ok: true };
-  }
   if (mm[2] === 'signed' && m === 'POST') {
     // PDF firmado oficial: lo crea el panel (original + firmas + certificado) y se guarda una vez
     edit();
@@ -661,7 +581,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
   }
   if (mm[2] === 'finish' && m === 'POST') {
     edit();
-    if (!signed || c.file) throw new ContractError(400, 'This contract is not signed online by everyone yet.');
+    if (!signed) throw new ContractError(400, 'This contract is not signed online by everyone yet.');
     const r = await finalize(env, c.id, url.origin);
     const after = await DB.prepare('SELECT finish_error FROM contracts WHERE id = ?').bind(c.id).first();
     return { ok: r.ok, error: after?.finish_error || '' };
@@ -674,17 +594,19 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     if (!root) throw new ContractError(400, 'Paste the Drive folder link first (Contracts → Signed).');
     const b = parse(await req.text()) || {};
     if (c.drive_url && !b.again) return { ok: true, drive_url: c.drive_url, already: true };   // ya está en Drive: no se guarda otra vez
-    const key = c.signed_pdf || c.file;
+    const key = c.signed_pdf;
     if (!key) throw new ContractError(409, 'The signed PDF is not ready yet. Open the contract once and try again.');
-    // año de salida: el del calendario (fecha de este contrato, de su número de release o de su artista y track)
+    // año y número de release: los del calendario (fecha de este contrato, de su artista y track o, en los antiguos, de su número)
     const cal = (await DB.prepare('SELECT date, cat, artist, title, contract_id FROM calendar').all().catch(() => ({ results: [] }))).results;
     const num = v => { const x = String(v || '').match(/(\d+)\s*$/); return x ? Number(x[1]) : null; };
     const nrm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '');   // (cualquier idioma)
-    const mine = cal.find(x => x.contract_id === c.id) || (num(c.release_cat) !== null ? cal.find(x => num(x.cat) === num(c.release_cat)) : null)
-      || (nrm(c.release_name) ? cal.find(x => nrm(x.title) === nrm(c.release_name) && nrm(String(x.artist || '').split(/\s*(?:,|&|\band\b)\s*/i)[0]) === nrm(String(c.artist || '').split(/\s*(?:,|&|\band\b)\s*/i)[0])) : null);
+    const mine = cal.find(x => x.contract_id === c.id)
+      || (nrm(c.release_name) ? cal.find(x => nrm(x.title) === nrm(c.release_name) && nrm(String(x.artist || '').split(/\s*(?:,|&|\band\b)\s*/i)[0]) === nrm(String(c.artist || '').split(/\s*(?:,|&|\band\b)\s*/i)[0])) : null)
+      || (num(c.release_cat) !== null ? cal.find(x => num(x.cat) === num(c.release_cat)) : null);
+    const cat = mine?.cat || c.release_cat || '';
     // guardado automático: solo cuando el release ya tiene su fecha en el calendario (si no, se espera)
     if (b.auto && !mine) return { ok: false, waiting: true };
-    const lockKey = num(c.release_cat) !== null ? `rel:${num(c.release_cat)}` : `c:${c.id}`, t0 = now();
+    const lockKey = num(cat) !== null ? `rel:${num(cat)}` : nrm(c.release_name) ? `rel:${nrm(c.artist)}${nrm(c.release_name)}` : `c:${c.id}`, t0 = now();
     const lock = await DB.prepare('INSERT INTO drive_locks (key, at) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at WHERE drive_locks.at < ?').bind(lockKey, t0, t0 - 120e3).run();
     if (!lock.meta.changes) throw new ContractError(409, 'Already saving it in Drive. Try again in a moment.');
     try {
@@ -695,7 +617,7 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
       if (!buf) throw new ContractError(404, 'PDF not found.');
       const known = cal.filter(x => num(x.cat) !== null).map(x => ({ n: num(x.cat), year: Number(x.date.slice(0, 4)) }));
       let r;
-      try { r = await saveToDrive(env, root, c, new Uint8Array(buf), { year: mine ? Number(mine.date.slice(0, 4)) : null, known }); } catch (e) { throw new ContractError(502, e.message); }
+      try { r = await saveToDrive(env, root, { ...c, release_cat: cat }, new Uint8Array(buf), { year: mine ? Number(mine.date.slice(0, 4)) : null, known }); } catch (e) { throw new ContractError(502, e.message); }
       await DB.prepare('UPDATE contracts SET drive_id = ?, drive_url = ? WHERE id = ?').bind(r.id, `https://drive.google.com/file/d/${r.id}/view`, c.id).run();
       await audit(`Saved the signed “${c.title}” in Google Drive (${r.path})`);
       return { ok: true, drive_url: `https://drive.google.com/file/d/${r.id}/view` };
@@ -709,12 +631,6 @@ export async function contractsApi(req, env, s, url, can, audit, ctx) {
     await DB.prepare('UPDATE contracts SET drive_id = ?, drive_url = ? WHERE id = ?').bind(fid, `https://drive.google.com/file/d/${fid}/view`, c.id).run();
     await audit(`Saved the signed “${c.title}” in Google Drive${b.path ? ` (${clean(b.path, 200)})` : ''}`);
     return { ok: true };
-  }
-  if (mm[2] === 'file' && m === 'GET') {
-    if (!c.file) throw new ContractError(404, 'This contract has no uploaded signed PDF.');
-    const f = await env.FILES.get(c.file, { type: 'arrayBuffer' });
-    if (!f) throw new ContractError(404, 'PDF not found.');
-    return pdfResponse(f, `${c.id}-firmado.pdf`);
   }
   throw new ContractError(404, 'Not found.');
 }

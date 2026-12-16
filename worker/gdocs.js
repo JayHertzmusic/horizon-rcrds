@@ -245,15 +245,24 @@ export async function subfolders(tok, parent) {
   return (await gDrive(tok, `files?q=${q}&fields=files(id,name)&pageSize=1000&includeItemsFromAllDrives=true`)).files || [];
 }
 const moveFolder = (tok, id, from, to) => gDrive(tok, `files/${id}?addParents=${to}&removeParents=${from}&fields=id`, { method: 'PATCH', json: {} });
+// «[SIN Nº] Artista - Track» → artista y track, sin signos ni mayúsculas
+const NO_NUM = /^\[sin n/i, sameName = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ''), relName = name => sameName(String(name).replace(/^\[[^\]]*\]\s*/, ''));
 const relNum = name => catNum((String(name).match(/^\[?[^\s\]-]*\d+/) || [''])[0]);
 /* Calendario → Drive: cada carpeta de release («[HRZ#105] …») va en el año de su fecha en el calendario.
-   Si cambia de año (p. ej. de 2028 a 2027), se mueve; si el año no tiene carpeta, se crea. Nunca se borra nada. */
+   Si cambia de año (p. ej. de 2028 a 2027), se mueve; si el año no tiene carpeta, se crea. Nunca se borra nada.
+   Las que esperan su número («[SIN Nº] …») lo reciben cuando el calendario ya lo tiene. */
 export async function placeReleaseFolders(env, root, list) {
   const want = new Map(list.filter(x => relNum(x.cat) !== null).map(x => [relNum(x.cat), String(x.year)]));
   if (!want.size) return [];
   const tok = await horizonToken(env), moved = [];
   const years = (await subfolders(tok, root)).filter(y => /^\d{4}$/.test(y.name.trim()));
   for (const y of years) for (const f of await subfolders(tok, y.id)) {
+    const now = NO_NUM.test(f.name) && list.find(x => relNum(x.cat) !== null && x.name && sameName(x.name) === relName(f.name));
+    if (now) {
+      const name = f.name.replace(/^\[[^\]]*\]/, `[${now.cat}]`);
+      await gDrive(tok, `files/${f.id}?fields=id`, { method: 'PATCH', json: { name } });
+      moved.push(`${f.name} → ${name}`); f.name = name;
+    }
     const target = want.get(relNum(f.name));
     if (!target || target === y.name.trim()) continue;
     let ty = years.find(x => x.name.trim() === target);
@@ -265,7 +274,8 @@ export async function placeReleaseFolders(env, root, list) {
 }
 const mkFolder = (tok, parent, name) => gDrive(tok, 'files?fields=id,name', { method: 'POST', json: { name, mimeType: FOLDER, parents: [parent] } });
 const catNum = v => { const m = String(v || '').match(/(\d+)\s*$/) || String(v || '').match(/(\d+)/); return m ? Number(m[1]) : null; };
-// carpeta de cada release: «[HRZ#105] Artista 1 & Artista 2 - Track», dentro del año en que sale.
+// carpeta de cada release: «[HRZ#105] Artista 1 & Artista 2 - Track», dentro del año en que sale. Mientras el release no
+// tenga número en el calendario, «[SIN Nº] Artista - Track»: placeReleaseFolders le pone el número en cuanto lo tenga.
 // Si ya existe una carpeta con ese número (en cualquier año), se usa esa.
 // cal: { year } si el calendario tiene la fecha de este release; known: [{ n, year }] releases del calendario con su año.
 // Si no está en el calendario, va al año del release anterior más cercano por número (calendario o carpetas del Drive):
@@ -274,11 +284,13 @@ export async function saveToDrive(env, root, c, bytes, cal = {}) {
   const tok = await horizonToken(env);
   const years = (await subfolders(tok, root)).filter(y => /^\d{4}$/.test(y.name.trim())).sort((a, b) => b.name.localeCompare(a.name));
   const n = catNum(c.release_cat), known = [...(cal.known || [])];
+  const artists = String(c.artist || '').split(/\s*(?:,|&|\band\b)\s*/i).map(x => x.trim()).filter(Boolean).join(' & '), who = [artists, c.release_name].filter(Boolean).join(' - ');
   let dest = null, path = '';
-  if (n !== null) for (const y of years) {
+  if (n !== null || who) for (const y of years) {
     const rels = await subfolders(tok, y.id);
     for (const x of rels) { const k = catNum((x.name.match(/^\[?[^\s\]-]*\d+/) || [''])[0]); if (k !== null) known.push({ n: k, year: Number(y.name) }); }
-    const f = rels.find(x => catNum((x.name.match(/^\[?[^\s\]-]*\d+/) || [''])[0]) === n);
+    // la de su número; si no, la de su artista y track (con número, solo vale una que aún no lo tenga)
+    const f = (n !== null && rels.find(x => relNum(x.name) === n)) || (who && rels.find(x => relName(x.name) === sameName(who) && (n === null || NO_NUM.test(x.name))));
     if (!f) continue;
     if (cal.year && String(cal.year) !== y.name.trim()) {
       // la carpeta está en otro año que el del calendario: se mueve a su año (no se crea otra)
@@ -293,11 +305,8 @@ export async function saveToDrive(env, root, c, bytes, cal = {}) {
     const year = String(cal.year || prev?.year || new Date(c.signed_at || Date.now()).getFullYear());
     const y = years.find(f => f.name.trim() === year) || await mkFolder(tok, root, year);
     dest = y; path = year;
-    if (c.release_cat) {
-      const artists = String(c.artist || '').split(/\s*(?:,|&|\band\b)\s*/i).map(x => x.trim()).filter(Boolean).join(' & ');
-      const who = [artists, c.release_name].filter(Boolean).join(' - ');
-      const name = `[${c.release_cat}]${who ? ' ' + who : ''}`.split('/').join('-');
-      dest = (await subfolders(tok, y.id)).find(x => catNum((x.name.match(/^\[?[^\s\]-]*\d+/) || [''])[0]) === n) || await mkFolder(tok, y.id, name);
+    if (c.release_cat || who) {   // (arriba ya se ha visto que no existe en ningún año)
+      dest = await mkFolder(tok, y.id, `[${c.release_cat || 'SIN Nº'}]${who ? ' ' + who : ''}`.split('/').join('-'));
       path += ' / ' + dest.name;
     }
   }

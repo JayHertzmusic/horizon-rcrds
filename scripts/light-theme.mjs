@@ -101,6 +101,9 @@ html.light .pub-sw.on .pub-knob { background: #22c55e; }
 html.light .pub-sw.on .pub-knob::after { background: #fff; }
 html.light .pub-sw.on { color: #15803d; }
 html.light .tag.ok { color: #15803d; }
+html.light .cx-st.ok, html.light .cx-who i.ok { color: #15803d; }
+html.light .cx-st.wait, html.light .cx-saved.is-on, html.light .cx-sec > h2 .cx-hint { color: #a16207; }
+html.light .cx-lk, html.light .cx-who i:not(.ok) { color: #2f62c4; }
 /* quien tiene el color blanco: en claro se ve en gris oscuro */
 html.light [style*="--c:#ffffff"], html.light [style*="--c:#fff;"], html.light [style*="--c:#FFFFFF"] { --c: #27272a !important; }
 `;

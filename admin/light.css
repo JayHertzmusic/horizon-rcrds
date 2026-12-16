@@ -41,10 +41,6 @@ html.light .pdf-viewer { background: #d4d4d4; }
 html.light .av { color: #f5f5f5; }
 html.light .who-name { color: #000000 !important; }
 html.light .name-in { color: #000000 !important; }
-html.light .signers { background: #f4f4f4; }
-html.light .signers-head b { color: #000000; }
-html.light .sg-n { background: #dddddd; color: #000000; }
-html.light .sg-txt b { color: #000000; }
 html.light .pdf-flag { color: #ffffff; }
 html.light .pdf-box:not(.is-active):not(.is-signed) { border: 1px dashed #6e6e6e !important; background: rgba(115, 115, 115, 0.1) !important; }
 html.light .pdf-box:not(.is-active):not(.is-signed) .pdf-flag { background: #323232; }
@@ -52,7 +48,6 @@ html.light .docbox { background: #f4f4f4; }
 html.light .docbox-head b { color: #000000; }
 html.light .ct-tabs button { color: var(--muted, #656565); }
 html.light .ct-tabs button.on { color: #000000; border-bottom-color: #000000; }
-html.light .ct-other summary { color: var(--muted, #656565); }
 html.light .mp-body { background: #e5e5e5; }
 html.light .sheet-head h2 { color: #000000; }
 html.light .perm-row > span:first-child { color: #000000; }
@@ -85,18 +80,32 @@ html.light .resp-who b { color: #000000; }
 html.light .resp:not(.is-open):hover { background: rgba(0, 0, 0, 0.03); }
 html.light .doc-ov-bar b { color: #000000; }
 html.light .doc-ov iframe { background: #000000; }
-html.light .ct-steps li button:hover { background: rgba(0, 0, 0, 0.05); color: #000000; }
-html.light .ct-steps li.done span { background: #000000; color: #ffffff; border-color: #000000; }
-html.light .ct-steps li.on { color: #000000; border-color: rgba(0, 0, 0, 0.5); }
-html.light .ct-steps li.on span { border-color: #000000; color: #000000; }
 html.light .ct-log { background: #f4f4f4; }
 html.light .ct-menu { background: #f2f2f2; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18); }
 html.light .ct-mi { color: #000000; }
 html.light .ct-mi:hover { background: #e7e7e7; }
+html.light .cx-left { background: #f5f5f5; }
+html.light .cx-sec > h2 { color: #000000; }
+html.light .cx-stat b { color: #000000; }
+html.light .cx-stat li::before { background: #d6d6d6; }
+html.light .cx-stat li.on { color: #171717; }
+html.light .cx-art { background: #f0f0f0; }
+html.light .cx-who b { color: #000000; }
+html.light .cx-lk:hover { color: #000000; }
+html.light .cx-dl dd { color: #000000; }
+html.light .cx-st::before { background: #aaaaaa; }
+html.light .cx-f input { color: #000000; }
+html.light .cx-f b { color: #000000; }
+html.light .cx-rx .ct-data { background: #f0f0f0; }
+html.light .cx-rx .docbox { background: #f0f0f0; }
+html.light .cx .cx-foot { background: #f2f2f2; }
+html.light .cx-prev { background: #e8e8e8; }
+html.light .cx-bar { background: #f5f5f5; color: #000000; }
+html.light .cx-jump button.on { background: #000000; color: #ffffff; }
+html.light .cx-prev .pdf-viewer { background: #e8e8e8; }
+@media (min-width: 1101px) { html.light .cx-scr { scrollbar-color: #cccccc transparent; } }
 html.light .ct-group dt { color: var(--muted, #656565); }
 html.light .ct-group dd { color: #000000; }
-html.light .sg-f > span { color: var(--muted, #656565); }
-html.light .signers.is-placing .signers-head .muted { color: #000000; }
 html.light .cal-pick { background: #ededed; }
 html.light .ct-log .link { color: #000000; }
 html.light .cal-day { background: #f2f2f2; }
@@ -404,5 +413,8 @@ html.light .pub-sw.on .pub-knob { background: #22c55e; }
 html.light .pub-sw.on .pub-knob::after { background: #fff; }
 html.light .pub-sw.on { color: #15803d; }
 html.light .tag.ok { color: #15803d; }
+html.light .cx-st.ok, html.light .cx-who i.ok { color: #15803d; }
+html.light .cx-st.wait, html.light .cx-saved.is-on, html.light .cx-sec > h2 .cx-hint { color: #a16207; }
+html.light .cx-lk, html.light .cx-who i:not(.ok) { color: #2f62c4; }
 /* quien tiene el color blanco: en claro se ve en gris oscuro */
 html.light [style*="--c:#ffffff"], html.light [style*="--c:#fff;"], html.light [style*="--c:#FFFFFF"] { --c: #27272a !important; }

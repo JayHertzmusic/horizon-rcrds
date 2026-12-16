@@ -963,7 +963,7 @@ async function api(req, env, p, ctx) {
   }
   if (p.startsWith('/api/tracks/')) return json(await tracksApi(req, env, s, url, act => can(s, 'releases', act), ctx));   // estadísticas de cada release
   if (p === '/api/calendar/mails') return json(await releaseMailsApi(req, env, s, act => can(s, 'calendar', act), action => audit(env, s, action)));
-  if (p === '/api/calendar' || p.startsWith('/api/calendar/')) return json(await calendarApi(req, env, s, url, act => can(s, 'calendar', act), action => audit(env, s, action)));
+  if (p === '/api/calendar' || p.startsWith('/api/calendar/')) return json(await calendarApi(req, env, s, url, act => can(s, 'calendar', act), action => audit(env, s, action), ctx));
   if (p === '/api/forms' || p.startsWith('/api/forms/')) {
     const r = await formsApi(req, env, s, url, action => audit(env, s, action));
     return r instanceof Response ? r : json(r);

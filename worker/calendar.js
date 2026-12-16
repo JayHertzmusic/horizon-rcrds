@@ -55,7 +55,7 @@ async function seed(DB) {
   ]);
 }
 
-export async function calendarApi(req, env, s, url, can, audit) {
+export async function calendarApi(req, env, s, url, can, audit, ctx) {
   const DB = env.DB, m = req.method, p = url.pathname;
   if (!can('view')) throw new CalendarError(403, 'You have no Calendar access.');
   const edit = () => { if (!can('edit') || s.sync) throw new CalendarError(403, 'You can only view the calendar.'); };
@@ -85,16 +85,18 @@ export async function calendarApi(req, env, s, url, can, audit) {
     const kind = mixOnly ? 'mixtape' : KINDS.includes(b.kind) ? b.kind : 'release';
     if (mixOnly && b.id && (await DB.prepare('SELECT kind FROM calendar WHERE id = ?').bind(String(b.id)).first())?.kind !== 'mixtape') throw new CalendarError(403, 'You can only change mixtape dates.');
     const row = [date, kind, clean(b.artist, 160), title, clean(b.cat, 40) || null, clean(b.note, 500) || null, b.programmed ? 1 : 0, clean(b.contract_id, 40) || null];
-    const t = Date.now();
+    const t = Date.now(), folders = () => { if (kind === 'release' && row[4]) ctx?.waitUntil(placeFolders(env, 'Calendar')); };   // (por detrás: no se espera a Google)
     if (b.id) {
       const r = await DB.prepare('UPDATE calendar SET date = ?, kind = ?, artist = ?, title = ?, cat = ?, note = ?, programmed = ?, contract_id = COALESCE(?, contract_id), updated_at = ? WHERE id = ?').bind(...row, t, String(b.id)).run();
       if (!r.meta.changes) throw new CalendarError(404, 'That date no longer exists.');
       await audit(`Changed the calendar: ${date} · ${row[2] ? row[2] + ' - ' : ''}${title}`);
+      folders();
       return { ok: true, id: b.id };
     }
     const id = 'cal_' + crypto.randomUUID().slice(0, 10);
     await DB.prepare('INSERT INTO calendar (date, kind, artist, title, cat, note, programmed, contract_id, id, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(...row, id, s.email, t, t).run();
     await audit(`Added to the calendar: ${date} · ${row[2] ? row[2] + ' - ' : ''}${title}`);
+    folders();
     return { ok: true, id };
   }
   const mm = p.match(/^\/api\/calendar\/([\w-]+)$/);
@@ -222,15 +224,20 @@ export async function discordCalendarHook(req, env) {
   ops.push(DB.prepare("INSERT OR REPLACE INTO panel_settings (key, value) VALUES ('calendar_discord_hash', ?)").bind(hash));
   await DB.batch(ops);
   await fillCats(env).catch(e => console.error('calendar cats', e));
+  return { ok: true, changed: ops.length - 1, moved: await placeFolders(env, 'Discord calendar') };
+}
+// las carpetas del Drive de contratos, según el calendario: cada una en su año y con su número
+async function placeFolders(env, who) {
+  const DB = env.DB;
   // si una fecha cambia de año, su carpeta del Drive de contratos se mueve a ese año
   let moved = [];
   try {
     const root = (await DB.prepare("SELECT value FROM panel_settings WHERE key = 'contracts_drive'").first())?.value;
-    const rel = (await DB.prepare("SELECT date, cat FROM calendar WHERE kind = 'release' AND cat IS NOT NULL AND cat <> ''").all()).results;
-    if (root) moved = await placeReleaseFolders(env, root, rel.map(r => ({ cat: r.cat, year: r.date.slice(0, 4) })));
-    if (moved.length) await DB.prepare('INSERT INTO panel_audit (at, email, name, action, detail) VALUES (?, ?, ?, ?, ?)').bind(Date.now(), '', 'Discord calendar', `Moved in Drive: ${moved.join(' · ')}`.slice(0, 500), '').run();
+    const rel = (await DB.prepare("SELECT date, cat, artist, title FROM calendar WHERE kind = 'release' AND cat IS NOT NULL AND cat <> ''").all()).results;
+    if (root) moved = await placeReleaseFolders(env, root, rel.map(r => ({ cat: r.cat, year: r.date.slice(0, 4), name: `${r.artist || ''} ${r.title}` })));
+    if (moved.length) await DB.prepare('INSERT INTO panel_audit (at, email, name, action, detail) VALUES (?, ?, ?, ?, ?)').bind(Date.now(), '', who, `Moved in Drive: ${moved.join(' · ')}`.slice(0, 500), '').run();
   } catch (e) { console.error('calendar drive', e); }
-  return { ok: true, changed: ops.length - 1, moved };
+  return moved;
 }
 // número de release de las fechas nuevas: el de su carpeta en el Drive de contratos («[HRZ#105] Nune - U»)
 async function fillCats(env) {

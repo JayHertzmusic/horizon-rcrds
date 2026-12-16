@@ -84,6 +84,8 @@ html.light .ct-log { background: #f4f4f4; }
 html.light .ct-menu { background: #f2f2f2; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18); }
 html.light .ct-mi { color: #000000; }
 html.light .ct-mi:hover { background: #e7e7e7; }
+html.light .cx-back { color: #2b2b2b; }
+html.light .cx-back:hover { color: #000000; border-color: #888888; }
 html.light .cx-left { background: #f5f5f5; }
 html.light .cx-sec > h2 { color: #000000; }
 html.light .cx-stat b { color: #000000; }

@@ -3936,16 +3936,17 @@
   const ctCanSend = (c, ed) => ed && c.status !== 'signed' && c.status !== 'void' && c.pdf && (isDraft(c) || c.signers.every(x => x.box)) && !rxNeeds(c).length && c.signers.some(x => !x.emailed_at && !x.signed);
   const ctDl = l => `<dl class="cx-dl">${l.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v) || '—'}</dd>`).join('')}</dl>`;
   function ctCard(c) {
-    const ed = ctCanEdit(), signed = c.status === 'signed', st = CT_STATUS[c.status] || [c.status, ''], g = ctGroups(c), dirty = !!ctOpen.dirty;
+    const ed = ctCanEdit(), signed = c.status === 'signed', g = ctGroups(c), dirty = !!ctOpen.dirty;
     const txt = ed && !c.signers.some(x => x.signed);   // con una firma ya puesta, el texto no se puede cambiar
     const f = (name, label, v, max, on = ed) => on ? `<label class="cx-f"><span>${label}</span><input name="${name}" value="${esc(v)}" maxlength="${max}" autocomplete="off"></label>` : `<div class="cx-f"><span>${label}</span><b>${esc(v) || '—'}</b></div>`;
     return `
       <form id="ct-ed" class="editor cx" novalidate>
-        <button type="button" class="back" data-ct="back">← Contracts</button>
-        <div class="head"><h1>${esc(ctShow(c))}</h1><div class="cx-top"><span class="tag big ${st[1]}">${st[0]}</span>${ctMoreMenu(c, ed, signed, false)}</div></div>
         <div class="cx-two">
           <section class="cx-left">
-            ${ctStatus(c, ed)}
+            <header class="cx-hd">
+              <div class="head"><button type="button" class="cx-back" data-ct="back" aria-label="Back to Contracts" title="Contracts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><h1>${esc(ctShow(c))}</h1>${ctMoreMenu(c, ed, signed, false)}</div>
+              ${ctStatus(c, ed)}
+            </header>
             <div class="cx-scr">
               ${ctArtists(c, ed && !signed)}
               ${c.remix ? `<div class="cx-sec cx-rx">${rxBlock(c, ed)}</div>` : ''}

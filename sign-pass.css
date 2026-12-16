@@ -10,21 +10,28 @@ body.has-pass{background:#050505}body.has-pass .top{display:none}body.has-pass m
 .hang{flex:none;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;width:var(--pw);height:calc(var(--top) + var(--ph));perspective:1300px;position:relative;z-index:2}
 .swing{position:absolute;inset:0;transform-origin:50% -120px;transform-style:preserve-3d;will-change:transform}
 
-/* cordón: cinta → pinza → anilla → tira con broche que entra por la ranura */
-.band,.crimp,.ring{position:absolute;left:50%;transform:translateX(-50%)}
-.band{width:calc(var(--u)*11);height:700px;top:calc(var(--top) - var(--u)*19 - 700px);background:linear-gradient(90deg,#0006,transparent 14%,transparent 86%,#0006),#24211b}
-.band span{position:absolute;inset:0;background:#e9c566;-webkit-mask:url(/assets/logo.png) 50% 100%/calc(var(--u)*11) calc(var(--u)*11) repeat-y;mask:url(/assets/logo.png) 50% 100%/calc(var(--u)*11) calc(var(--u)*11) repeat-y}
-.ring{width:calc(var(--u)*14);height:calc(var(--u)*10.5);top:calc(var(--top) - var(--u)*15.5);border-radius:calc(var(--u)*2.2) calc(var(--u)*2.2) calc(var(--u)*5) calc(var(--u)*5);background:var(--metal)}
-.ring:after{content:'';position:absolute;inset:calc(var(--u)*1.7);border-radius:calc(var(--u)*1) calc(var(--u)*1) calc(var(--u)*3.5) calc(var(--u)*3.5);background:#050505}
-.crimp{width:calc(var(--u)*13.5);height:calc(var(--u)*7);top:calc(var(--top) - var(--u)*20);border-radius:calc(var(--u)*.9);background:linear-gradient(#fff6,transparent 22%,transparent 78%,#0005),var(--metal)}
-.loop{position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*8);height:calc(var(--u)*15.6);margin-left:calc(var(--u)*-4);transform:translateZ(4px);backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:calc(var(--u)*1.6) calc(var(--u)*1.6) 0 0;background:linear-gradient(transparent 80%,#000c),linear-gradient(90deg,#0006,transparent 18%,transparent 82%,#0006),linear-gradient(#0004,transparent 14%),#2b2720}
-.loop.bk2{transform:rotateY(180deg) translateZ(4px)}
+/* cordón: cinta (la dibuja sign-pass.js, se retuerce con el giro) → pinza y anilla, que giran con el pase → tira con broche que entra por la ranura */
+.band{position:absolute;left:50%;width:calc(var(--u)*11);margin-left:calc(var(--u)*-5.5);height:700px;top:calc(var(--top) - var(--u)*18.5 - 700px);transform:translateZ(calc(var(--u)*-7))}
+.hook{position:absolute;left:50%;top:var(--top);width:0;height:0;transform-style:preserve-3d;will-change:transform}
+.hook>*{position:absolute}
+.ring{left:calc(var(--u)*-7);top:calc(var(--u)*-15.5);width:calc(var(--u)*14);height:calc(var(--u)*10.5);transform:translateZ(calc(var(--u)*var(--z)))}
+.ring.side{left:calc(var(--u)*-.45);top:calc(var(--u)*-14.5);width:calc(var(--u)*.9);height:calc(var(--u)*5);border-radius:0;background:linear-gradient(90deg,#8a5d17,#f1d384 45%,#8a5d17);transform:translateX(calc(var(--u)*var(--x))) rotateY(90deg)}
+.ring.side.bend{top:calc(var(--u)*-9.7);height:calc(var(--u)*4.7);transform:translateX(calc(var(--u)*var(--x))) rotateZ(var(--t)) rotateY(90deg)}
+.crimp{left:calc(var(--u)*-7.3);top:calc(var(--u)*-20);width:calc(var(--u)*14.6);height:calc(var(--u)*7);border-radius:calc(var(--u)*.7);background:linear-gradient(#fff6,transparent 22%,transparent 78%,#0005),var(--metal);transform:rotateY(var(--r)) translateZ(calc(var(--u)*1.6))}
+.crimp.side{left:calc(var(--u)*-1.7);width:calc(var(--u)*3.4);border-radius:calc(var(--u)*.4);background:linear-gradient(#fff5,transparent 22%,transparent 78%,#0006),linear-gradient(90deg,#7d5413,#d9ad4e 50%,#7d5413);transform:rotateY(var(--r)) translateZ(calc(var(--u)*7.2))}
+.crimp.under{top:calc(var(--u)*-14.7);height:calc(var(--u)*3.4);margin-top:0;background:#5f3f0d;transform:rotateX(-90deg)}
+.loop{--d:max(4px,calc(var(--u)*1.1));position:absolute;left:50%;top:calc(var(--u)*-8);width:calc(var(--u)*8);height:calc(var(--u)*15.6);margin-left:calc(var(--u)*-4);transform:translateZ(var(--d));backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:calc(var(--u)*.7) calc(var(--u)*.7) 0 0;background:linear-gradient(transparent 80%,#000c),linear-gradient(90deg,#0006,transparent 18%,transparent 82%,#0006),linear-gradient(#0004,transparent 14%),#2b2720}
+.loop.bk2{transform:rotateY(180deg) translateZ(var(--d))}
+/* los cantos de la tira, por encima del borde del pase */
+.loop.side{width:calc(var(--d)*2);margin-left:calc(var(--d)*-1);height:calc(var(--u)*8);border-radius:calc(var(--u)*.7) calc(var(--u)*.7) 0 0;background:linear-gradient(#0006,transparent 30%),#1c1914;transform:rotateY(var(--r)) translateZ(calc(var(--u)*3.9))}
 .loop i{position:absolute;left:50%;top:calc(var(--u)*2.2);width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);margin-left:calc(var(--u)*-2.2);border-radius:50%;background:radial-gradient(circle at 36% 30%,#fffbe3,#e3b95a 45%,#7d5413)}
 
 /* pase */
 .pass{position:absolute;left:0;top:var(--top);width:var(--pw);height:var(--ph);padding:0;border:0;background:none;font:inherit;text-align:inherit;cursor:grab;touch-action:none;transform-style:preserve-3d;transform-origin:50% 0;-webkit-tap-highlight-color:transparent;will-change:transform}
 .pass:active{cursor:grabbing}.pass:focus-visible{outline:2px solid #fff;outline-offset:6px;border-radius:18px}
 .edge,.face{position:absolute;inset:0;border-radius:calc(var(--pw)*.055)}.edge{background:#7a5213}
+/* los cantos: de lado se ve el grosor, no desaparece */
+.cant{position:absolute;left:-2.5px;top:calc(var(--pw)*.055);bottom:calc(var(--pw)*.055);width:5px;background:linear-gradient(#7a5213,#a87424 45%,#7a5213);transform:translateX(calc(.6px + (var(--pw) - 1.2px)*var(--x))) rotateY(90deg)}
 .face{backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;color:var(--ink);user-select:none;-webkit-user-select:none;background:#cc9a3a}
 .face.fr{transform:translateZ(2.5px)}.face.bk{transform:rotateY(180deg) translateZ(2.5px)}
 /* lámina de oro: solo se mueve (no se repinta), así va fina también en equipos justos */

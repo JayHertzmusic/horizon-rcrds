@@ -47,7 +47,7 @@ export async function previewsApi(req, env, s, url) {
   const rel = m => ({ from: RELEASE_FROM, ...m });
   out['release-form'] = { from: 'demos@horizonrcrds.com', ...renderReleaseFormMail(artist, track, 'https://horizonrcrds.com/r/example', mates) };
   out.invite = await grab(e => inviteMail(e, c, sg, link));
-  out.draft = await grab(e => inviteMail(e, { ...c, kind: 'draft' }, sg, link));
+  out.draft = await grab(e => inviteMail(e, { ...c, kind: 'draft', release_name: '', vars: '{}' }, sg, link));
   out.done = await grab(e => doneMail(e, c, sg, link));
   const it = { artist: both, title: track };
   out.content = rel(renderMail('content', it, '', 14));

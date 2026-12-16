@@ -39,7 +39,7 @@
     { id: 'ct-placed', many: 1, t: 'Signature in place', d: 'After signing, before sending the contract.', page: 'sign', url: SIGN, run: w => adopt(w) },
     { id: 'ct-wait', many: 1, t: 'Signed, others missing', d: 'This artist has signed and someone else has not yet.', page: 'sign', url: SIGN, signed: () => [team(2), [0]] },
     { id: 'ct-pass', many: 1, t: 'Contract signed', d: 'Everyone has signed: the golden pass, with the signatures of all on the back. Click it to turn it.', page: 'sign', url: SIGN, signed: () => { const a = team(1); return [a, a.map((_, i) => i)]; }, run: async w => { const p = await until(() => w.document.querySelector('.pass')); if (data.n > 1) { await wait(2600); p.click(); } } },
-    { id: 'ct-draft', t: 'Draft to review', d: 'A draft: the artist can only read it.', page: 'sign', url: SIGN, draft: 1 },
+    { id: 'ct-draft', t: 'Draft to review', d: 'The draft exactly as it is sent, with no details filled in. The artist can only read it.', page: 'sign', url: SIGN, draft: 1 },
     { id: 'ct-spot', many: 1, t: 'Signature spot not ready', d: 'The contract has no signature spot yet.', page: 'sign', url: SIGN, spot: 1 },
     { id: 'ct-expired', t: 'Session expired', d: 'The page was left open for 12 hours before sending.', page: 'sign', url: SIGN, expired: 1, hide: 1, run: async w => { await adopt(w); (await until(() => w.document.getElementById('finish'))).click(); await until(() => w.document.getElementById('gate')); } },
     { id: 'ct-bad', t: 'Link not valid', d: 'The contract link is wrong or incomplete.', page: 'sign', url: SIGN, api: msg('bad', 'signMsg') },
@@ -113,7 +113,7 @@
   /* ---------- la página de firma ---------- */
   async function pdf(draft) {
     const k = [draft, data.n, data.artist, data.track].join('|');
-    if (!pdfs[k]) pdfs[k] = ctx.fetch(`/api/previews/pdf?draft=${draft}&n=${data.n}`).then(r => r.arrayBuffer()).then(b => ctx.fill(b, { artists: data.artists, track: data.track, email: data.email }));
+    if (!pdfs[k]) pdfs[k] = ctx.fetch(`/api/previews/pdf?draft=${draft}&n=${data.n}`).then(r => r.arrayBuffer()).then(b => draft ? b : ctx.fill(b, { artists: data.artists, track: data.track, email: data.email }));
     try { return (await pdfs[k]).slice(0); } catch (e) { delete pdfs[k]; throw e; }
   }
   function signer(sc) {
@@ -127,8 +127,8 @@
       const c = sc.draft ? data.draft : data.contract;
       if (!c) return null;
       // (en la plantilla de 4+ solo está el recuadro del primero)
-      const who = data.artists, signers = who.map((n, i) => ({ label: who.length > 1 ? n : '', artist: n, box: c[i] || null, signed: !i && st.sign ? { at: Date.now(), name: n, signature: st.sign } : null }));
-      return { title: `HORIZON RCRDS ${sc.draft ? 'DRAFT CONTRACT' : 'RELEASE CONTRACT'} | ${who.join(' & ')} - ${data.track}`, track: data.track, status: 'sent', draft: !!sc.draft,
+      const who = sc.draft ? data.artists.slice(0, 1) : data.artists, signers = who.map((n, i) => ({ label: who.length > 1 ? n : '', artist: n, box: c[i] || null, signed: !i && st.sign ? { at: Date.now(), name: n, signature: st.sign } : null }));
+      return { title: `HORIZON RCRDS ${sc.draft ? 'DRAFT CONTRACT' : 'RELEASE CONTRACT'} | ${who.join(' & ')}${sc.draft ? '' : ' - ' + data.track}`, track: sc.draft ? '' : data.track, status: 'sent', draft: !!sc.draft,
         me: { index: 0, label: who[0], name: who[0], box: sc.spot ? null : c[0], signed: !!st.sign }, signers };
     };
     return async ({ w, path, method, body }) => {

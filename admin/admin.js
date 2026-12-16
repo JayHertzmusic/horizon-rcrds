@@ -4583,11 +4583,51 @@
     const safe = t => [...t].map(c => { try { font.encodeText(c); return c; } catch { return '?'; } }).join('');
     const spots = found.map(b => ({ b, lines: spotLines(at, b), gap: /^_+$/.test(txt.slice(b.start, b.end).replace(/\s/g, '')) }));
     const gapFs = spots.filter(x => x.gap && x.lines[0]).map(x => x.lines[0].fs).sort((a, b) => a - b), mid = gapFs[gapFs.length >> 1];
+    // dato en medio de una frase: lo que sigue en esa línea se corre hasta quedar pegado (copiado del PDF original, con su letra)
+    const after = (b, l) => {
+      let x = 0, end = 0, n = b.end; while (n < at.length && (!at[n] || !at[n].it.str.trim() || !txt[n].trim())) n++;
+      const glued = n === b.end;
+      for (const c = at[n]; n < at.length; n++) {
+        const a = at[n]; if (!a || !txt[n].trim()) continue;
+        const [, , , , ax, ay] = a.it.transform; if (a.page !== l.page || Math.abs(ay - l.py) > l.fs * .3) break;
+        if (!x) x = c.k && !glued ? spotLines(at, { start: n, end: n + 1 })[0].px : c.k ? l.px1 : ax;
+        end = Math.max(end, ax + a.it.width);
+      }
+      return x && x - l.px1 < l.fs * 1.5 ? { x, end: end + 2, sp: l.fs * (glued ? .05 : .27), low: glued && /[,.]/.test(txt[b.end]) } : null;
+    };
+    const src = (await L.PDFDocument.load(bytes)).getPages(), moves = [], rows = new Map(), texts = [...new Set(at.filter(a => a && a.it.str.trim()).map(a => a.it))].map(it => ({ it, page: at.find(a => a?.it === it).page }));
+    // tapa lo que había: con ese mismo trozo de una página que ahí no tenga texto (así la H del fondo sigue entera); si no hay, en blanco
+    const cover = (l, pg, x, y, width, height) => {
+      const free = [...src.keys()].slice(1).reverse().find(n => n !== l.page && !texts.some(t => { const [, , , , tx, ty] = t.it.transform, f = t.it.height || 10; return t.page === n && tx < x + width && tx + t.it.width > x && ty - f * .3 < y + height && ty + f > y; }));
+      pg.drawRectangle({ x, y, width, height, color: L.rgb(1, 1, 1) });
+      if (free) backs.push({ pg, page: free, box: { left: x, right: x + width, bottom: y, top: y + height }, x, y });
+    }, backs = [], words = [];
     for (const { b, lines, gap } of spots) lines.forEach((l, i) => {
       const pg = pages[l.page], w = l.px1 - l.px, t = i ? '' : safe(val(b.name)), fs = gap ? mid : l.fs; if (!pg || w <= 0) return;
-      pg.drawRectangle({ x: l.px - .5, y: l.py - l.fs * .24, width: w + 1, height: l.fs * (gap ? .3 : 1.16), color: L.rgb(1, 1, 1) });   // (en un hueco «____» basta con tapar la raya)
-      if (t) pg.drawText(t, { x: l.px, y: l.py, font, size: gap ? fs * .95 : Math.min(fs * .95, fs * .95 * Math.max(w, fs * 3) / font.widthOfTextAtSize(t, fs * .95)), color: L.rgb(0, 0, 0) });
+      const size = gap ? fs * .95 : Math.min(fs * .95, fs * .95 * Math.max(w, fs * 3) / font.widthOfTextAtSize(t || ' ', fs * .95)), k = l.page + ' ' + Math.round(l.py);
+      if (!rows.has(k)) rows.set(k, []);
+      rows.get(k).push({ l, pg, w, t, gap, size, tw: t ? font.widthOfTextAtSize(t, size) : 0, rest: i === lines.length - 1 ? after(b, l) : null });
     });
+    for (const row of rows.values()) {
+      row.sort((a, b) => a.l.px - b.l.px);
+      let off = 0;
+      row.forEach((r, i) => {
+        const { l, pg, t, rest } = r, next = row[i + 1], x = l.px + off, h = l.fs * 1.16, y = l.py - l.fs * .24;
+        if (rest) cover(l, pg, x - .5, y, rest.end - x + 1, h);
+        else cover(l, pg, x - .5, y, l.px1 - x + 1, l.fs * (r.gap ? .3 : 1.16));   // (en un hueco «____» basta con tapar la raya)
+        if (t) words.push(() => pg.drawText(t, { x, y: l.py, font, size: r.size, color: L.rgb(0, 0, 0) }));
+        if (!rest) { off = 0; return; }
+        const end = next ? Math.min(next.l.px - .2, rest.end) : rest.end;
+        off = x + r.tw + (r.tw ? rest.sp : 0) - rest.x;
+        // (tras una coma o un punto, la parte de arriba no se copia: ahí asoma el final de la letra que se ha quitado)
+        const cut = rest.low ? Math.min(end, rest.x + l.fs * .23) : rest.x + .45, move = (a, z, top) => { if (z > a) moves.push({ pg, page: l.page, box: { left: a, right: z, bottom: y, top }, x: a + off, y, blendMode: L.BlendMode.Darken }); };
+        if (rest.low) move(rest.x + .3, cut, l.py + l.fs * .25);
+        move(cut, end, y + h);
+      });
+    }
+    const put = [...backs, ...moves];
+    if (put.length) (await doc.embedPages(put.map(m => src[m.page]), put.map(m => m.box))).forEach((e, i) => { const { pg, x, y, blendMode } = put[i]; pg.drawPage(e, { x, y, ...(blendMode && { blendMode }) }); });
+    for (const w of words) w();
     return (await doc.save()).buffer;
   }
   async function ctSpots() {

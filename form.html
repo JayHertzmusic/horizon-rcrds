@@ -536,6 +536,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   const plain = t => String(t || '').replace(/[^\p{L}\p{N}&,'’ .()!?-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   function drawExcl() {
     document.documentElement.classList.add('excl');
+    if (!window.HZFormEnd) { const s = document.createElement('script'); s.src = '/form-end.js?v=1'; s.async = true; document.head.append(s); }   // (el final, preparado mientras rellena)
     document.title = `${form.title || 'Form'} — HORIZON RCRDS`;
     steps = stepsOf(form.fields);
     let n = 0;
@@ -1174,8 +1175,11 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     }
     btn.disabled = true; btn.textContent = 'Sending…'; err.hidden = true;
     document.getElementById('bar').style.opacity = 0;   // (la barra de progreso ya no pinta nada)
+    // Release Form: el final es el cartel plateado con el título del track (form-end.js). Sin título, o si no se pudo cargar, la tarjeta de siempre
+    const ansOf = re => { const x = form.fields.find(y => y.type === 'text' && re.test(y.label.trim())); return x ? String(a[x.id] ?? '').replace(/\s+/g, ' ').trim() : ''; };
+    const poster = () => { const track = EXCL() && window.HZFormEnd ? ansOf(/^track (title|name)/i) : ''; if (!track) return false; HZFormEnd.show(root, { track, name: ansOf(/^artist name/i) || form.note || '' }); return true; };
     const thanks = () => {
-      root.innerHTML = EXCL()
+      if (!poster()) root.innerHTML = EXCL()
         ? `<div class="x-end"><a class="xa-brand x-end-brand" href="/"><img src="/assets/logo.png" alt=""><span>HORIZON RCRDS</span></a><div class="done"><span class="x-badge"><i></i>Received</span><h2 style="margin-top:22px">Thank you${form.note ? ', ' + esc(form.note) : ''}!</h2><p>Your details are with HORIZON RCRDS.<br>We’ll prepare everything for your release and be in touch soon.</p><a href="/">Back to the website</a></div></div>`
         : `<div class="done"><h2>Thank you!</h2><p>Your answer has been sent to HORIZON RCRDS.<br>We’ll get back to you soon.</p><a href="/">Back to the website</a></div>`;
       document.documentElement.classList.add('sent');   // el «Thank you» va centrado en la pantalla

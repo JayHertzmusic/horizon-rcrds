@@ -34,6 +34,8 @@
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 /send-wave.js
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
+/form-end.js
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 /hero-fx.js
   Cache-Control: public, max-age=2592000, stale-while-revalidate=604800
 

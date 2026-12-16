@@ -57,7 +57,7 @@
   .req { color: var(--muted); margin-left: 4px; }
   .help { margin: 0 0 14px; font-size: 14.5px; color: var(--muted); white-space: pre-line; }
   /* nota importante (marcada en el panel): un recordatorio discreto, no un error. Sin recuadro, mismo tamaño y espacio
-     que las demás notas; en amarillo suave, con un ⚠ pequeño, y siempre entera (sin recortar) */
+     que las demás notas; en amarillo suave, con un triángulo de aviso pequeño, y siempre entera (sin recortar) */
   .help.imp, html.excl .help.imp { display: block; color: #e9c46a; font-weight: 400; -webkit-line-clamp: unset; overflow: visible; }
   .help.imp a { color: #f3d98e; }
   .imp-ico { color: #e9c46a; font-size: .9em; margin-right: 4px; }
@@ -219,19 +219,8 @@
   .x-nav .ghost { display: inline-flex; align-items: center; min-height: 54px; padding: 0 30px; border: 1px solid #333; border-radius: 2px; background: none; color: #fff; font: 700 13px/1 'Barlow', sans-serif; letter-spacing: .24em; text-indent: .24em; text-transform: uppercase; cursor: pointer; }
   .x-nav .ghost:hover { border-color: #fff; }
   .x-nav .ghost[hidden] { visibility: hidden; }
-  /* último paso: aviso de revisar + resumen de los pasos (sin pregunta) */
+  /* último paso: aviso de revisar + resumen de las respuestas (sin pregunta) */
   .xa-grid > .q.x-confirm { display: block; grid-row: auto; grid-column: 1 / -1; margin-bottom: 0 !important; }
-  .x-ok { display: flex; align-items: center; gap: 18px; padding: 22px 24px; border: 1px solid #2a2a2a; border-radius: 12px; background: rgba(255, 255, 255, .03); }
-  .x-tick { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #fff; color: #000; font-size: 18px; font-weight: 700; }
-  .x-ok b { display: block; color: #fff; font-size: 16px; font-weight: 600; line-height: 1.4; }
-  .x-ok p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
-  .x-rv { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 14px; }
-  .x-rv button { display: flex; align-items: center; gap: 10px; height: var(--box, 52px); padding: 0 16px; border: 1px solid #2a2a2a; border-radius: 8px; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
-  .x-rv button:hover { border-color: #fff; background: rgba(255, 255, 255, .04); }
-  .x-rv span { color: var(--faint); font-size: 11px; letter-spacing: .1em; }
-  .x-rv b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-  .x-rv i { font-style: normal; color: var(--muted); font-size: 12px; }
-  .x-rv button:hover i { color: #fff; }
   /* un puntito por paso: el actual alargado y blanco, los hechos en gris claro */
   .x-nav [data-back] { justify-self: start; }
   .x-nav [data-next], .x-nav .send { justify-self: end; width: auto; }
@@ -418,8 +407,91 @@
     .x-nav [data-next], .x-nav .send { grid-column: 2; justify-self: stretch; width: 100%; padding: 0 18px; }
     .x-nav:has([data-back][hidden]) { grid-template-columns: minmax(0, 1fr); }
     .x-nav:has([data-back][hidden]) [data-next], .x-nav:has([data-back][hidden]) .send { grid-column: 1; }
-    .x-rv { grid-template-columns: minmax(0, 1fr); }
   }
+  /* ===== Release Form (enlace personal), estilo HORIZON: fondo con las H pequeñas grabadas, títulos en metal, pasos unidos por una línea.
+     Va al final a propósito: se apoya en la distribución de arriba y solo cambia el aspecto ===== */
+  html.excl { --bg: #0b0b0c; --metal: linear-gradient(112deg, #8a8a8a, #b5b5b5 9%, #e6e6e6 17%, #fff 22%, #d6d6d6 28%, #a8a8a8 39%, #8c8c8c 46%, #bcbcbc 55%, #f0f0f0 63%, #fff 67%, #d0d0d0 73%, #9c9c9c 86%, #8a8a8a); }
+  html.excl body { background: #060607; }
+  html.excl body::before { background: radial-gradient(58% 50% at 62% 34%, rgba(255, 255, 255, .085), transparent), radial-gradient(95% 85% at 60% 36%, #1e1e1f, #0d0d0e 60%, #060607); }
+  .xa { position: relative; isolation: isolate; grid-template-columns: 320px minmax(0, 1fr); }
+  .xa::before, .xa::after { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; -webkit-mask: url(/assets/logo.png) center/74px 74px; mask: url(/assets/logo.png) center/74px 74px; }
+  .xa::before { background: rgba(255, 255, 255, .032); transform: translate(.8px, 1px); }
+  .xa::after { background: radial-gradient(90% 90% at 60% 40%, rgba(0, 0, 0, .32) 30%, rgba(0, 0, 0, .14)); }
+  .xa-side { gap: 18px; padding: 34px 28px 28px; border-right: 0; background: linear-gradient(90deg, rgba(6, 6, 7, .85), rgba(6, 6, 7, .6)); box-shadow: 1px 0 0 rgba(255, 255, 255, .09); }
+  .xa-side h1 { margin: 4px 0 0; font-size: 58px; }
+  .xa-side h1, .xa-head h2 { width: fit-content; background: var(--metal); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 1px 0 #4a4a4a) drop-shadow(0 2px 0 #222) drop-shadow(0 6px 9px #000); }
+  .x-for { margin-top: -10px; font-size: 13px; letter-spacing: .08em; color: #a3a4a9; }
+  .x-with { margin-top: -14px; }
+  .x-steps { gap: 0; }
+  .x-steps li { position: relative; grid-template-columns: 13px minmax(0, 1fr); gap: 1px 18px; padding: 11px 0; border-radius: 0; }
+  .x-steps li, .x-steps li:hover, .x-steps li.on { background: none; }
+  .x-steps li .n { align-self: start; width: 13px; height: 13px; margin-top: 2px; border-color: #6a6d75; background: #0b0b0d; transition: background-color .3s, box-shadow .3s; }
+  .x-steps li .n b { display: none; }
+  .x-steps li.past .n::before { content: none; }
+  .x-steps li::before { content: ''; position: absolute; left: 6px; top: 27px; bottom: -12px; width: 1px; background: #3a3c42; }
+  .x-steps li:last-child::before { display: none; }
+  .x-steps li.past::before, .x-steps li.past .n, .x-steps li.on .n { border-color: #fff; background: #fff; }
+  .x-steps li.on .n { box-shadow: 0 0 0 5px rgba(255, 255, 255, .2), 0 0 18px rgba(255, 255, 255, .6); }
+  .x-steps li .t { font: 400 20px/1.05 'Bebas Neue', sans-serif; letter-spacing: .04em; color: #9a9ca3; white-space: normal; transition: color .2s; }
+  .x-steps li.past .t { color: #d4d5d9; }
+  .x-steps li.on .t, .x-steps li:hover .t { color: #fff; }
+  .x-steps li small, .xa-prog small, .x-note { color: #85868c; }
+  .xa-head { padding-bottom: 0; border-bottom: 0; }
+  .xa-head h2 { padding: .04em .03em 0 0; font-size: clamp(40px, 4.6vw, 68px); }
+  .xa-head p { color: #b3b4b8; }
+  .x-num { letter-spacing: .2em; color: #a3a4a9; }
+  .x-qn { color: #7b7c82; }
+  html.excl .help { color: #9c9da3; }
+  html.excl .help.imp { color: #e9c46a; }
+  .imp-ico svg { width: 13px; height: 13px; vertical-align: -1.5px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  html.excl .q > label, html.excl .q > .lbl { font-size: 12.5px; letter-spacing: .05em; }
+  html.excl input[type=text], html.excl input[type=email], html.excl input[type=url], html.excl select, html.excl textarea, html.excl .opt { border-color: #333437; background: linear-gradient(180deg, #0b0b0c, #121213); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .65), 0 1px 0 rgba(255, 255, 255, .07); }
+  html.excl ::placeholder { color: #74757b; }
+  html.excl input:hover, html.excl textarea:hover, html.excl select:hover { border-color: #55565b; }
+  html.excl input:focus, html.excl textarea:focus, html.excl select:focus { border-color: #fff; background: linear-gradient(180deg, #0b0b0c, #121213); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .65), 0 0 0 3px rgba(255, 255, 255, .12); }
+  html.excl .opt:has(input:checked) { background: #fff; box-shadow: none; }
+  html.excl .opt input[type=text], html.excl .opt input[type=text]:focus { border-color: transparent transparent #555; background: none; box-shadow: none; }
+  .xa-side .x-badge { display: none; }
+  /* resumen: dos columnas de secciones; pregunta a la izquierda y respuesta a la derecha, en una línea */
+  .x-ask { margin: 0 0 18px; color: #b3b4b8; font-size: 15px; } .x-ask span { color: #85868c; }
+  .x-sum { columns: 2; column-gap: 28px; }
+  .x-sum section { break-inside: avoid; margin: 0 0 16px; padding: 12px 8px 8px; border: 1px solid #2b2c2f; border-radius: 12px; background: linear-gradient(180deg, rgba(11, 11, 12, .92), rgba(18, 18, 19, .92)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 12px 26px -18px #000; }
+  .x-sum h3 { margin: 0 10px 6px; padding-bottom: 8px; border-bottom: 1px solid #2b2c2f; font: 400 22px/1 'Bebas Neue', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .x-sum button { display: grid; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; height: 31px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; transition: background .15s; }
+  .x-sum button:hover { background: rgba(255, 255, 255, .09); }
+  .x-sum button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  .x-sum span, .x-sum b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
+  .x-sum span { color: #96979d; font-size: 13px; } .x-sum b { font-size: 14px; font-weight: 600; } .x-sum .no { color: #6d6e74; font-weight: 400; }
+  .x-nav { background: none; }
+  .x-nav .ghost, html.excl .x-nav .send { border-radius: 8px; }
+  .x-nav .ghost { border-color: #45464b; background: rgba(13, 13, 14, .8); }
+  @media (min-width: 901px) and (max-height: 820px) { .xa-head h2 { font-size: 50px; } .xa-head { margin-bottom: 16px; } .x-ask { margin-bottom: 12px; } .x-sum section { margin-bottom: 12px; padding: 9px 8px 6px; } .x-sum h3 { margin-bottom: 4px; padding-bottom: 6px; font-size: 20px; } .x-sum button { height: 26px; } }
+  @media (min-width: 901px) and (max-height: 720px) {
+    html.excl { --box: 42px; }
+    .xa-side { gap: 14px; padding: 20px 24px 16px; } .xa-side h1 { font-size: 44px; } .x-for { margin-top: -8px; } .x-with { margin-top: -12px; }
+    .x-steps li { padding: 6px 0; } .x-steps li::before { top: 22px; bottom: -7px; } .x-steps li .t { font-size: 18px; }
+    .xa-main { padding-top: 14px; } .xa-head { margin-bottom: 12px; } .xa-head h2 { font-size: 42px; } .xa-grid > .q { margin-bottom: 9px !important; } .x-nav { padding: 8px 0 12px; }
+    html.excl .q > label, html.excl .q > .lbl { margin-bottom: 2px; } html.excl .help { margin-bottom: 5px; } html.excl .opt { padding: 0 6px; font-size: 11.5px; line-height: 1.1; }
+    .x-ask { margin-bottom: 8px; font-size: 14px; } .x-sum section { margin-bottom: 9px; padding: 7px 8px 4px; } .x-sum h3 { font-size: 18px; } .x-sum button { height: 22px; } .x-sum b { font-size: 13px; }
+  }
+  /* móvil: cabecera centrada y los pasos como puntos (se pueden tocar) */
+  @media (max-width: 900px) {
+    html.excl .xa { display: flex; flex-direction: column; }
+    .xa::before, .xa::after { -webkit-mask-size: 60px 60px; mask-size: 60px 60px; }
+    .xa-side { align-items: center; gap: 8px; padding: 20px 16px 4px; background: none; box-shadow: none; }
+    .xa-side h1 { margin: 0; font-size: 46px; text-align: center; } .x-for { margin: -4px 0 0; text-align: center; } .x-with { margin-top: -4px; }
+    html.excl .xa-prog { display: none; }
+    .x-steps { display: flex; width: 100%; margin: 2px 0 0; overflow: visible; }
+    .x-steps li { flex: 1; display: block; height: 34px; padding: 0; } .x-steps li .t, .x-steps li .n { display: none; }
+    .x-steps li::before { top: 16px; bottom: auto; left: 50%; right: -50%; width: auto; height: 1px; }
+    .x-steps li::after { content: ''; position: absolute; top: 11px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; border: 1px solid #6a6d75; border-radius: 50%; background: #0b0b0d; }
+    .x-steps li.past::after, .x-steps li.on::after { border-color: #fff; background: #fff; } .x-steps li.on::after { box-shadow: 0 0 0 5px rgba(255, 255, 255, .2); }
+    .xa-main { flex: 1; padding: 10px 16px 0; }
+    .xa-head { margin-bottom: 22px; text-align: center; } .x-ask { text-align: center; }
+    .x-sum button { height: auto; padding: 7px 10px; } .xa-head h2 { margin: 0 auto; font-size: clamp(34px, 10.4vw, 46px); } .x-num { display: none; }
+    .x-nav { margin: auto -16px 0; padding-left: 16px; padding-right: 16px; background: linear-gradient(transparent, #0b0b0c 20px); }
+  }
+  @media (max-width: 640px) { .x-sum { columns: 1; } .x-sum button { grid-template-columns: minmax(0, 1fr); gap: 1px; } .x-sum span { white-space: normal; } .x-sum b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; } }
 </style>
 <style>
   /* llegando desde «Send your demo»: se enseña con un fundido cuando el formulario ya está montado */
@@ -506,7 +578,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   function field(f) {
     if (f.type === 'section') return `<div class="sec"><h2>${esc(f.label)}</h2>${f.help ? `<p>${linky(f.help)}</p>` : ''}</div>`;
     const id = 'f-' + f.id, req = f.required ? '<span class="req" aria-hidden="true">*</span>' : '';
-    const help = f.help ? `<p class="help${f.important ? ' imp' : ''}" id="${id}-h">${f.important ? '<span class="imp-ico" aria-hidden="true">⚠</span>' : ''}${linky(f.help)}</p>` : '';
+    const help = f.help ? `<p class="help${f.important ? ' imp' : ''}" id="${id}-h">${f.important ? '<span class="imp-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 2.2 14.4 13.4H1.6ZM8 6.6v3.2M8 11.6v.1"/></svg></span>' : ''}${linky(f.help)}</p>` : '';
     const aria = `${f.required ? 'required aria-required="true"' : ''} ${f.help ? `aria-describedby="${id}-h"` : ''}`;
     let input;
     if (f.type === 'textarea') input = `<textarea id="${id}" name="${esc(f.id)}" ${aria} maxlength="8000" placeholder="Your answer"></textarea>`;
@@ -534,6 +606,20 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     return out.filter(st => st.fields.length);
   }
   const plain = t => String(t || '').replace(/[^\p{L}\p{N}&,'’ .()!?-]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  const sentence = t => String(t || '').toLowerCase().replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
+  // último paso: todo lo que ha rellenado, por secciones. Cada respuesta es un botón que lleva a su pregunta
+  function summary() {
+    const box = document.querySelector('.x-sum'); if (!box) return;
+    const a = answers(document.getElementById('f'));
+    box.innerHTML = steps.map((st, i) => {
+      const list = st.fields.filter(x => !isConfirm(x)); if (!list.length) return '';
+      return `<section><h3>${esc(plain(st.title) || 'Step ' + (i + 1)).replace(/\.$/, '')}</h3>${list.map(x => {
+        const v = [].concat(a[x.id] ?? []).join(', ').replace(/\s+/g, ' ').trim();
+        return `<button type="button" data-go="${i}" data-f="${esc(x.id)}"${v ? ` title="${esc(v)}"` : ''}><span>${esc(sentence(x.label).trim().replace(/\.$/, ''))}</span><b${v ? '' : ' class="no"'}>${v ? esc(v.replace(/https?:\/\/(www\.)?/g, '')) : 'Not answered'}</b></button>`;
+      }).join('')}</section>`;
+    }).join('');
+  }
+  let review = false;   // ha venido del resumen a cambiar algo: el botón le devuelve al resumen
   let endLoad;
   const endJs = () => endLoad ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = '/form-end.js?v=4'; s.async = true; s.onload = ok; s.onerror = no; document.head.append(s); });
   function drawExcl() {
@@ -546,11 +632,9 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     // todo en columnas (solo las preguntas con muchas opciones ocupan el ancho entero)
     // todas las preguntas con su línea de ayuda (aunque esté vacía): así los recuadros quedan alineados en cada fila
     const withHelp = h => /class="help"/.test(h) ? h : h.replace(/<(input|textarea|select|div class="opts")/, '<p class="help" aria-hidden="true"></p>$&');
-    // pregunta de un solo botón obligatorio («Finish»): no es una pregunta, es el aviso de revisar → ya va marcada y se enseña como resumen
-    const sentence = t => String(t || '').toLowerCase().replace(/(^\s*|[.!?]\s+)(\p{L})/gu, (m, a, c) => a + c.toUpperCase());
+    // pregunta de un solo botón obligatorio («Finish»): no es una pregunta, es el aviso de revisar → ya va marcada y se enseña el resumen de respuestas
     const confirmQ = x => `<div class="q x-confirm" data-q="${esc(x.id)}"><input type="radio" name="${esc(x.id)}" value="${esc(x.options[0])}" checked hidden>
-      <div class="x-ok"><span class="x-tick" aria-hidden="true">✓</span><div><b>${esc(sentence(x.label))}</b>${x.help ? `<p>${esc(x.help)}</p>` : ''}</div></div>
-      <div class="x-rv">${steps.slice(0, -1).map((st, i) => `<button type="button" data-go="${i}"><span>${String(i + 1).padStart(2, '0')}</span><b>${esc(plain(st.title) || 'Step ' + (i + 1))}</b><i>Edit</i></button>`).join('')}</div></div>`;
+      <p class="x-ask">${esc(sentence(x.label))} <span>Press any answer to change it.</span></p><div class="x-sum"></div></div>`;
     const q = x => isConfirm(x) ? confirmQ(x) : withHelp(field(x)).replace(/^<div class="q( half)?"/, `<div class="q${(x.type === 'radio' || x.type === 'checkbox') && (x.options || []).length > 4 ? ' wide' : ''}"`).replace(/(<label for="[^"]+">|<span class="lbl" id="[^"]+">)/, m => m + num(x));
     const qCount = st => st.fields.every(isConfirm) ? 'Review & send' : `${st.fields.length} question${st.fields.length > 1 ? 's' : ''}`;
     root.innerHTML = `
@@ -585,7 +669,8 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
     document.querySelectorAll('.step').forEach(el => el.classList.toggle('on', Number(el.dataset.step) === cur));
     document.querySelectorAll('.x-steps li').forEach((li, k) => { li.classList.toggle('on', k === cur); li.classList.toggle('past', k < cur); });
     const last = cur === steps.length - 1, next = document.querySelector('[data-next]');
-    next.textContent = last ? 'Send' : 'Next'; next.type = last ? 'submit' : 'button';
+    if (last) { review = false; summary(); }
+    next.textContent = last ? 'Send' : review ? 'Review' : 'Next'; next.type = last ? 'submit' : 'button';
     document.querySelector('[data-back]').hidden = cur === 0;
     // puntitos: se crean una vez y solo cambian de clase (así el paso de uno a otro se anima); se puede pulsar cualquiera
     const pos = document.getElementById('x-pos');
@@ -615,11 +700,17 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
       document.querySelectorAll('.q.bad').forEach(q => q.classList.remove('bad'));
       const m = stepMissing(cur);
       if (m) { markMissing(m); return; }
-      goStep(cur + 1); return;
+      if (review) for (let k = 0; k < steps.length - 1; k++) { const z = stepMissing(k); if (z) { goStep(k); markMissing(z); return; } }
+      goStep(review ? steps.length - 1 : cur + 1); return;
     }
-    const li = e.target.closest('.x-steps li, .x-rv [data-go], .x-dots [data-go]');
+    const li = e.target.closest('.x-steps li, .x-sum [data-go], .x-dots [data-go]');
     if (li) {
       const to = Number(li.dataset.go);
+      if (li.dataset.f) {
+        review = true; goStep(to, false);
+        const q = document.querySelector(`.step.on [data-q="${CSS.escape(li.dataset.f)}"]`);
+        q?.scrollIntoView({ block: 'center' }); (q?.querySelector('input:checked') || q?.querySelector('input, textarea, select'))?.focus({ preventScroll: true }); return;
+      }
       if (to > cur) { for (let k = cur; k < to; k++) { const m = stepMissing(k); if (m) { goStep(k); markMissing(m); return; } } }
       goStep(to);
     }

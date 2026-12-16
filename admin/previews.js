@@ -21,6 +21,7 @@
     { id: 'demo-closed', t: 'Demos closed', d: 'The demo form while submissions are closed.', page: 'form', url: DEMO, api: msg('demos') },
     ['Release Form'],
     { id: 'rf', many: 1, t: 'Release Form', d: 'What the artist sees when they open their personal link.', page: 'form', url: RF, api: form('rf') },
+    { id: 'rf-review', t: 'Final step', d: 'Everything the artist filled in, before sending. Press any answer to change it.', page: 'form', url: RF, api: form('rf'), hide: 1, run: async w => { await fill(w); [...w.document.querySelectorAll('.x-steps li')].at(-1)?.click(); } },
     { id: 'rf-sent', t: 'Release Form sent', d: 'The end, after sending the Release Form.', page: 'form', url: RF, api: form('rf'), hide: 1, run: async w => { await fill(w); await until(() => w.HZFormEnd); w.document.getElementById('f').requestSubmit(); await until(() => w.document.querySelector('.fe, .done')); } },
     { id: 'rf-used', t: 'Already sent', d: 'The artist opens a link that was already used.', page: 'form', url: RF, api: msg('used') },
     { id: 'rf-expired', t: 'Link expired', d: 'The link is more than 30 days old.', page: 'form', url: RF, api: msg('expired') },

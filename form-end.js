@@ -26,7 +26,7 @@
 .fe-steps li::after{content:'';position:absolute;top:1px;left:50%;width:11px;height:11px;margin-left:-5.5px;border-radius:50%;background:#0b0b0d;border:1px solid #6a6d75}
 .fe-steps .ok{color:#d0d2d6}.fe-steps .ok b{color:#fff}.fe-steps .ok::before{background:linear-gradient(90deg,#fff 30%,#3a3c42)}.fe-steps .ok::after{background:#fff;border-color:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.2)}
 .fe-back{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:clamp(18px,4.2vh,40px);padding:0 10px;color:#c9c9c9;font:400 19px/1 'Bebas Neue',sans-serif;letter-spacing:.12em;text-decoration:none;transition:color .25s}
-.fe-back svg{width:22px;height:10px;margin-right:12px;fill:none;stroke:currentColor;stroke-width:1.4;transition:transform .3s cubic-bezier(.2,.8,.2,1)}.fe-back:hover{color:#fff}.fe-back:hover svg{transform:translateX(-6px)}.fe-back:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.fe-back:hover{color:#fff}.fe-back:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .fe-dust{position:absolute;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
 .fe h1{animation:fe-form .4s ease-in-out .95s both}.fe-up{animation:fe-up .9s cubic-bezier(.2,.8,.2,1) both}.fe-hi{animation-delay:.05s}.fe-steps{animation-delay:1.7s}.fe-back{animation-delay:1.85s}
 @keyframes fe-up{from{opacity:0;transform:translateY(14px)}}@keyframes fe-form{from{opacity:0}}@keyframes fe-name{0%,56%{clip-path:inset(-30% 50%);animation-timing-function:cubic-bezier(.5,0,.15,1)}100%{clip-path:inset(-30% 0)}}
@@ -41,7 +41,7 @@
     const el = document.createElement('section'); el.className = 'fe';
     el.innerHTML = `<div class="fe-in"><div class="fe-pat"></div><div class="fe-brand fe-up"><i></i>HORIZON RCRDS</div><p class="fe-hi fe-up">Thank you. We have received</p>
       <h1><span></span><div class="fe-cut"><div class="fe-sheet"></div></div></h1><p class="fe-by"><i></i><span></span><i></i></p>
-      <ol class="fe-steps fe-up"><li class="ok"><b>Form</b>Received</li><li><b>Contract</b>We’ll email it to you to sign</li><li><b>Release</b>Your track goes out</li></ol><a class="fe-back fe-up" href="/"><svg viewBox="0 0 22 10" aria-hidden="true"><path d="M21.5 5H1M5 1 1 5l4 4"/></svg>Back to the website</a></div>`;
+      <ol class="fe-steps fe-up"><li class="ok"><b>Form</b>Received</li><li><b>Contract</b>We’ll email it to you to sign</li><li><b>Release</b>Your track goes out</li></ol><a class="fe-back fe-up" href="/">Back to the website</a></div>`;
     const box = el.firstElementChild, h = el.querySelector('h1'), by = el.querySelector('.fe-by'), tt = h.firstElementChild, nm = by.children[1], cut = el.querySelector('.fe-cut');
     tt.textContent = o.track; nm.textContent = o.name; if (!o.name) by.hidden = true;
     const css = document.createElement('style'); css.textContent = CSS; el.prepend(css); root.replaceChildren(el);

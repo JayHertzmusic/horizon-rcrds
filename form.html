@@ -536,7 +536,7 @@ if (/[?&]embed=1/.test(location.search) && window.parent !== window) document.do
   const plain = t => String(t || '').replace(/[^\p{L}\p{N}&,'’ .()!?-]+/gu, ' ').replace(/\s+/g, ' ').trim();
   function drawExcl() {
     document.documentElement.classList.add('excl');
-    if (!window.HZFormEnd) { const s = document.createElement('script'); s.src = '/form-end.js?v=1'; s.async = true; document.head.append(s); }   // (el final, preparado mientras rellena)
+    if (!window.HZFormEnd) { const s = document.createElement('script'); s.src = '/form-end.js?v=2'; s.async = true; document.head.append(s); }   // (el final, preparado mientras rellena)
     document.title = `${form.title || 'Form'} — HORIZON RCRDS`;
     steps = stepsOf(form.fields);
     let n = 0;

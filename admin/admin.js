@@ -949,7 +949,7 @@
   let visits = null, visitsPer = 'd30', visitsMenu = false;
   const VISIT_PER = [['today', 'Today'], ['d7', 'Last 7 days'], ['d30', 'Last 30 days'], ['m12', 'Last 12 months'], ['all', 'All time']];
   function visitsBox() {
-    if (!visits) return `<section class="hm-box hm-visits"><div class="hm-vt"><p class="hm-vh">Website visits</p></div><p class="hm-empty">Loading…</p></section>`;
+    if (!visits) return `<section class="hm-box hm-visits"><div class="hm-vt"><p class="hm-vh">Website visits</p><p class="hm-vs"><b class="hm-ghost">0</b><small>Loading…</small></p><div class="hm-vdd hm-ghost"><button type="button" class="hm-vbtn" disabled>${VISIT_PER.find(x => x[0] === visitsPer)[1]}<svg viewBox="0 0 24 24" aria-hidden="true"></svg></button></div></div><div class="ch-plot hm-vplot"></div></section>`;
     const per = visitsPer, list = visits.bars[per] || [], top = Math.max(0, ...list.map(x => x.v));
     const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000].find(v => v * 3 >= top) || Math.ceil(top / 3e4) * 1e4, yMax = step * Math.max(1, Math.ceil(top / step));
     const grid = []; for (let v = 0; v <= yMax; v += step) grid.push(v);
@@ -1053,6 +1053,10 @@
       closeSheet(); toast(siteNote.on ? 'The message is now on the site' : 'The message is off'); if (view === 'home') render();
     } catch (err) { box.textContent = err.message; box.hidden = false; btn.disabled = false; }
   });
+  // mientras llegan los datos, cada tarjeta ocupa ya lo mismo que con ellos (si no, al llegar crecía y la Home entera se encogía):
+  // se reservan tantas filas como hubo la última vez
+  const homeRows = (k, n) => { const key = 'hz_home_' + k; try { if (n == null) return Math.min(3, +(localStorage.getItem(key) ?? 3)); if (!preview) localStorage.setItem(key, n); } catch { /* nada */ } return n ?? 3; };
+  const homeWait = (k, row) => { const n = homeRows(k); return n ? `<ul aria-label="Loading">${`<li class="hm-ghost" aria-hidden="true">${row}</li>`.repeat(n)}</ul>` : '<p class="hm-empty">Loading…</p>'; };
   function homeView() {
     const u = preview?.who ? { ...auth.user, ...preview.who } : auth.user, h = new Date().getHours();
     const hi = h < 6 ? 'Good night' : h < 13 ? 'Good morning' : h < 20 ? 'Good afternoon' : 'Good evening';
@@ -1065,17 +1069,17 @@
     const ico = k => `<svg class="tab-i" viewBox="0 0 24 24" aria-hidden="true">${SOCIAL_ICO[k]}</svg>`;
     const line = (n, l) => `<span class="hm-sn"><b>${fmtN(n)}</b><small>${l}</small></span>`;
     const col = (k, name, url, rows) => `<${url ? `a href="${esc(url)}" target="_blank" rel="noopener"` : 'div'} class="hm-sc ${k}"><span class="hm-sh">${ico(k)}${name}</span>${rows.join('')}</${url ? 'a' : 'div'}>`;
-    const social = stats ? (() => {
-      const { sc, yt, sp } = stats, sum = (...x) => x.some(v => v != null) ? x.reduce((t, v) => t + (v || 0), 0) : null;
-      const ago = Math.max(0, Math.round((Date.now() - stats.at) / 60e3));
-      return `<div class="hm-h"><p>HORIZON RCRDS in numbers</p><span class="hm-upd">Updated ${ago < 1 ? 'just now' : ago < 60 ? ago + ' min ago' : ago < 1440 ? Math.round(ago / 60) + ' h ago' : Math.round(ago / 1440) + ' d ago'}</span></div>
+    const social = (() => {
+      const { sc, yt, sp } = stats || { sc: {}, yt: {}, sp: {} }, sum = (...x) => x.some(v => v != null) ? x.reduce((t, v) => t + (v || 0), 0) : null;
+      const ago = stats ? Math.max(0, Math.round((Date.now() - stats.at) / 60e3)) : 0;
+      return `<div class="hm-h"><p>HORIZON RCRDS in numbers</p><span class="hm-upd">${!stats ? 'Loading…' : 'Updated ' + (ago < 1 ? 'just now' : ago < 60 ? ago + ' min ago' : ago < 1440 ? Math.round(ago / 60) + ' h ago' : Math.round(ago / 1440) + ' d ago')}</span></div>
         <div class="hm-sg">
           ${col('all', 'Total', '', [line(sum(sc?.plays, yt?.views), 'Plays & views'), line(sum(sc?.followers, yt?.subs, sp?.saves), 'Followers')])}
           ${sc ? col('sc', 'SoundCloud', sc.url, [line(sc.plays, 'Plays'), line(sc.followers, 'Followers')]) : ''}
           ${yt ? col('yt', 'YouTube', yt.url, [line(yt.views, 'Views'), line(yt.subs, 'Subscribers')]) : ''}
           ${sp ? col('sp', 'Spotify', sp.url, [line(sp.saves, 'Playlist saves'), line(sp.playlists, 'Playlists')]) : ''}
         </div>`;
-    })() : '';
+    })();
     // el último release, en grande y con su color
     const r = can('releases') ? repo.releases[0] : null;
     const rc = /^#[0-9a-f]{6}$/i.test(r?.color || '') ? r.color : '#ffffff', rk = parseInt(rc.slice(1), 16);
@@ -1107,10 +1111,11 @@
     let next = '';
     if (can('calendar')) {
       const t = todayIso(), items = calData ? (calMixOnly() ? calData.items.filter(x => x.kind === 'mixtape') : calData.items).filter(x => x.date >= t).slice(0, 3) : null;
+      if (items) homeRows('next', items.length);
       next = `
         <section class="hm-box hm-next">
           <div class="hm-h"><p>Coming up</p><button type="button" class="hm-go" data-view="calendar">Calendar →</button></div>
-          ${!items ? `<p class="hm-empty">${calErr ? esc(calErr) : 'Loading…'}</p>` : !items.length ? '<p class="hm-empty">Nothing scheduled.</p>' : `<ul>${items.map(x => { const b = calBits(x.date), n = calDaysLeft(x.date); return `
+          ${!items ? (calErr ? `<p class="hm-empty">${esc(calErr)}</p>` : homeWait('next', '<span class="hm-d"><b>0</b><small>-</small></span><span class="hm-t"><small>-</small><b>-</b></span><span class="hm-left">-</span>')) : !items.length ? '<p class="hm-empty">Nothing scheduled.</p>' : `<ul>${items.map(x => { const b = calBits(x.date), n = calDaysLeft(x.date); return `
             <li class="${n <= 7 ? 'soon' : ''}"><span class="hm-d"><b>${b.day}</b><small>${b.mon}</small></span>
               <span class="hm-t"><small>${CAL_KIND[x.kind] || esc(x.kind)}</small><b>${x.artist ? esc(x.artist) + ' - ' : ''}${esc(x.title)}</b></span>
               <span class="hm-left">${calLeftTxt(n)}</span></li>`; }).join('')}</ul>`}
@@ -1121,9 +1126,10 @@
       .map(([v, l, n]) => `<button type="button" class="hm-cat" data-view="${v}">${navIcon(v)}<b>${n}</b><small>${l}</small></button>`).join('');
     let feed = '';
     if (demoAccess() && !preview) {
-      const ls = unseen.latest || [];
+      const ls = unseen.latest;   // (sin definir = aún no ha llegado)
+      if (ls) homeRows('demos', ls.length);
       feed = `<section class="hm-box hm-feed"><div class="hm-h"><p>Latest demos</p><button type="button" class="hm-go" data-view="forms">Forms →</button></div>
-        ${ls.length ? `<ul>${ls.map(x => `<li class="${x.seen ? '' : 'new'}"><button type="button" data-view="forms"><span class="hm-t"><b>${esc(x.track || '(no title)')}</b><small>${esc(x.artist || '—')}</small></span><span class="hm-left">${agoTxt(x.at)}</span></button></li>`).join('')}</ul>` : '<p class="hm-empty">No demos yet.</p>'}</section>`;
+        ${!ls ? homeWait('demos', '<button type="button" tabindex="-1"><span class="hm-t"><b>-</b><small>-</small></span><span class="hm-left">-</span></button>') : ls.length ? `<ul>${ls.map(x => `<li class="${x.seen ? '' : 'new'}"><button type="button" data-view="forms"><span class="hm-t"><b>${esc(x.track || '(no title)')}</b><small>${esc(x.artist || '—')}</small></span><span class="hm-left">${agoTxt(x.at)}</span></button></li>`).join('')}</ul>` : '<p class="hm-empty">No demos yet.</p>'}</section>`;
     } else if (can('releases')) {
       feed = `<section class="hm-box hm-feed"><div class="hm-h"><p>Recent releases</p><button type="button" class="hm-go" data-view="releases">All →</button></div>
         <ul>${repo.releases.slice(1, 4).map(x => `<li><button type="button" data-view="releases">${x.image ? `<img src="${esc(lightSrc(x.image, 's'))}" alt="">` : ''}<span class="hm-t"><b>${esc(x.title)}</b><small>${esc(x.artist)}</small></span><span class="hm-left">${esc(x.catalog || '')}</span></button></li>`).join('')}</ul></section>`;
@@ -1135,7 +1141,7 @@
         ${isOwnerNow() ? siteNoteBtn() : ''}
       </div>
       <div class="hm">${homeGrid(
-        [hero, `<section class="hm-box hm-social" aria-label="HORIZON RCRDS in numbers">${social || '<p class="hm-empty">Loading numbers…</p>'}</section>`, next,
+        [hero, `<section class="hm-box hm-social" aria-label="HORIZON RCRDS in numbers">${social}</section>`, next,
           isOwnerNow() ? `<button type="button" class="hm-box hm-player" data-view="player">${navIcon('player')}<b>Player</b><small>30-second previews of each release</small><span>Open →</span></button>` : ''],
         [att.length ? `<section class="hm-att n${att.length}">${att.join('')}</section>` : '', cat ? `<section class="hm-box hm-cats">${cat}</section>` : '', feed])}
         <div class="hm-cell hm-vcell">${visitsBox()}</div></div>`;
@@ -2458,7 +2464,7 @@
     if (!formsData || preview) return;
     const forms = {}; let total = 0;
     for (const f of formsData.forms) if (f.unseen) { forms[f.id] = f.unseen; total += f.unseen; }
-    unseen = { total, forms }; paintBadge();
+    unseen = { ...unseen, total, forms }; paintBadge();
   }
   async function checkUnseen(given) {
     if (!auth || preview || !showForms()) return;
@@ -2475,6 +2481,7 @@
       const grew = r.total > old.total || grown.length > 0;
       unseen = r;
       paintBadge();
+      if (view === 'home' && !editing && JSON.stringify(r.latest) !== JSON.stringify(old.latest)) render();
       const first = !unseenReady; unseenReady = true;
       if (!grew || first) return;
       // sin tarjeta en pantalla (quitada a petición, 2026-12-16): basta el número rojo del menú
@@ -2784,7 +2791,7 @@
       // lo cambias tú: se cuenta ya, para que no salte el aviso de «respuesta nueva»
       const d = seen ? -ids.length : ids.length;
       unseenAt = Date.now();
-      unseen = { total: Math.max(0, unseen.total + d), forms: { ...(unseen.forms || {}), [fid]: Math.max(0, ((unseen.forms || {})[fid] || 0) + d) } };
+      unseen = { ...unseen, total: Math.max(0, unseen.total + d), forms: { ...(unseen.forms || {}), [fid]: Math.max(0, ((unseen.forms || {})[fid] || 0) + d) } };
       paintBadge(); checkUnseen();
     } catch (err) {
       if (formOpen?.id === fid) { for (const r of formOpen.responses) if (before.has(r.id)) Object.assign(r, before.get(r.id)); if (f) f.unseen = Math.max(0, (f.unseen || 0) + (seen ? ids.length : -ids.length)); patchResps(ids); }
@@ -3317,7 +3324,7 @@
         if (gone && !gone.seen) {
           if (f) f.unseen = Math.max(0, (f.unseen || 0) - 1);
           unseenAt = Date.now();
-          unseen = { total: Math.max(0, unseen.total - 1), forms: { ...(unseen.forms || {}), [fid]: Math.max(0, ((unseen.forms || {})[fid] || 0) - 1) } };
+          unseen = { ...unseen, total: Math.max(0, unseen.total - 1), forms: { ...(unseen.forms || {}), [fid]: Math.max(0, ((unseen.forms || {})[fid] || 0) - 1) } };
           paintBadge();
         }
         render();
